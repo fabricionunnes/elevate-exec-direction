@@ -16,7 +16,7 @@ begin
     returning id into v_moca;
   end if;
 
-  select id into v_prod from yasfood.products where name ilike '%doce de leite%' order by created_at limit 1;
+  select id into v_prod from yasfood.products where name ilike 'doce de leite artesanal%' order by created_at limit 1;
   if v_prod is not null then
     select id into v_comum from yasfood.ingredients where name = 'Leite condensado' and unit = 'g' limit 1;
     if v_comum is not null then

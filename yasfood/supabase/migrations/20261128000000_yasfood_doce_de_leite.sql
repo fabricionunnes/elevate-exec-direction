@@ -24,7 +24,7 @@ begin
   select coalesce((select name from yasfood.categories where name = 'Doces'),
                   (select name from yasfood.categories order by sort_order, name limit 1)) into v_cat;
 
-  select id into v_prod from yasfood.products where name ilike '%doce de leite%' order by created_at limit 1;
+  select id into v_prod from yasfood.products where name ilike 'doce de leite artesanal%' order by created_at limit 1;
   if v_prod is null then
     insert into yasfood.products (name, description, price, weight_g, image_url, category, active, sort_order)
     values ('Doce de Leite Artesanal',
