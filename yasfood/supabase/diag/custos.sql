@@ -36,5 +36,12 @@ select json_build_object(
               from yasfood.delivery_zones z),
   'biscoitos_natal', (select json_agg(json_build_object('p', pc.name, 'preco', pc.price, 'custo', pc.cost, 'margem_pct', pc.margin_pct,
                  'fotos', (select count(*) from yasfood.product_media m where m.product_id = pc.product_id)))
-              from yasfood.product_costs pc where pc.name ilike 'biscoitos de natal%')
+              from yasfood.product_costs pc where pc.name ilike 'biscoitos de natal%'),
+  'pedidos_pao', (select json_agg(json_build_object('code', o.code, 'st', o.status, 'orig', o.origin, 'dia', o.scheduled_date, 'at', o.created_at,
+                 'n', split_part(o.customer_name, ' ', 1), 'itens_total', o.items_total, 'total', o.total, 'estoque', o.stock_consumed,
+                 'itens', (select json_agg(json_build_object('p', oi.product_name, 'q', oi.qty, 'pu', oi.unit_price, 'lt', oi.line_total, 's', oi.slots)) from yasfood.order_items oi where oi.order_id = o.id))
+                 order by o.created_at desc)
+              from yasfood.orders o
+              where o.created_at >= now() - interval '10 days'
+                and exists (select 1 from yasfood.order_items oi join yasfood.products p on p.id = oi.product_id where oi.order_id = o.id and p.category = 'Pães'))
 ) as diag;
