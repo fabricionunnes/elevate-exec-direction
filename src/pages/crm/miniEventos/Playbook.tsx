@@ -225,17 +225,18 @@ export default function Playbook() {
 
       {s === "criativos" && (
         <div>
-          <Titulo n="05 · Criativos" sub="Mesmo esqueleto em todos: gancho com a promessa, data e cidade, preço e botão. Só a promessa muda.">Os criativos do teste</Titulo>
+          <Titulo n="05 · Criativos" sub="Mesmo esqueleto em todos: promessa, data, cidade e botão. Só a promessa muda. São 33 anúncios: 3 por promessa, em 11 conjuntos.">Os criativos do teste</Titulo>
           <div className="grid gap-4 md:grid-cols-3">
-            <Cartao titulo="1 · Vídeo do evento"><p className="text-sm text-slate-700">15 segundos da palestra, sem o áudio original e sem legenda. Só a headline da promessa e música de fundo.</p></Cartao>
+            <Cartao titulo="1 · Vídeo do evento"><p className="text-sm text-slate-700">10 segundos da Imersão Crescer: quatro cortes rápidos da palestra, repetidos três vezes, sem o áudio original e com música de fundo. Na metade de baixo, uma pilha de quatro caixas: "Evento para empresários na Grande BH", a promessa na faixa azul, "Quinta-feira dia 10/12" e "Só 25 vagas".</p></Cartao>
             <Cartao titulo="2 · Imagem da palestra"><p className="text-sm text-slate-700">Fundo azul da marca com a foto palestrando. Feed e stories.</p></Cartao>
             <Cartao titulo="3 · Imagem clara"><p className="text-sm text-slate-700">Fundo claro, outra foto. Feed e stories.</p></Cartao>
           </div>
-          <Nota titulo="Por que os 3 são iguais nas 10 promessas.">É a regra do método: um criativo só, trocando a headline. Assim o que muda de um conjunto pro outro é a promessa, e o clique mede a promessa.</Nota>
+          <Nota titulo="Por que os 3 são iguais nas 11 promessas.">É a regra do método: um criativo só, trocando a headline. Assim o que muda de um conjunto pro outro é a promessa, e o clique mede a promessa.</Nota>
+          <Nota titulo="A exceção é o vídeo da promessa 11.">Ele mostra a frase curta "Descubra como lotar seu time comercial de leads qualificados e bater meta todos os meses!", e não a headline completa. Os outros dez mostram a headline da promessa na faixa azul.</Nota>
           <H3>Texto de cada anúncio</H3>
           <Tabela cab={["#", "Gancho (primeira linha do texto)", "Título do anúncio"]} linhas={ANUNCIOS.map(([g, t], i) => [String(i + 1), g, t])} />
           <p className="mt-2 text-xs text-slate-500">Todos fecham com: quinta 10/12, presencial na Grande BH, 25 vagas, R$ 97. Descrição: "Quinta 10/12 · Grande BH · 25 vagas · R$ 97". Botão: Inscreva-se.</p>
-          <Nota titulo="Regras fixas em todo criativo.">Data e cidade aparecem nos 3 primeiros segundos. Preço aparece, porque R$ 97 é argumento e não objeção. Botão único: "Inscreva-se". Nos depoimentos e números, usar só case real e autorizado.</Nota>
+          <Nota titulo="Regras fixas em todo criativo.">Data e cidade aparecem nos 3 primeiros segundos. Preço aparece nas imagens e no texto do anúncio, porque R$ 97 é argumento e não objeção; o vídeo mostra data, cidade e as 25 vagas. Botão único: "Inscreva-se". Nos depoimentos e números, usar só case real e autorizado.</Nota>
           <Nota titulo="Na fase de escala.">A promessa vencedora ganha uma versão em vídeo selfie de 30 segundos, câmera parada, sem música. Os roteiros das promessas 1, 3 e 5 já estão escritos.</Nota>
         </div>
       )}
