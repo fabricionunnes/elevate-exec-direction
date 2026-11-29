@@ -2379,6 +2379,34 @@ const OnboardingTasksPage = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+
+            {/* Desktop: busca de aplicativos (Ctrl+K), tema, perfil e sair ficam na linha do logo.
+                Na faixa de botões eles sobravam sozinhos numa terceira linha (Fabrício, 29/11/2026). */}
+            <div className="hidden sm:flex items-center gap-1 shrink-0">
+              <BuscaAplicativos apps={appsDaBusca} />
+              <ThemeToggle />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => setShowStaffSettings(true)}
+                title="Meu Perfil"
+              >
+                <User className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  navigate("/onboarding-tasks/login");
+                }}
+                title="Sair"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -3111,34 +3139,6 @@ const OnboardingTasksPage = () => {
               </Button>
             )}
 
-            {/* Busca de aplicativos: acha e abre qualquer módulo (Ctrl+K) */}
-            <BuscaAplicativos apps={appsDaBusca} />
-
-            {/* ── Right side ──────────────────────────────── */}
-            <div className="ml-auto flex items-center gap-0.5 shrink-0">
-              <ThemeToggle />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setShowStaffSettings(true)}
-                title="Meu Perfil"
-              >
-                <User className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={async () => {
-                  await supabase.auth.signOut();
-                  navigate("/onboarding-tasks/login");
-                }}
-                title="Sair"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
           </div>
 
           {/* Staff Settings Sheet */}
