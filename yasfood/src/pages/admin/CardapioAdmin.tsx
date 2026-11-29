@@ -134,8 +134,10 @@ export default function CardapioAdmin() {
               <Input label="Peso (g)" type="number" value={editing.weight_g ?? ""} onChange={(e) => setEditing({ ...editing, weight_g: e.target.value ? Number(e.target.value) : null })} />
               <Input label="Ordem" type="number" value={editing.sort_order ?? 0} onChange={(e) => setEditing({ ...editing, sort_order: Number(e.target.value) })} />
             </div>
-            {(editing.min_qty ?? 1) > 1 && (
-              <p className="-mt-1 text-xs text-choco-500">Vendido por unidade: o cliente pede a partir de {editing.min_qty} e o valor sobe a cada unidade ({editing.min_qty} = {brl((editing.min_qty ?? 1) * Number(editing.price ?? 0))}). A receita é de 1 unidade.</p>
+            {(editing.min_qty ?? 1) > 1 ? (
+              <p className="-mt-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900">Vendido por unidade: o cliente pede a partir de {editing.min_qty} e paga {brl((editing.min_qty ?? 1) * Number(editing.price ?? 0))} no mínimo ({editing.min_qty} × {brl(Number(editing.price ?? 0))}). Se {brl(Number(editing.price ?? 0))} já é o preço do pacote, deixe o pedido mínimo em 1. A receita é de 1 unidade.</p>
+            ) : (
+              <p className="-mt-1 text-xs text-choco-500">Pedido mínimo 1: o preço é do item inteiro (bolo, pacote, kit). Só aumente se o preço for de 1 unidade e o cliente tiver que levar várias.</p>
             )}
             <div>
               <Select label="Categoria" value={editing.category ?? ""} onChange={(e) => setEditing({ ...editing, category: e.target.value })}>
