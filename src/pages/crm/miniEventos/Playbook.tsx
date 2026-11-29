@@ -84,6 +84,7 @@ const PROMESSAS: [string, string, string][] = [
   ["Diagnóstico", "Como achar onde sua empresa perde venda com um diagnóstico comercial, mesmo sem consultoria", "Não sabe onde está o furo"],
   ["Máquina de vendas", "Como criar uma máquina de vendas que bate meta toda semana, sem depender do dono", "Venda no improviso"],
   ["Sala fechada", "Como 25 empresários de BH vão montar o comercial de 2027 em uma sala fechada, sem parar a empresa", "Empresário sozinho, sem referência"],
+  ["Time lotado de leads", "Como lotar seu time comercial de leads qualificados e bater meta todo mês, mesmo sem aumentar a verba", "Time parado, sem lead qualificado"],
 ];
 const ANUNCIOS: [string, string][] = [
   ["Empresário de BH: 2027 começa em menos de um mês. Sua meta já está desdobrada?", "Como fazer um planejamento comercial de 2027 que bate meta desde janeiro, mesmo sem consultoria"],
@@ -96,6 +97,7 @@ const ANUNCIOS: [string, string][] = [
   ["Sua empresa está perdendo venda. Você sabe onde?", "Como achar onde sua empresa perde venda com um diagnóstico comercial, mesmo sem consultoria"],
   ["Sistema escala. Improviso não.", "Como criar uma máquina de vendas que bate meta toda semana, sem depender do dono"],
   ["25 empresários. Uma sala. Sete horas de trabalho. Sem palco, sem plateia de 500 pessoas.", "Como 25 empresários de BH vão montar o comercial de 2027 em uma sala fechada, sem parar a empresa"],
+  ["Time parado é time sem lead.", "Como lotar seu time comercial de leads qualificados e bater meta todo mês, mesmo sem aumentar a verba"],
 ];
 
 export default function Playbook() {
@@ -161,8 +163,8 @@ export default function Playbook() {
           <Titulo n="03 · Cronograma" sub="Calendário da turma 1 como ficou montado: evento na quinta 10/12, das 14h às 21h, na Grande BH.">Do primeiro anúncio à primeira call</Titulo>
           <Tabela destaque={6} cab={["Quando", "Fase", "O que acontece", "Dono"]} linhas={[
             ["Até seg 30/11", "Preparação", "Fechar a sala. Recarregar a conta de anúncios. Páginas, checkout de R$ 97 e automação de WhatsApp já estão no ar. 30 anúncios prontos e pausados.", "Fabrício + operação"],
-            ["Ter 01 e qua 02/12", "Teste de promessa", "10 conjuntos, R$ 20 por dia cada. Olha só cliques. Na quarta à noite escolhe a vencedora.", "Tráfego"],
-            ["Qui 03/12", "Abre a venda", "Desliga as 9 perdedoras. Vencedora a R$ 200 por dia. Lead cai na captura, vai pra página e entra na automação.", "Tráfego + agente"],
+            ["Ter 01 e qua 02/12", "Teste de promessa", "11 conjuntos, R$ 20 por dia cada. Olha só cliques. Na quarta à noite escolhe a vencedora.", "Tráfego"],
+            ["Qui 03/12", "Abre a venda", "Desliga as perdedoras. Vencedora a R$ 200 por dia. Lead cai na captura, vai pra página e entra na automação.", "Tráfego + agente"],
             ["Sex 04 a dom 06/12", "Vale", "Poucas ou nenhuma venda. Mantém a verba, mantém a abordagem no WhatsApp. Não troca criativo por ansiedade.", "Agente + SDR"],
             ["Seg 07/12", "Dia da verdade", "Pico de venda. Disparo de últimas vagas pra toda a base de leads, a partir das 8h. Sobe a verba pra R$ 300. Checagem às 21h.", "Todos"],
             ["Ter 08/12", "Indecisos", "Feriado municipal em BH. Mensagem só pra quem abriu o checkout e não pagou, a partir das 10h. Confirmação de presença dos pagantes.", "SDR"],
@@ -191,7 +193,7 @@ export default function Playbook() {
               "Página de venda no ar, com pixel e evento de compra disparando",
               "Página de captura com redirecionamento pra página de venda",
               "Captura, CRM e WhatsApp integrados (a primeira mensagem sai em 3 a 5 minutos)",
-              "10 promessas aprovadas, cada uma em um conjunto",
+              "11 promessas aprovadas, cada uma em um conjunto",
               "Sequência de WhatsApp carregada (comprou e não comprou)",
               "Agenda de calls aberta pros três dias depois do evento",
               "Painel de acompanhamento com as metas do dia",
@@ -205,17 +207,17 @@ export default function Playbook() {
 
       {s === "promessas" && (
         <div>
-          <Titulo n="04 · Promessas" sub="Uma promessa por conjunto. Quem decide a vencedora é o clique, não a nossa opinião. A primeira é a que já validou.">As 10 promessas pro teste</Titulo>
+          <Titulo n="04 · Promessas" sub="Uma promessa por conjunto. Quem decide a vencedora é o clique, não a nossa opinião. A primeira é a que já validou.">As 11 promessas pro teste</Titulo>
           <Tabela destaque={0} cab={["#", "Ângulo", "Promessa (headline do criativo e da página)", "Dor que ataca", "Página"]} linhas={PROMESSAS.map(([a, p, d], i) => [
             String(i + 1), <span key="a">{a}{i === 0 && <span className="ml-1.5 rounded bg-green-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">VALIDADA</span>}</span>, p, d,
             <a key="l" href={`/evento/inscricao/?p=${i + 1}`} target="_blank" rel="noreferrer" className="font-bold text-[#E91D2D] underline">?p={i + 1}</a>,
           ])} />
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <Cartao titulo="Como a campanha de teste está montada">
-              <Lista itens={["1 campanha, 10 conjuntos, 3 anúncios por conjunto (1 vídeo e 2 imagens)", "Verba no conjunto: R$ 20 por dia cada, por 2 dias", "Mesmo público em todos: Grande BH, raio de 60 km, 25 a 60 anos", "Mesmos 3 criativos em todos, pra testar só a promessa", "Destino: página de captura com a promessa do anúncio", "Tudo manual: sem Advantage+ e sem vários anunciantes"]} />
+              <Lista itens={["1 campanha, 11 conjuntos, 3 anúncios por conjunto (1 vídeo e 2 imagens)", "Verba no conjunto: R$ 20 por dia cada, por 2 dias", "Mesmo público em todos: Grande BH, raio de 60 km, 25 a 60 anos", "Mesmos 3 criativos em todos, pra testar só a promessa", "Destino: página de captura com a promessa do anúncio", "Tudo manual: sem Advantage+ e sem vários anunciantes"]} />
             </Cartao>
             <Cartao titulo="Como ler o resultado">
-              <Lista itens={["Vencedora é a que teve mais cliques no link com o mesmo gasto", "Empate: desempata pelo custo por lead", "Nenhuma passou de 1% de CTR: reescreve as promessas antes de escalar", "Vencedora leva toda a verba. As outras 9 são desligadas", "A headline vencedora vira a headline da página de venda"]} />
+              <Lista itens={["Vencedora é a que teve mais cliques no link com o mesmo gasto", "Empate: desempata pelo custo por lead", "Nenhuma passou de 1% de CTR: reescreve as promessas antes de escalar", "Vencedora leva toda a verba. As outras são desligadas", "A headline vencedora vira a headline da página de venda"]} />
             </Cartao>
           </div>
         </div>
