@@ -75,7 +75,8 @@ var PROMESSAS = {
   7:  ["Lead sem resposta é venda perdida.", "Como ter um *time de IA no comercial* que responde em 1 minuto, mesmo sem entender de tecnologia"],
   8:  ["Sua empresa está perdendo venda. Você sabe onde?", "Como achar onde sua empresa perde venda com um *diagnóstico comercial,* mesmo sem consultoria"],
   9:  ["Sistema escala. Improviso não.", "Como criar uma *máquina de vendas* que bate meta toda semana, sem depender do dono"],
-  10: ["Sem palco. Sem plateia de 500 pessoas.", "Como *25 empresários de BH* vão montar o comercial de 2027 em uma *sala fechada,* sem parar a empresa"]
+  10: ["Sem palco. Sem plateia de 500 pessoas.", "Como *25 empresários de BH* vão montar o comercial de 2027 em uma *sala fechada,* sem parar a empresa"],
+  11: ["Time parado é time sem lead.", "Como *lotar seu time comercial de leads qualificados* e bater meta todo mês, mesmo sem aumentar a verba"]
 };
 /* promessa da visita: vem em ?p= e fica guardada pra seguir da captura até o checkout */
 function promessaN(){

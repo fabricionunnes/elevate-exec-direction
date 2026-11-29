@@ -88,7 +88,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
       {/* Fase 1 */}
       <Fase numero={1} titulo="Teste de promessa" quando="2 dias · ter 01 e qua 02/12">
         <div className="grid items-center gap-y-2" style={{ gridTemplateColumns: COLS, minWidth: 1010 }}>
-          <No passo={1} tom="navy" pos={em("1", 1)} titulo="10 promessas" valor={d.conjuntos || 10} meta="conjuntos"
+          <No passo={1} tom="navy" pos={em("1", 1)} titulo="Promessas em teste" valor={d.conjuntos || 10} meta="conjuntos"
             sub={<>{d.anuncios || 30} anúncios, 3 por promessa (1 vídeo e 2 imagens). R$ 20 por dia cada, mesmo público.</>} />
           <Seta pos={em("2", 1)} rotulo="roda 2 dias" />
           <No passo={2} pos={em("3", 1)} titulo="O clique decide" valor={d.cliques} meta={m.cliques}
@@ -96,7 +96,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
           <Seta pos={em("4", 1)} rotulo="mais clique ganha" />
           <No passo={3} tom="vermelho" pos={em("5", 1)} titulo="Promessa vencedora"
             sub={d.vencedora ? <><b>Na frente agora:</b> {d.vencedora}</> : "Ainda sem clique. Aparece aqui a que estiver na frente."} />
-          <Seta pos={em("6", 1)} rotulo="desliga as outras 9" />
+          <Seta pos={em("6", 1)} rotulo="desliga as outras" />
           <No passo={4} pos={em("7", 1)} titulo="Escala" valor={brl(d.gasto)} meta="R$ 2,5 mil de teto"
             sub="A vencedora leva toda a verba: R$ 200 a 300 por dia até a véspera. A headline dela vira a headline da página." />
           <Seta pos={em("8", 1)} rotulo="alimenta a fase 2" />
