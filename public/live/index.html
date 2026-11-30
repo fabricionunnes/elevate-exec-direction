@@ -122,6 +122,20 @@ fb("track", "PageView");
 
 function $(id){ return document.getElementById(id); }
 function qp(k){ try { return new URLSearchParams(location.search).get(k) || undefined; } catch(e){ return undefined; } }
+
+// Contador de visitas do painel da live (sessão anônima, sem dado pessoal). Robôs são filtrados no banco.
+(function(){
+  try {
+    var sid = sessionStorage.getItem("live_sid");
+    if(!sid){ sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10); sessionStorage.setItem("live_sid", sid); }
+    fetch(SUPA + "/rest/v1/rpc/live_registrar_visita", {
+      method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ANON, "apikey": ANON },
+      body: JSON.stringify({ p_sessao: sid, p_ua: navigator.userAgent, p_ref: document.referrer || null,
+        p_utm: { utm_source: qp("utm_source"), utm_medium: qp("utm_medium"), utm_campaign: qp("utm_campaign"), utm_content: qp("utm_content") } })
+    }).catch(function(){});
+  } catch(e){}
+})();
 var R = {};
 document.querySelectorAll(".chips").forEach(function(g){
   g.addEventListener("click", function(e){

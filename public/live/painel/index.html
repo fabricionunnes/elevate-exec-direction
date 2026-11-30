@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Painel da Live 24h</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#082B48" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--navy:#082B48;--navy2:#051d31;--red:#F40505;--line:rgba(255,255,255,.12);--muted:rgba(255,255,255,.62);
+    --font:"Helvetica Now Display","Helvetica Neue",Helvetica,-apple-system,Arial,sans-serif;--title:"Bebas Neue",Impact,sans-serif}
+  body{min-height:100vh;background:linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;font-family:var(--font);-webkit-font-smoothing:antialiased}
+  main{max-width:1100px;margin:0 auto;padding:28px 20px 48px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  h1{font-family:var(--title);font-weight:400;font-size:46px;line-height:1;letter-spacing:.01em}
+  h1 em{font-style:normal;color:var(--red)}
+  .upd{font-size:13px;color:var(--muted)}
+  .tabs{display:flex;gap:6px;margin-top:22px}
+  .tabs button{font:inherit;font-size:14px;color:#fff;background:transparent;border:1px solid var(--line);border-radius:3px;padding:9px 14px;cursor:pointer}
+  .tabs button[aria-pressed="true"]{background:#fff;color:var(--navy);font-weight:700}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  .kpi{border:1px solid var(--line);border-radius:3px;padding:16px;background:rgba(255,255,255,.03)}
+  .kpi span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .kpi b{display:block;font-family:var(--title);font-weight:400;font-size:46px;line-height:1.05;margin-top:6px}
+  .kpi small{font-size:13px;color:var(--muted)}
+  h2{font-family:var(--title);font-weight:400;font-size:28px;margin:34px 0 12px;letter-spacing:.02em}
+  .funil{display:grid;gap:8px}
+  .linha{display:grid;grid-template-columns:150px 1fr 70px 110px;gap:12px;align-items:center;font-size:14px}
+  .barra{height:26px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+  .barra i{display:block;height:100%;background:var(--red)}
+  .linha .n{font-family:var(--title);font-size:24px;text-align:right}
+  .linha .t{color:var(--muted);font-size:13px}
+  .dias{display:flex;gap:6px;align-items:flex-end;height:180px;border-bottom:1px solid var(--line);padding-bottom:4px;overflow-x:auto}
+  .dia{flex:1;min-width:34px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+  .col{width:100%;display:flex;gap:2px;align-items:flex-end;height:140px}
+  .col i{flex:1;display:block;border-radius:2px 2px 0 0;min-height:2px}
+  .leg{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:10px}
+  .leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .etapas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .etapas div{border:1px solid var(--line);border-radius:3px;padding:12px;font-size:13px;color:var(--muted)}
+  .etapas b{display:block;font-family:var(--title);font-weight:400;font-size:30px;color:#fff}
+  .nota{margin-top:30px;font-size:13px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
+  #erro{margin-top:40px;font-size:16px;color:#ff9a9a}
+  @media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.etapas{grid-template-columns:repeat(2,1fr)}.linha{grid-template-columns:110px 1fr 50px 84px}h1{font-size:38px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Painel da <em>Live 24h</em></h1><div class="upd" id="upd">Carregando...</div></div>
+  </header>
+  <div id="erro" hidden></div>
+  <div id="conteudo" hidden>
+    <div class="tabs" id="tabs">
+      <button data-p="hoje" aria-pressed="true">Hoje</button>
+      <button data-p="7d" aria-pressed="false">7 dias</button>
+      <button data-p="total" aria-pressed="false">Desde o início</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <h2>Funil</h2>
+    <div class="funil" id="funil"></div>
+    <h2>Dia a dia</h2>
+    <div class="dias" id="dias"></div>
+    <div class="leg"><span><i style="background:rgba(255,255,255,.35)"></i>Visitas na página</span><span><i style="background:#F40505"></i>Cadastros</span><span><i style="background:#22c55e"></i>Agendados</span></div>
+    <h2>Onde estão os leads agora</h2>
+    <div class="etapas" id="etapas"></div>
+    <p class="nota">Visitas: pessoas que abriram unvholdings.com.br/live/ (robôs não contam, a mesma pessoa conta uma vez a cada 30 minutos). Cadastros, conversas, reuniões e fechamentos vêm do funil Live do CRM. Espectadores, alcance e comentários da live ficam nos Insights do Instagram, que não libera esses números por fora. Atualiza sozinho a cada minuto.</p>
+  </div>
+</main>
+<script>
+var SUPA = "https://xrncvhzxjmddqluxoosu.supabase.co";
+var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhybmN2aHp4am1kZHFsdXhvb3N1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NjY3NjQsImV4cCI6MjA5NDQ0Mjc2NH0.9j-4JHscbdL4gcf0wbgcSBkxjuxg6TKjocAD2FJVHFk";
+// a chave vem depois do # no link (não vai pra servidor nenhum além do banco)
+var CHAVE = (location.hash.match(/k=([^&]+)/) || [])[1];
+var D = null, P = "hoje";
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return Number(n || 0).toLocaleString("pt-BR"); }
+function brl(n){ return Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }); }
+function pct(a, b){ return b ? Math.round(a * 100 / b) + "%" : "–"; }
+
+function render(){
+  var k = D[P];
+  $("kpis").innerHTML = [
+    ["Visitas na página", fmt(k.visitas), ""],
+    ["Cadastros", fmt(k.cadastros), pct(k.cadastros, k.visitas) + " das visitas"],
+    ["Diagnósticos agendados", fmt(k.agendados), pct(k.agendados, k.cadastros) + " dos cadastros"],
+    ["Fechados", fmt(k.fechados), brl(k.valor_fechado)]
+  ].map(function(x){ return '<div class="kpi"><span>' + x[0] + '</span><b>' + x[1] + '</b><small>' + x[2] + '</small></div>'; }).join("");
+  var etapas = [
+    ["Visitas", k.visitas, null], ["Cadastros", k.cadastros, k.visitas], ["Responderam", k.responderam, k.cadastros],
+    ["Agendados", k.agendados, k.responderam], ["Realizados", k.realizados, k.agendados], ["Fechados", k.fechados, k.realizados]
+  ];
+  var max = Math.max.apply(null, etapas.map(function(e){ return e[1]; }).concat([1]));
+  $("funil").innerHTML = etapas.map(function(e){
+    return '<div class="linha"><span>' + e[0] + '</span><div class="barra"><i style="width:' + (e[1] * 100 / max) + '%"></i></div><span class="n">' + fmt(e[1]) +
+      '</span><span class="t">' + (e[2] === null ? "" : pct(e[1], e[2]) + " da anterior") + '</span></div>';
+  }).join("") + '<div class="linha"><span class="t">No-show</span><span></span><span class="n">' + fmt(k.no_show) + '</span><span class="t">' + pct(k.no_show, k.agendados) +
+    ' dos agendados</span></div><div class="linha"><span class="t">Sem resposta</span><span></span><span class="n">' + fmt(k.sem_resposta) + '</span><span class="t">' + pct(k.sem_resposta, k.cadastros) + ' dos cadastros</span></div>';
+  var dias = D.dias || [];
+  var mv = Math.max.apply(null, dias.map(function(d){ return Math.max(d.visitas, d.cadastros, d.agendados); }).concat([1]));
+  $("dias").innerHTML = dias.map(function(d){
+    function c(v, cor){ return '<i title="' + v + '" style="height:' + (v * 100 / mv) + '%;background:' + cor + '"></i>'; }
+    return '<div class="dia"><div class="col">' + c(d.visitas, "rgba(255,255,255,.35)") + c(d.cadastros, "#F40505") + c(d.agendados, "#22c55e") + '</div>' + d.dia + '</div>';
+  }).join("");
+  $("etapas").innerHTML = (D.etapas || []).map(function(e){ return '<div><b>' + fmt(e.n) + '</b>' + e.etapa + '</div>'; }).join("");
+}
+
+function carregar(){
+  if(!CHAVE){ $("erro").hidden = false; $("erro").textContent = "Link sem chave. Use o link completo do painel."; $("upd").textContent = ""; return; }
+  fetch(SUPA + "/rest/v1/rpc/live_painel", {
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ANON, "apikey": ANON },
+    body: JSON.stringify({ p_chave: decodeURIComponent(CHAVE) })
+  }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); })
+  .then(function(res){
+    if(!res.ok) throw new Error((res.d && res.d.message) || "erro");
+    D = res.d; $("conteudo").hidden = false; $("erro").hidden = true;
+    $("upd").textContent = "Atualizado às " + D.atualizado_em.split(" ")[1] + " de " + D.atualizado_em.split(" ")[0];
+    render();
+  }).catch(function(e){
+    $("erro").hidden = false; $("upd").textContent = "";
+    $("erro").textContent = /chave/.test(e.message) ? "Chave inválida." : "Não consegui carregar agora. Tento de novo em 1 minuto.";
+  });
+}
+$("tabs").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b || !D) return;
+  P = b.dataset.p; document.querySelectorAll("#tabs button").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+  render();
+});
+carregar(); setInterval(carregar, 60000);
+</script>
+</body>
+</html>
