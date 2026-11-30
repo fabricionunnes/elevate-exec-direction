@@ -171,70 +171,71 @@ export const productDetails: Record<string, ProductDetail> = {
   "sales-acceleration": {
     id: "sales-acceleration",
     name: "UNV Sales Acceleration",
-    tagline: "Aceleração Comercial Completa",
+    tagline: "Diretor comercial como sistema",
     icon: TrendingUp,
     color: "bg-accent",
-    price: "R$ 36.000",
-    priceType: "/ano",
-    description: "Programa completo de 12 meses com direção, treinamento e cobrança integrados.",
+    price: "Sob diagnóstico",
+    priceType: "",
+    description: "Implantação em 45 dias e gestão mensal pelos números, com um consultor da UNV acompanhando o time todos os dias.",
     deliverables: [
-      "Diagnóstico comercial completo",
-      "Direção estratégica mensal + semanal",
-      "Treinamento do time em 5 fases",
-      "Estruturação completa de funil",
-      "Scripts por fase do funil",
-      "Metas e KPIs completos",
-      "Avaliações por vendedor",
-      "UNV AI Advisor nível máximo",
-      "1 convite/ano Experiência Mansão"
+      "Mapa do funil e meta por vendedor",
+      "CRM montado e WhatsApp conectado",
+      "Time treinado no uso do sistema",
+      "Agente de IA respondendo o lead em até 1 minuto",
+      "Funil que anda sozinho",
+      "Meta do dia e cobrança no grupo de WhatsApp",
+      "Painel do dono no celular",
+      "Reunião quinzenal com o dono",
+      "Treino dirigido, 1 por mês",
+      "Relatório do mês"
     ],
-    bestFor: "Empresas de R$ 150k a R$ 1M/mês com time comercial querendo acelerar resultados",
-    whyRecommended: "Você tem time e está pronto para acelerar. O Sales Acceleration entrega direção + treinamento + cobrança em um só programa.",
+    bestFor: "Empresas a partir de R$ 50 mil por mês, com pelo menos 1 vendedor, que querem bater meta todo mês",
+    whyRecommended: "Você tem time e lead chegando, mas a venda depende do vendedor fazer o que nem sempre faz. O Sales Acceleration instala o sistema que faz por ele e gere pelos números.",
     problemsSolved: [
       {
-        problem: "Time comercial sem padronização — cada um vende de um jeito",
-        solution: "Treinamento completo do time em 5 fases com scripts e processos",
-        result: "Todo mundo vendendo no mesmo padrão, resultados previsíveis"
+        problem: "Lead demora para ser respondido e esfria",
+        solution: "Agente de IA respondendo em até 1 minuto, qualificando e agendando",
+        result: "Nenhum lead esperando, inclusive fora do horário"
       },
       {
-        problem: "Você, dono, ainda é o melhor vendedor — negócio depende de você",
-        solution: "Estruturação completa de funil + avaliações individuais de cada vendedor",
-        result: "Time vendendo igual ou melhor que você, liberdade para ser CEO"
+        problem: "Vendedor não atualiza o CRM e você não sabe onde a venda está",
+        solution: "Funil que anda sozinho e perguntas do Marcelo no grupo, com cobrança de quem não responde",
+        result: "Funil atualizado sem depender do vendedor"
       },
       {
-        problem: "Não sabe quem do time está performando ou não",
-        solution: "Metas e KPIs completos + avaliações periódicas por vendedor",
-        result: "Clareza total de quem manter, quem desenvolver e quem substituir"
+        problem: "Você, dono, precisa cobrar o time todo dia",
+        solution: "Meta do dia de cada vendedor e cobrança diária no grupo de WhatsApp",
+        result: "Cobrança acontecendo sem você"
       },
       {
-        problem: "Crescimento travado — faz mais esforço mas não vende mais",
-        solution: "Direção estratégica mensal + semanal focada em destravar crescimento",
-        result: "Crescimento real de 30-100% em 12 meses (dependendo de execução)"
+        problem: "Não sabe se vai bater a meta do mês",
+        solution: "Painel do dono no celular com meta, vendas, leads, tempo de resposta e reuniões",
+        result: "Você vê o número a qualquer hora e decide cedo"
       },
       {
-        problem: "Não tem acesso a empresários do seu nível para trocar ideias",
-        solution: "Experiência Mansão com outros empresários em crescimento",
-        result: "Networking de alto nível + insights de quem passou pelo que você passa"
+        problem: "Reunião de consultoria que não vira ação",
+        solution: "Toda reunião segue um roteiro e termina em tarefa, com dono e prazo",
+        result: "Combinado cumprido e conferido"
       }
     ],
     keyBenefits: [
-      "Transformação comercial completa em 12 meses",
-      "Time treinado e padronizado",
-      "Métricas claras para gestão",
-      "Dono livre do operacional de vendas",
-      "Experiência Mansão inclusa"
+      "Operação instalada em 45 dias",
+      "Lead respondido na hora",
+      "Funil atualizado sem depender do vendedor",
+      "Cobrança diária sem você",
+      "Gestão pelos números, com decisão a cada 15 dias"
     ],
-    timeToResults: "Quick wins em 30 dias, transformação em 6-12 meses",
+    timeToResults: "Operação instalada em 45 dias; retrato do primeiro mês no dia 45",
     idealProfile: [
-      "Faturamento R$ 150k-1M/mês",
-      "Time de 2-10 vendedores",
-      "Quer acelerar crescimento",
-      "Está pronto para investir em processo"
+      "Faturamento a partir de R$ 50 mil/mês",
+      "Pelo menos 1 vendedor",
+      "Lead chegando pelo WhatsApp",
+      "Disposto a conectar o WhatsApp comercial ao sistema"
     ],
     notFor: [
-      "Quem não tem nenhum vendedor no time",
-      "Quem só quer manter o resultado atual, sem crescer",
-      "Quem não tem capacidade de investir R$ 2k/mês"
+      "Quem quer só treinamento de vendedor",
+      "Quem não quer conectar o WhatsApp comercial",
+      "Quem espera vendedor da UNV dentro da empresa"
     ]
   },
   "growth-room": {
