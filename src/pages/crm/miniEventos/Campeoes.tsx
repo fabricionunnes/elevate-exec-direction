@@ -77,7 +77,7 @@ export default function Campeoes({ anuncios, paginas, slug }: { anuncios: Anunci
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 className="text-base font-extrabold uppercase tracking-wide text-[#082B48]">Campeões do teste</h2>
-        <span className="text-xs text-slate-500">Vence quem tem mais clique no link. Empate desempata na taxa de clique.</span>
+        <span className="text-xs text-slate-500">Ranking ao vivo: o Meta é lido de 2 em 2 minutos e a ordem muda sozinha. Vence quem tem mais clique no link; empate desempata na taxa de clique.</span>
         {temLider && total < 100 && <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">PARCIAL · só {total} cliques até agora</span>}
       </div>
 

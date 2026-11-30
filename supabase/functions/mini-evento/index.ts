@@ -667,14 +667,14 @@ async function status(sb: SB, body: Record<string, unknown>) {
   return json(resp);
 }
 
-// Meta ao vivo (25/11/2026): cliques no link, gasto e impressões por anúncio, lidos direto do Meta a cada 4 minutos
+// Meta ao vivo (25/11/2026): cliques no link, gasto e impressões por anúncio, lidos direto do Meta a cada 2 minutos
 // e gravados na turma. O painel usa essa leitura no lugar da sincronização de 2 em 2 horas do CRM.
 const META_CONTA = "act_2103286213692801"; // UNV Holdings
 const META_API = "https://graph.facebook.com/v21.0/";
 async function metaVivo(sb: SB) {
   const corte = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
   const { data: turmas } = await sb.from("miniev_turmas").select("id, meta_campaign_ids, meta_vivo_em").gte("data_evento", corte);
-  const pend = (turmas || []).filter((t: any) => (t.meta_campaign_ids || []).length && (!t.meta_vivo_em || Date.now() - new Date(t.meta_vivo_em).getTime() > 4 * 60000));
+  const pend = (turmas || []).filter((t: any) => (t.meta_campaign_ids || []).length && (!t.meta_vivo_em || Date.now() - new Date(t.meta_vivo_em).getTime() > 100000)); // lê a cada rodada do cron (2 em 2 minutos)
   if (!pend.length) return { lidas: 0 };
   const { data: conta } = await sb.from("crm_meta_ads_accounts").select("access_token").eq("ad_account_id", META_CONTA).eq("is_connected", true).maybeSingle();
   if (!conta?.access_token) return { erro: "sem_token" };
