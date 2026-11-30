@@ -61,6 +61,7 @@ import { MeetingSentimentDialog } from "./meeting-sentiment/MeetingSentimentDial
 import { MeetingBriefingSheet } from "./meeting-briefing/MeetingBriefingSheet";
 import { BriefingBadge } from "./meeting-briefing/BriefingBadge";
 import { MeetingLiveNotesEditor } from "./meetings/MeetingLiveNotesEditor";
+import { ReuniaoRoteiroDialog } from "./meetings/ReuniaoRoteiroDialog";
 import { MeetingPresentationSection } from "@/components/meetings/presentation/MeetingPresentationSection";
 
 interface MeetingNote {
@@ -138,6 +139,22 @@ export const MeetingHistoryPanel = ({ projectId, onTasksRefresh }: MeetingHistor
   
   // Finalize meeting dialog
   const [meetingToFinalize, setMeetingToFinalize] = useState<MeetingNote | null>(null);
+  // formato novo (chave por empresa, desligada por padrão): finalizar abre o roteiro com formulário obrigatório
+  const [formatoNovo, setFormatoNovo] = useState(false);
+  const [meetingRoteiro, setMeetingRoteiro] = useState<MeetingNote | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    setFormatoNovo(false);
+    (supabase as any)
+      .rpc("formato_novo_ligado", { p_project_id: projectId })
+      .then(({ data }: { data: boolean | null }) => {
+        if (vivo) setFormatoNovo(data === true);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [projectId]);
   const [finalizing, setFinalizing] = useState(false);
   const [finalizeForm, setFinalizeForm] = useState({
     notes: "",
@@ -890,6 +907,10 @@ export const MeetingHistoryPanel = ({ projectId, onTasksRefresh }: MeetingHistor
   };
 
   const openFinalizeDialog = (meeting: MeetingNote) => {
+    if (formatoNovo) {
+      setMeetingRoteiro(meeting);
+      return;
+    }
     setMeetingToFinalize(meeting);
     setFinalizeForm({
       notes: meeting.notes || "",
@@ -1244,7 +1265,7 @@ export const MeetingHistoryPanel = ({ projectId, onTasksRefresh }: MeetingHistor
                           onClick={() => openFinalizeDialog(meeting)}
                           size="sm"
                         >
-                          Finalizar
+                          {formatoNovo ? "Roteiro e finalizar" : "Finalizar"}
                         </Button>
                         {isAdmin && (
                           <Button 
@@ -1421,6 +1442,16 @@ export const MeetingHistoryPanel = ({ projectId, onTasksRefresh }: MeetingHistor
           </Card>
         )}
       </div>
+
+      <ReuniaoRoteiroDialog
+        meeting={meetingRoteiro}
+        projectId={projectId}
+        onClose={() => setMeetingRoteiro(null)}
+        onDone={() => {
+          fetchMeetings();
+          onTasksRefresh?.();
+        }}
+      />
 
       {/* Finalize Meeting Dialog */}
       <Dialog open={!!meetingToFinalize} onOpenChange={(open) => !open && setMeetingToFinalize(null)}>

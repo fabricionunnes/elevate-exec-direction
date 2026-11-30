@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { toast } from "sonner";
-import { Loader2, MessageSquare, CalendarClock, ClipboardCheck, Star, FileText, Trophy, Bell, Megaphone, BarChart3, Target, FileSpreadsheet } from "lucide-react";
+import { Loader2, MessageSquare, CalendarClock, ClipboardCheck, Star, FileText, Trophy, Bell, Megaphone, BarChart3, Target, FileSpreadsheet, ClipboardList } from "lucide-react";
 
 // Painel liga/desliga das mensagens automáticas enviadas nos grupos do cliente.
 // Sem linha na tabela = LIGADO (default). As edge functions consultam
@@ -121,6 +121,16 @@ const AUTOMATIONS: {
     icon: Megaphone,
     onlyUnvAds: true,
     defaultTime: "08:00",
+  },
+  {
+    key: "formato_novo",
+    label: "Formato novo: reunião com roteiro e formulário",
+    description: "Na aba Reuniões do projeto, o botão Finalizar passa a abrir o roteiro da reunião, bloco por bloco, e um formulário obrigatório por tipo de reunião (cinco da implantação e quatro da rotina). A reunião só finaliza com o formulário completo, e as respostas viram tarefas no projeto, com prazo. Não envia mensagem para o cliente.",
+    schedule: "ao finalizar cada reunião",
+    sender: "Marcelo",
+    icon: ClipboardList,
+    defaultOff: true,
+    noSender: true,
   },
   {
     key: "meta_diaria_vendedores",
