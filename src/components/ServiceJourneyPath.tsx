@@ -34,7 +34,7 @@ interface JourneyStep {
 }
 
 const allServices: JourneyStep[] = [
-  { id: "sales-acceleration", name: "UNV Sales Acceleration", shortName: "Acceleration", objective: "Acelerar resultados com acompanhamento", description: "Mentorias semanais + acompanhamento individual do seu comercial", price: "R$ 36.000/ano", category: "Trilha Principal", icon: TrendingUp, link: "/sales-acceleration", carColor: "#16a34a" },
+  { id: "sales-acceleration", name: "UNV Sales Acceleration", shortName: "Acceleration", objective: "Acelerar resultados com acompanhamento", description: "Implantação em 45 dias e gestão mensal pelos números", price: "Sob diagnóstico", category: "Trilha Principal", icon: TrendingUp, link: "/sales-acceleration", carColor: "#16a34a" },
   { id: "ads", name: "UNV Ads", shortName: "Ads", objective: "Escalar geração de leads qualificados", description: "Gestão completa de tráfego pago + criativos + otimização", price: "A partir de R$ 1.800/mês", category: "Operação", icon: Megaphone, link: "/ads", carColor: "#7c3aed" },
   { id: "social", name: "UNV Social", shortName: "Social", objective: "Gestão profissional das redes sociais", description: "Produção de conteúdo + gestão de perfis + estratégia digital", price: "R$ 1.500/mês", category: "Operação", icon: Share2, link: "/social", carColor: "#db2777" },
   { id: "growth-room", name: "UNV Growth Room", shortName: "Growth Room", objective: "Imersões intensivas para destravar", description: "3 dias presenciais de imersão com empresários selecionados", price: "R$ 3.997/evento", category: "Avançada", icon: Building2, link: "/growth-room", carColor: "#d97706" },
