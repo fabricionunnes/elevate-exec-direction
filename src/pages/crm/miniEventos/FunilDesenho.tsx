@@ -167,7 +167,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
             sub="Véspera às 17h: endereço, mapa e pedido de OK. No dia às 9h: lembrete." />
           <Seta pos={em("2", 1)} rotulo="meta 80% presentes" />
           <No passo={2} tom="navy" pos={em("3", 1)} titulo="Mini-evento · 7 horas" valor={d.presentes} meta={m.presentes}
-            sub={<>Workshop na {d.cidade}. Autoridade empilhada o dia inteiro. Cada bloco termina com um documento preenchido.</>} />
+            sub={<>Evento na {d.cidade}. Autoridade empilhada o dia inteiro. Cada bloco termina com um documento preenchido.</>} />
           <Seta pos={em("4", 1)} real={taxa(d.callsAgendadas, d.presentes)} rotulo="meta 50%" />
           <No passo={3} pos={em("5", 1)} titulo="Pitch pra call" valor={d.callsAgendadas} meta={m.calls_agendadas}
             sub="No fim do dia. Agenda na hora, na sala, com QR code. Não vende no palco, não fala preço." />

@@ -339,7 +339,7 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
     const venc = [ymdBR(Date.now() + 86400000), String(t.data_evento)].sort()[0];
     const pay = await asaas("/payments", "POST", {
       customer: cliente.id, billingType: "PIX", value: valor / 100, dueDate: venc,
-      description: `Ingresso · Workshop presencial com Fabrício Nunnes · ${t.cidade} · ${dia}/${mes}/${ano}${a.com_socio ? " · 2 pessoas" : ""}`,
+      description: `Ingresso · Evento presencial com Fabrício Nunnes · ${t.cidade} · ${dia}/${mes}/${ano}${a.com_socio ? " · 2 pessoas" : ""}`,
       externalReference: `miniev:${insc.id}`,
     });
     let qr: any = null;
@@ -350,13 +350,13 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
       try {
         const volta = `${SITE}/evento/obrigado/?i=${insc.id}&t=${encodeURIComponent(t.slug)}`;
         cartao = await mp("/checkout/preferences", "POST", {
-          items: [{ title: `Ingresso · Workshop presencial com Fabrício Nunnes · ${dia}/${mes}${a.com_socio ? " · 2 pessoas" : ""}`, quantity: 1, unit_price: valor / 100, currency_id: "BRL" }],
+          items: [{ title: `Ingresso · Evento presencial com Fabrício Nunnes · ${dia}/${mes}${a.com_socio ? " · 2 pessoas" : ""}`, quantity: 1, unit_price: valor / 100, currency_id: "BRL" }],
           payer: { name: a.nome, email: a.email },
           external_reference: `miniev:${insc.id}`,
           back_urls: { success: volta, pending: volta, failure: `${SITE}/evento/checkout/?t=${encodeURIComponent(t.slug)}` },
           auto_return: "approved",
           payment_methods: { installments: 3, excluded_payment_types: [{ id: "ticket" }, { id: "bank_transfer" }, { id: "atm" }] },
-          statement_descriptor: "WORKSHOP UNV",
+          statement_descriptor: "EVENTO UNV",
         });
       } catch (e) { console.error("[mini-evento] cartão (Mercado Pago Yas)", e); }
     } else console.error("[mini-evento] sem token do Mercado Pago Yas: checkout só com Pix");
@@ -543,7 +543,7 @@ async function abordarNovos(sb: SB) {
       if (paga?.length) continue;
       const nome = primeiroNome(l.name);
       const link = `${SITE}/evento/${promessaDe.has(l.id) ? `?p=${promessaDe.get(l.id)}` : ""}`;
-      const texto = `${nome ? `${nome}, aqui` : "Aqui"} é do time do Fabrício Nunnes. Vi sua inscrição no workshop de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. A vaga fica garantida com o ingresso, e o link pra garantir a sua é este: ${link}\n\nFicou alguma dúvida? Pode me perguntar por aqui.`;
+      const texto = `${nome ? `${nome}, aqui` : "Aqui"} é do time do Fabrício Nunnes. Vi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. A vaga fica garantida com o ingresso, e o link pra garantir a sua é este: ${link}\n\nFicou alguma dúvida? Pode me perguntar por aqui.`;
       let r: { ok: boolean; motivo?: string; conversa?: string };
       try { r = await mandarWhatsApp(sb, { leadId: l.id, nome: l.name, telefone: l.phone, texto, soConversaNova: true }); }
       catch (e) { r = { ok: false, motivo: String((e as Error).message || e).slice(0, 120) }; }
@@ -622,27 +622,27 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
     const etapas: { chave: string; quem: (id: string, l: any) => boolean; texto: (n: string, l: any) => string; novaEtapa?: string }[] = [
       { chave: "A2", quem: (id, l) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4 && horasDesde(id) < 20 && hoje < D,
         texto: (n, l) => dor(l)
-          ? `${n}vi que você respondeu que seu maior desafio hoje é: "${dor(l)}". É exatamente o que a gente trabalha no workshop de ${semana}. Quer que eu te mande o link da vaga?`
-          : `${n}o workshop de ${semana} é mesa de trabalho: você sai com meta, funil e rotina do time definidos pra 2027. Quer que eu te mande o link da vaga?` },
+          ? `${n}vi que você respondeu que seu maior desafio hoje é: "${dor(l)}". É exatamente o que a gente trabalha no evento de ${semana}. Quer que eu te mande o link da vaga?`
+          : `${n}o evento de ${semana} é mesa de trabalho: você sai com meta, funil e rotina do time definidos pra 2027. Quer que eu te mande o link da vaga?` },
       { chave: "A3", quem: (id) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 22 && horasDesde(id) < 72 && hoje < ymdMais(D, -1),
         texto: (n, l) => `${n}só pra você ter clareza do que leva pronto na ${semana}: raio-x comercial da sua empresa, mapa de metas de 2027, funil desenhado e rotina do time. São ${t.vagas} vagas e a turma é única. Garante a sua aqui: ${link(l)}` },
       { chave: "A4", quem: (id) => hoje === ymdMais(D, -3) && naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4,
-        texto: (n, l) => `${n}abrimos hoje as últimas vagas do workshop de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Quem entra hoje ainda pega lugar na mesa. Garante a sua: ${link(l)}` },
+        texto: (n, l) => `${n}abrimos hoje as últimas vagas do evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Quem entra hoje ainda pega lugar na mesa. Garante a sua: ${link(l)}` },
       { chave: "A5", quem: (id) => hoje === ymdMais(D, -2) && h >= 10 && naoComprou(id) && checkout.has(id) && abordado.has(id) && !respondeu.has(id),
-        texto: (n) => `${n}vi que você chegou a abrir o pagamento do workshop e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? ${LINK_VAGA}checkout/` },
+        texto: (n) => `${n}vi que você chegou a abrir o pagamento do evento e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? ${LINK_VAGA}checkout/` },
       { chave: "A6", quem: (id) => hoje === ymdMais(D, -1) && h >= 10 && h < 18 && naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4,
-        texto: (n, l) => `${n}fecho a lista do workshop hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? ${link(l)}` },
+        texto: (n, l) => `${n}fecho a lista do evento hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? ${link(l)}` },
       // sem endereço cadastrado na turma a mensagem da véspera não sai (aparece em "sem_endereco" no resumo)
       { chave: "B3", quem: (id) => hoje === ymdMais(D, -1) && h >= 17 && pago.has(id) && !!t.endereco,
         texto: (n) => `${n}é amanhã. ${Semana}, ${dia}/${mes}, das ${t.horario}. Local: ${local}.${t.mapa_url ? ` Mapa: ${t.mapa_url}` : ""} O credenciamento abre 30 minutos antes. Traz notebook ou caderno e os números do seu comercial. Confirma presença com um OK?` },
       { chave: "B4", quem: (id) => hoje === D && h >= 9 && h < hIni && pago.has(id),
         texto: (n) => `Bom dia${n ? `, ${n.replace(/, $/, "")}` : ""}. É hoje. O credenciamento abre às ${hIni - 1}h30 e a gente começa às ${hIni}h em ponto. Te espero lá.` },
       { chave: "C1", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !!pago.get(id).presente_em,
-        texto: (n) => `${n}foi muito bom ter você no workshop. Quero olhar com você o plano que montou e definir os próximos passos. Qual o melhor horário pra uma conversa de 40 minutos com o Fabrício essa semana?` },
+        texto: (n) => `${n}foi muito bom ter você no evento. Quero olhar com você o plano que montou e definir os próximos passos. Qual o melhor horário pra uma conversa de 40 minutos com o Fabrício essa semana?` },
       { chave: "C2", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && naoComprou(id) && abordado.has(id), novaEtapa: ETAPA.naoComprou,
-        texto: (n) => `${n}vi que você se inscreveu no workshop e não conseguiu ir. Qual tem sido sua maior dificuldade no comercial hoje? Se fizer sentido, a gente marca 30 minutos essa semana pra olhar isso.` },
+        texto: (n) => `${n}vi que você se inscreveu no evento e não conseguiu ir. Qual tem sido sua maior dificuldade no comercial hoje? Se fizer sentido, a gente marca 30 minutos essa semana pra olhar isso.` },
       { chave: "C3", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !pago.get(id).presente_em, novaEtapa: etapa(10),
-        texto: (n) => `${n}senti sua falta no workshop. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?` },
+        texto: (n) => `${n}senti sua falta no evento. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?` },
     ];
     if (hoje === ymdMais(D, -1) && h >= 17 && !t.endereco && pago.size) resumo.sem_endereco = pago.size;
 

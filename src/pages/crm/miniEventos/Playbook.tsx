@@ -169,7 +169,7 @@ export default function Playbook() {
             ["Seg 07/12", "Dia da verdade", "Pico de venda. Disparo de últimas vagas pra toda a base de leads, a partir das 8h. Sobe a verba pra R$ 300. Checagem às 21h.", "Todos"],
             ["Ter 08/12", "Indecisos", "Feriado municipal em BH. Mensagem só pra quem abriu o checkout e não pagou, a partir das 10h. Confirmação de presença dos pagantes.", "SDR"],
             ["Qua 09/12", "Rapa do tacho", "Última chamada das 10h às 18h. Às 17h sai local, horário e mapa pros pagantes. Lista de presença impressa.", "SDR + operação"],
-            ["Qui 10/12", "Mini-evento", "Workshop das 14h às 21h. Credenciamento às 13h30. Pitch pra call no fim. Agendamento na sala.", "Fabrício + closer"],
+            ["Qui 10/12", "Mini-evento", "Evento das 14h às 21h. Credenciamento às 13h30. Pitch pra call no fim. Agendamento na sala.", "Fabrício + closer"],
             ["Sex 11/12", "Reaquecimento", "A partir das 10h: mensagem pros presentes (marcar a call) e pros leads que não foram (convite de diagnóstico).", "Automação"],
             ["Seg 14 a qua 16/12", "Calls", "Calls de fechamento do Mastermind Alpha. Quem não fecha entra em cadência de 7 dias.", "Fabrício / closer"],
           ]} />
@@ -251,13 +251,13 @@ export default function Playbook() {
               ["Pergunta 3", "Maior desafio comercial hoje (aberta curta)"], ["Final", "\"Falta um passo: garanta sua vaga.\" Leva pra página de venda"],
             ]} />
             <Blocos titulo="2 · Página de venda" link="/evento/" itens={[
-              ["Dobra 1", "Promessa no formato \"como... sem...\". Workshop presencial com Fabrício Nunnes. Quinta 10/12, 14h às 21h. Botão de R$ 97"], ["Barra fixa", "Contagem até o fim da venda. Vagas restantes só aparecem abaixo de 10"],
+              ["Dobra 1", "Promessa no formato \"como... sem...\". Evento presencial com Fabrício Nunnes. Quinta 10/12, 14h às 21h. Botão de R$ 97"], ["Barra fixa", "Contagem até o fim da venda. Vagas restantes só aparecem abaixo de 10"],
               ["Pra quem é", "Dono de empresa com pelo menos 1 vendedor, faturando acima de R$ 50 mil por mês"], ["O que você leva", "4 entregas do dia, cada uma um documento preenchido"],
               ["Agenda", "Diagnóstico e meta, depois funil e time"], ["Quem conduz", "Foto, bio curta, números. Link do Instagram"],
               ["Prova", "Cases com resultado em número"], ["Oferta", "R$ 97 · coffee incluso · 25 vagas"], ["Dúvidas", "Local, estacionamento, nota fiscal, pode levar sócio"],
             ]} />
             <Blocos titulo="3 · Checkout" link="/evento/checkout/" itens={[
-              ["Resumo", "Workshop 10/12 · R$ 97"], ["Dados", "Nome · CPF ou CNPJ · WhatsApp, já preenchidos da captura"],
+              ["Resumo", "Evento 10/12 · R$ 97"], ["Dados", "Nome · CPF ou CNPJ · WhatsApp, já preenchidos da captura"],
               ["Pagamento", "Pix pelo Asaas (padrão) · cartão em até 3x pelo Mercado Pago"], ["Abandono", "Abriu e não pagou: entra na lista de checkout aberto e recebe a mensagem dos indecisos"],
             ]} />
             <Blocos titulo="4 · Obrigado" link="/evento/obrigado/" itens={[
@@ -285,12 +285,12 @@ export default function Playbook() {
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
             <Cartao titulo="Trilha A · Preencheu e não comprou">
               <div className="space-y-2">
-                <Msg quando="3 a 5 minutos depois · automática" texto="Fulano, aqui é do time do Fabrício Nunnes. Vi sua inscrição no workshop de quinta, dia 10/12, na Grande BH. A vaga fica garantida com o ingresso, e o link pra garantir a sua é este: [link]. Ficou alguma dúvida? Pode me perguntar por aqui." />
-                <Msg quando="4 horas depois · quem não respondeu" texto="Fulano, vi que você respondeu que seu maior desafio hoje é: [resposta do formulário]. É exatamente o que a gente trabalha no workshop de quinta. Quer que eu te mande o link da vaga?" />
+                <Msg quando="3 a 5 minutos depois · automática" texto="Fulano, aqui é do time do Fabrício Nunnes. Vi sua inscrição no evento de quinta, dia 10/12, na Grande BH. A vaga fica garantida com o ingresso, e o link pra garantir a sua é este: [link]. Ficou alguma dúvida? Pode me perguntar por aqui." />
+                <Msg quando="4 horas depois · quem não respondeu" texto="Fulano, vi que você respondeu que seu maior desafio hoje é: [resposta do formulário]. É exatamente o que a gente trabalha no evento de quinta. Quer que eu te mande o link da vaga?" />
                 <Msg quando="Dia seguinte" texto="Fulano, só pra você ter clareza do que leva pronto na quinta: raio-x comercial da sua empresa, mapa de metas de 2027, funil desenhado e rotina do time. São 25 vagas e a turma é única. Garante a sua aqui: [link]" />
-                <Msg quando="Seg 07/12, 8h · toda a base" texto="Fulano, abrimos hoje as últimas vagas do workshop de quinta, dia 10/12, na Grande BH. Quem entra hoje ainda pega lugar na mesa. Garante a sua: [link]" />
-                <Msg quando="Ter 08/12, 10h · só checkout aberto" texto="Fulano, vi que você chegou a abrir o pagamento do workshop e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? [link do checkout]" />
-                <Msg quando="Qua 09/12, 10h às 18h · última chamada" texto="Fulano, fecho a lista do workshop hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? [link]" />
+                <Msg quando="Seg 07/12, 8h · toda a base" texto="Fulano, abrimos hoje as últimas vagas do evento de quinta, dia 10/12, na Grande BH. Quem entra hoje ainda pega lugar na mesa. Garante a sua: [link]" />
+                <Msg quando="Ter 08/12, 10h · só checkout aberto" texto="Fulano, vi que você chegou a abrir o pagamento do evento e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? [link do checkout]" />
+                <Msg quando="Qua 09/12, 10h às 18h · última chamada" texto="Fulano, fecho a lista do evento hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? [link]" />
               </div>
             </Cartao>
             <Cartao titulo="Trilha B · Comprou">
@@ -303,9 +303,9 @@ export default function Playbook() {
             </Cartao>
             <Cartao titulo="Trilha C · Pós-evento (sex 11/12, 10h)">
               <div className="space-y-2">
-                <Msg quando="Presentes" texto="Fulano, foi muito bom ter você no workshop. Quero olhar com você o plano que montou e definir os próximos passos. Qual o melhor horário pra uma conversa de 40 minutos com o Fabrício essa semana?" />
-                <Msg quando="Leads que não foram" texto="Fulano, vi que você se inscreveu no workshop e não conseguiu ir. Qual tem sido sua maior dificuldade no comercial hoje? Se fizer sentido, a gente marca 30 minutos essa semana pra olhar isso." />
-                <Msg quando="Pagou e faltou" texto="Fulano, senti sua falta no workshop. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?" />
+                <Msg quando="Presentes" texto="Fulano, foi muito bom ter você no evento. Quero olhar com você o plano que montou e definir os próximos passos. Qual o melhor horário pra uma conversa de 40 minutos com o Fabrício essa semana?" />
+                <Msg quando="Leads que não foram" texto="Fulano, vi que você se inscreveu no evento e não conseguiu ir. Qual tem sido sua maior dificuldade no comercial hoje? Se fizer sentido, a gente marca 30 minutos essa semana pra olhar isso." />
+                <Msg quando="Pagou e faltou" texto="Fulano, senti sua falta no evento. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?" />
               </div>
             </Cartao>
           </div>
