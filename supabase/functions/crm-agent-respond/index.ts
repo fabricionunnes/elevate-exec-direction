@@ -7,6 +7,188 @@ const cors = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+// ===== RESERVA DE IA (Fabrício, 30/11/2026) =====
+// "Não voltou a ter créditos, consegue usar outra conta quando a Anthropic não tiver? Ou ChatGPT."
+// Toda chamada deste arquivo para api.anthropic.com/v1/messages passa por aqui. Se a Anthropic
+// recusar por falta de crédito, chave, limite ou instabilidade, a mesma pergunta vai para a OpenAI
+// (traduzida do formato da Anthropic) e a resposta volta no formato da Anthropic, então o resto do
+// código não muda. Sem crédito, a Anthropic fica de fora por 10 minutos para não pagar a ida e volta.
+const OPENAI_RESERVA_KEY = Deno.env.get("OPENAI_API_KEY");
+const OPENAI_MODELO = Deno.env.get("OPENAI_AGENT_MODEL") || "gpt-4o";
+const OPENAI_MODELO_LEVE = Deno.env.get("OPENAI_AGENT_MODEL_LEVE") || "gpt-4o-mini";
+const _fetchOriginal = globalThis.fetch.bind(globalThis);
+let anthropicForaAte = 0;
+function reservaDeveAssumir(status, txt) {
+  if ([401, 402, 403, 429, 500, 502, 503, 504, 529].includes(status)) return true;
+  return status === 400 && /credit balance|billing|purchase credits|quota|spend limit/i.test(String(txt || ""));
+}
+function reservaTextoDe(c) {
+  if (typeof c === "string") return c;
+  if (!Array.isArray(c)) return c == null ? "" : JSON.stringify(c);
+  return c.map((b)=>b?.type === "text" ? String(b.text ?? "") : b?.type === "image" ? "[imagem]" : "").filter(Boolean).join("\n");
+}
+function reservaImagem(b) {
+  const s = b?.source || {};
+  if (s.type === "base64" && s.data) return { type: "image_url", image_url: { url: `data:${s.media_type || "image/jpeg"};base64,${s.data}` } };
+  if (s.type === "url" && s.url) return { type: "image_url", image_url: { url: s.url } };
+  return null;
+}
+function anthropicParaOpenAI(body) {
+  const modelo = /haiku/i.test(String(body?.model || "")) ? OPENAI_MODELO_LEVE : OPENAI_MODELO;
+  const msgs = [];
+  const sys = typeof body?.system === "string" ? body.system : Array.isArray(body?.system) ? body.system.map((b)=>String(b?.text ?? "")).filter(Boolean).join("\n\n") : "";
+  if (sys) msgs.push({ role: "system", content: sys });
+  let pendentes = new Set();
+  const fecharPendentes = ()=>{
+    for (const id of pendentes) msgs.push({ role: "tool", tool_call_id: id, content: "Sem resultado." });
+    pendentes = new Set();
+  };
+  for (const m of Array.isArray(body?.messages) ? body.messages : []){
+    if (m?.role === "assistant") {
+      fecharPendentes();
+      if (typeof m.content === "string") {
+        if (m.content.trim()) msgs.push({ role: "assistant", content: m.content });
+        continue;
+      }
+      const blocos = Array.isArray(m.content) ? m.content : [];
+      const texto = blocos.filter((b)=>b?.type === "text").map((b)=>String(b.text ?? "")).join("").trim();
+      const chamadas = blocos.filter((b)=>b?.type === "tool_use" && b.id && b.name).map((b)=>({
+          id: String(b.id).slice(0, 40),
+          type: "function",
+          function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) }
+        }));
+      if (!texto && !chamadas.length) continue;
+      const out = { role: "assistant", content: texto || null };
+      if (chamadas.length) {
+        out.tool_calls = chamadas;
+        pendentes = new Set(chamadas.map((c)=>c.id));
+      }
+      msgs.push(out);
+      continue;
+    }
+    // usuário: primeiro os resultados de ferramenta (a OpenAI exige que venham logo após a chamada)
+    if (typeof m?.content === "string") {
+      fecharPendentes();
+      msgs.push({ role: "user", content: m.content });
+      continue;
+    }
+    const blocos = Array.isArray(m?.content) ? m.content : [];
+    for (const b of blocos){
+      if (b?.type !== "tool_result") continue;
+      const id = String(b.tool_use_id || "").slice(0, 40);
+      if (!pendentes.has(id)) continue;
+      pendentes.delete(id);
+      msgs.push({ role: "tool", tool_call_id: id, content: (b.is_error ? "ERRO: " : "") + (reservaTextoDe(b.content) || "ok") });
+    }
+    fecharPendentes();
+    const partes = [];
+    for (const b of blocos){
+      if (b?.type === "text" && String(b.text ?? "").trim()) partes.push({ type: "text", text: String(b.text) });
+      else if (b?.type === "image") {
+        const img = reservaImagem(b);
+        if (img) partes.push(img);
+      }
+    }
+    if (!partes.length) continue;
+    msgs.push({ role: "user", content: partes.every((p)=>p.type === "text") ? partes.map((p)=>p.text).join("\n") : partes });
+  }
+  fecharPendentes();
+  const req = { model: modelo, messages: msgs, max_tokens: Math.min(Number(body?.max_tokens) || 1024, 16000) };
+  if (typeof body?.temperature === "number") req.temperature = body.temperature;
+  const ferramentas = (Array.isArray(body?.tools) ? body.tools : []).filter((t)=>t?.name && t?.input_schema).map((t)=>({
+      type: "function",
+      function: { name: t.name, description: String(t.description || "").slice(0, 1024), parameters: t.input_schema }
+    }));
+  if (ferramentas.length) {
+    req.tools = ferramentas;
+    const tc = body?.tool_choice;
+    if (tc?.type === "any") req.tool_choice = "required";
+    else if (tc?.type === "tool" && tc.name) req.tool_choice = { type: "function", function: { name: tc.name } };
+  }
+  return req;
+}
+function openAIParaAnthropic(d, modelo) {
+  const ch = d?.choices?.[0] || {};
+  const msg = ch.message || {};
+  const content = [];
+  if (typeof msg.content === "string" && msg.content.trim()) content.push({ type: "text", text: msg.content });
+  for (const c of Array.isArray(msg.tool_calls) ? msg.tool_calls : []){
+    let input = {};
+    try { input = JSON.parse(c?.function?.arguments || "{}"); } catch { input = {}; }
+    content.push({ type: "tool_use", id: c.id, name: c?.function?.name, input });
+  }
+  const temFerramenta = content.some((b)=>b.type === "tool_use");
+  return {
+    id: d?.id || `reserva_${Date.now()}`,
+    type: "message",
+    role: "assistant",
+    model: modelo,
+    _provedor: "openai",
+    content,
+    stop_reason: temFerramenta ? "tool_use" : ch.finish_reason === "length" ? "max_tokens" : "end_turn",
+    usage: {
+      input_tokens: d?.usage?.prompt_tokens ?? 0,
+      output_tokens: d?.usage?.completion_tokens ?? 0,
+      cache_read_input_tokens: d?.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+      cache_creation_input_tokens: 0
+    }
+  };
+}
+async function reservaOpenAI(body) {
+  if (!OPENAI_RESERVA_KEY) return null;
+  try {
+    const req = anthropicParaOpenAI(body);
+    const r = await _fetchOriginal("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${OPENAI_RESERVA_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(req)
+    });
+    const txt = await r.text();
+    if (!r.ok) {
+      console.error("[reserva-ia] OpenAI recusou", r.status, txt.slice(0, 300));
+      return null;
+    }
+    const conv = openAIParaAnthropic(JSON.parse(txt), req.model);
+    console.log("[reserva-ia] respondido pela OpenAI", req.model, conv.stop_reason);
+    return new Response(JSON.stringify(conv), { status: 200, headers: { "content-type": "application/json" } });
+  } catch (e) {
+    console.error("[reserva-ia] falha na OpenAI", String(e?.message || e));
+    return null;
+  }
+}
+globalThis.fetch = async (input, init)=>{
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
+  if (!OPENAI_RESERVA_KEY || !String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
+  let body = null;
+  try { body = JSON.parse(String(init?.body ?? "")); } catch { return _fetchOriginal(input, init); }
+  if (Date.now() < anthropicForaAte) {
+    const alt = await reservaOpenAI(body);
+    if (alt) return alt;
+  }
+  let r;
+  try {
+    r = await _fetchOriginal(input, init);
+  } catch (e) {
+    console.error("[reserva-ia] Anthropic fora do ar", String(e?.message || e));
+    anthropicForaAte = Date.now() + 60_000;
+    const alt = await reservaOpenAI(body);
+    if (alt) return alt;
+    throw e;
+  }
+  if (r.ok) {
+    anthropicForaAte = 0;
+    return r;
+  }
+  const txt = await r.text();
+  if (reservaDeveAssumir(r.status, txt)) {
+    const semCredito = r.status === 400 || r.status === 402 || r.status === 401 || r.status === 403;
+    anthropicForaAte = Date.now() + (semCredito ? 10 * 60_000 : 60_000);
+    console.error("[reserva-ia] Anthropic recusou, indo para a OpenAI", r.status, txt.slice(0, 200));
+    const alt = await reservaOpenAI(body);
+    if (alt) return alt;
+  }
+  return new Response(txt, { status: r.status, statusText: r.statusText, headers: r.headers });
+};
 const j = (b, s = 200)=>new Response(JSON.stringify(b), {
     status: s,
     headers: {
@@ -5006,7 +5188,7 @@ Deno.serve(async (req)=>{
         }
         const aiData = await aiResp.json();
         usosIA.push({ entrada: aiData?.usage?.input_tokens ?? 0, saida: aiData?.usage?.output_tokens ?? 0, cache_lido: aiData?.usage?.cache_read_input_tokens ?? 0, cache_gravado: aiData?.usage?.cache_creation_input_tokens ?? 0 });
-        logUsoIA("crm-agent-respond", body.model, aiData?.usage, {
+        logUsoIA("crm-agent-respond", aiData?._provedor === "openai" ? aiData.model : body.model, aiData?.usage, {
           agente: agent?.name,
           canal: channel
         });
