@@ -415,7 +415,7 @@ export default function AllRecurringChargesPage() {
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [selectedRecurrence, setSelectedRecurrence] = useState("all");
   const [selectedConsultant, setSelectedConsultant] = useState("all");
-  // Status da empresa (Fabrício, 30/11/2026): ativa, sinalizou cancelamento, em aviso ou encerrada
+  // Status da empresa (Fabrício, 30/11/2026): ativa, sinalizou cancelamento ou encerrada
   const [selectedCompanyStatuses, setSelectedCompanyStatuses] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCostCenters, setSelectedCostCenters] = useState<string[]>([]);
@@ -768,15 +768,14 @@ export default function AllRecurringChargesPage() {
   }, [fullCompanies, projects]);
 
   // Situação de cada empresa pro filtro "Status da empresa": cadastro inativo = encerrada; ativa com
-  // projeto em aviso prévio = em aviso; com projeto sinalizado = sinalizou; senão, ativa.
+  // projeto sinalizado ou já em aviso prévio = sinalizou cancelamento; senão, ativa.
   const companyStatusMap = useMemo(() => {
     const map = new Map<string, string>();
     fullCompanies.forEach((c: any) => { map.set(c.id, c.status === "inactive" ? "encerrada" : "ativa"); });
     projects.forEach((p: any) => {
       const id = p.onboarding_company_id;
       if (!id || map.get(id) === "encerrada" || !map.has(id)) return;
-      if (p.status === "notice_period") map.set(id, "aviso");
-      else if (p.status === "cancellation_signaled" && map.get(id) !== "aviso") map.set(id, "sinalizou");
+      if (p.status === "notice_period" || p.status === "cancellation_signaled") map.set(id, "sinalizou");
     });
     return map;
   }, [fullCompanies, projects]);
@@ -1838,7 +1837,6 @@ export default function AllRecurringChargesPage() {
                       options={[
                         { value: "ativa", label: "Ativa" },
                         { value: "sinalizou", label: "Sinalizou cancelamento" },
-                        { value: "aviso", label: "Em aviso prévio" },
                         { value: "encerrada", label: "Encerrada" },
                       ]}
                       selected={selectedCompanyStatuses}
