@@ -1,7 +1,6 @@
 import { Layout } from "@/components/layout/Layout";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { BuyNowButton } from "@/components/checkout/BuyNowButton";
 import {
   ArrowRight,
   CheckCircle,
@@ -14,204 +13,199 @@ import {
   Shield,
   Target,
   Calendar,
-  Home,
+  Bot,
 } from "lucide-react";
-import salesTeam from "@/assets/sales-team.jpg";
 import { ProductTrailSummary } from "@/components/ProductTrailSummary";
-import { ROISimulator } from "@/components/ROISimulator";
 import logoSalesAcceleration from "@/assets/logo-sales-acceleration.png";
 
+// Formato novo do Sales Acceleration (30/11/2026): implantação em 45 dias e gestão mensal pelos números.
+// Sem preço na página: a venda começa pelo diagnóstico (decisão do Fabrício).
+
 const unvRole = [
-  "Método comercial",
-  "Treinamento do time",
-  "Organização do processo",
-  "Cadência de execução",
-  "Cobrança de performance",
-  "Correção de rota",
+  "Implantação do CRM e do funil",
+  "Agente de IA no atendimento",
+  "Rotina diária no grupo de WhatsApp",
+  "Painel do dono no celular",
+  "Reuniões com roteiro e decisão",
+  "Treino dirigido do vendedor",
 ];
 
 const deliverables = [
   {
-    phase: "Fase 1 — Mês 1",
-    title: "Sales Unblocking",
-    objective: "Gerar impacto imediato em vendas.",
+    phase: "Implantação · Semana 1",
+    title: "Funil e metas",
+    objective: "Sair do achismo e combinar o número que vale.",
     whatWesDo: [
-      "Audita discurso de vendas",
-      "Identifica gargalos de fechamento",
-      "Corrige erros de abordagem",
-      "Simplifica processo",
-      "Define padrão mínimo obrigatório",
+      "Mapeia de onde vem o lead e quem atende",
+      "Desenha as etapas de venda da sua empresa",
+      "Levanta os números atuais",
+      "Define a meta do mês e a de cada vendedor",
     ],
-    training: [
-      "Como abordar leads corretamente",
-      "Como diagnosticar dor real",
-      "Como conduzir conversa sem pressão",
-      "Como fechar com segurança",
-    ],
+    training: [],
     items: [
-      "Script master (abordagem → fechamento)",
-      "Roteiro de reunião de vendas",
-      "Sequência de follow-up estruturada",
-      "Checklist diário do vendedor",
-      "Pipeline mínimo com critérios claros",
+      "Mapa do funil aprovado por você",
+      "Meta do mês e meta por vendedor",
+      "Plano das próximas semanas, com data",
     ],
     gains: [
-      "Vendedores mais seguros",
-      "Conversas mais qualificadas",
-      "Aumento inicial de conversão",
+      "Clareza de onde a venda trava",
+      "Meta que o time entende",
     ],
-    icon: Zap,
+    icon: Target,
   },
   {
-    phase: "Fase 2 — Meses 2–3",
-    title: "Conversion & Payback",
-    objective: "Aumentar conversão e gerar retorno financeiro.",
+    phase: "Implantação · Semana 2",
+    title: "CRM, WhatsApp e time",
+    objective: "Colocar toda conversa de venda em um lugar só.",
     whatWesDo: [
-      "Estrutura qualificação real",
-      "Organiza pipeline",
-      "Implanta gestão de propostas",
-      "Ataca perda por inércia",
-      "Cria rotina de cobrança diária",
+      "Monta o CRM com o funil da sua empresa",
+      "Conecta o WhatsApp comercial",
+      "Importa a base de leads",
+      "Integra com o CRM que você já usa, se for o caso",
     ],
     training: [
-      "Qualificação avançada",
-      "Argumentação de valor",
-      "Gestão de objeções",
-      "Follow-up de fechamento",
+      "Como receber e responder o lead",
+      "Como registrar a venda",
+      "Como responder o fechamento do dia",
     ],
     items: [
-      "Matriz de qualificação",
-      "Pipeline com forecast simples",
-      "Playbook de propostas",
-      "Plano de recuperação de leads",
-      "Scorecard individual por vendedor",
+      "Acesso para você e para cada vendedor",
+      "Conversas dentro do lead, com histórico",
+      "Sessão de 60 minutos com o time",
+      "Reforço individual para quem precisar",
     ],
     gains: [
-      "Mais vendas com mesmos leads",
-      "Ciclo de vendas mais curto",
-      "Payback projetado até o 3º mês (projeção)",
-    ],
-    icon: TrendingUp,
-  },
-  {
-    phase: "Fase 3 — Meses 4–6",
-    title: "Performance & Gestão",
-    objective: "Tirar o dono do operacional.",
-    whatWesDo: [
-      "Estrutura rotina de gestão",
-      "Treina gestor em cobrança",
-      "Implanta feedback por números",
-      "Desenvolve autonomia do time",
-    ],
-    training: [
-      "Gestão por indicadores",
-      "Feedback estruturado",
-      "Responsabilização do time",
-    ],
-    items: [
-      "Agenda oficial de gestão comercial",
-      "Modelo de reunião semanal",
-      "Modelo de feedback individual",
-      "PDI por vendedor",
-      "Regras claras de performance",
-    ],
-    gains: [
-      "Dono menos sobrecarregado",
-      "Time mais responsável",
+      "Nenhum lead fora do sistema",
+      "Você enxerga o que o time faz",
     ],
     icon: Users,
   },
   {
-    phase: "Fase 4 — Meses 7–9",
-    title: "Padronização & Escala",
-    objective: "Preparar crescimento sem perder controle.",
+    phase: "Implantação · Semana 3",
+    title: "Agente de IA no ar",
+    objective: "Responder todo lead em até 1 minuto.",
     whatWesDo: [
-      "Padroniza discurso",
-      "Estrutura comissão",
-      "Define regras de crescimento",
+      "Monta o agente com as informações da sua empresa",
+      "Escreve o roteiro de qualificação",
+      "Testa em conversas reais",
+      "Revisa o resultado com você antes de ligar",
     ],
     training: [],
     items: [
-      "Estrutura de comissionamento",
-      "Manual do vendedor da empresa",
-      "Padrão de discurso por etapa",
-      "Checklist de contratação futura",
+      "Agente de IA respondendo no seu WhatsApp",
+      "Lead qualificado e agendado",
+      "Follow-up automático de quem sumiu",
+      "Passagem para o vendedor na hora certa",
     ],
     gains: [
-      "Time replicável",
-      "Crescimento sustentável",
+      "Lead atendido na hora, inclusive fora do horário",
+      "Vendedor fala só com quem tem perfil",
     ],
-    icon: FileText,
+    icon: Bot,
   },
   {
-    phase: "Fase 5 — Meses 10–12",
-    title: "Direção Madura",
-    objective: "Decisões estratégicas com segurança.",
+    phase: "Implantação · Semana 4",
+    title: "Rotina e painel do dono",
+    objective: "Fazer a gestão acontecer todo dia, sem depender de reunião.",
     whatWesDo: [
-      "Organiza indicadores",
-      "Apoia decisões de crescimento",
-      "Prepara próximos ciclos",
+      "Liga a meta do dia no grupo de vendedores",
+      "Liga as perguntas do funil e a cobrança de quem não responde",
+      "Liga o funil que anda sozinho",
+      "Entrega o painel no seu celular",
     ],
     training: [],
     items: [
-      "Painel executivo de indicadores",
-      "Mapa de prioridades",
-      "Plano de crescimento validado",
+      "Marcelo, agente da UNV, no grupo de WhatsApp do time",
+      "Negócio mudando de etapa sem depender do vendedor",
+      "Painel com meta, vendas, leads, tempo de resposta e reuniões",
     ],
     gains: [
-      "Clareza total de direção",
-      "Menos risco nas decisões",
+      "Cobrança diária sem você precisar cobrar",
+      "Resultado na palma da mão",
+    ],
+    icon: MessageSquare,
+  },
+  {
+    phase: "Implantação · Semanas 5 e 6",
+    title: "Operação assistida",
+    objective: "Garantir que o que foi instalado está sendo usado.",
+    whatWesDo: [
+      "Acompanha a operação todos os dias",
+      "Corrige o que não rodou como combinado",
+      "Fecha o primeiro mês com você",
+    ],
+    training: [],
+    items: [
+      "Duas semanas de acompanhamento diário",
+      "Retrato dos 30 dias, em uma página",
+      "Três prioridades para o mês seguinte",
+    ],
+    gains: [
+      "Implantação conferida, item por item",
+      "Primeiro mês medido, não estimado",
+    ],
+    icon: Zap,
+  },
+  {
+    phase: "Gestão · Todo mês",
+    title: "Gestão pelos números",
+    objective: "Manter o time batendo meta com direção toda semana.",
+    whatWesDo: [
+      "Olha o painel e trata os alertas todos os dias",
+      "Manda o resumo da semana no grupo de gestão",
+      "Conduz a reunião quinzenal com você",
+      "Faz reunião semanal com o gerente comercial, quando a empresa tem um",
+    ],
+    training: [
+      "Um treino de 30 minutos por mês com o vendedor mais abaixo da meta",
+      "Foco no ponto exato em que ele perde",
+    ],
+    items: [
+      "Reunião quinzenal de 45 minutos, com uma decisão",
+      "Resumo da semana por escrito",
+      "Treino dirigido, 1 por mês",
+      "Relatório do mês, em uma página",
+    ],
+    gains: [
+      "Meta acompanhada toda semana",
+      "Toda reunião termina em tarefa, com dono e prazo",
     ],
     icon: BarChart3,
   },
 ];
 
 const icp = [
-  { label: "Faturamento", value: "R$ 150k a R$ 1M/mês" },
-  { label: "Time", value: "3 a 20 vendedores" },
-  { label: "Ticket Médio", value: "A partir de R$ 1.500" },
+  { label: "Faturamento", value: "A partir de R$ 50 mil/mês" },
+  { label: "Time", value: "Pelo menos 1 vendedor" },
+  { label: "WhatsApp", value: "Comercial, conectado ao sistema" },
   { label: "Lead Flow", value: "Existente (orgânico, pago ou outbound)" },
 ];
 
 const icpPains = [
-  "Baixa conversão",
-  "Time inconsistente",
+  "Não bate meta todo mês",
+  "Lead demora para ser respondido",
+  "Vendedor não atualiza o CRM",
   "Dependência excessiva do dono",
 ];
 
 const whoDoesNotFit = [
-  "Empresas sem time comercial",
-  "Negócios pré-validação",
-  "Donos ausentes",
-];
-
-const aiAdvisorFeatures = [
-  "Checklists por fase",
-  "Cobrança semanal",
-  "Preparação de reuniões",
-  "Organização de decisões",
-];
-
-const mansionBenefits = [
-  "1 convite anual",
-  "Curadoria pessoal",
-  "Decisões reais",
-  "Networking de elite",
-  "Custos por conta do cliente",
+  "Quem quer só treinamento de vendedor",
+  "Quem não quer conectar o WhatsApp comercial",
+  "Quem espera vendedor da UNV dentro da empresa",
 ];
 
 const governance = [
-  { label: "Contrato", value: "12 meses" },
-  { label: "Onboarding", value: "Estruturado (30 dias)" },
-  { label: "Semanal", value: "Execução e cobrança" },
-  { label: "Mensal", value: "Direção e priorização" },
-  { label: "Trimestral", value: "Revisão estratégica" },
+  { label: "Implantação", value: "45 dias" },
+  { label: "Todo dia", value: "Agente, funil e cobrança no grupo" },
+  { label: "Toda semana", value: "Resumo por escrito" },
+  { label: "Quinzenal", value: "Reunião com o dono" },
+  { label: "Mensal", value: "Relatório e treino dirigido" },
 ];
 
 const notIncluded = [
   "Não executamos vendas por você",
   "Não garantimos números específicos de faturamento",
-  "Não gerenciamos seu CRM diretamente",
+  "Não colocamos vendedor da UNV dentro da sua empresa",
   "Não fornecemos tráfego pago ou serviços de marketing",
 ];
 
@@ -230,13 +224,18 @@ export default function SalesAccelerationPage() {
               Programa Principal
             </div>
             <p className="text-xl md:text-2xl text-foreground/90 font-medium mb-4">
-              Direção Comercial Anual focada em Aceleração de Vendas
+              Seu diretor comercial, como um sistema instalado na sua operação
             </p>
             <p className="text-lg text-muted-foreground mb-8 mx-auto">
-              Programa de 12 meses para treinar, acompanhar e acelerar seu time
-              de vendas com método e previsibilidade.
+              Implantação em 45 dias e gestão mensal pelos números, com um
+              consultor da UNV acompanhando o seu time todos os dias.
             </p>
-            <BuyNowButton productId="sales-acceleration" productName="UNV Sales Acceleration" amountCents={3600000} priceLabel="R$ 36.000/ano" />
+            <Button asChild size="lg">
+              <Link to="/diagnostico">
+                Fazer o diagnóstico
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -247,29 +246,30 @@ export default function SalesAccelerationPage() {
         productNumber={3}
         productName="UNV SALES ACCELERATION"
         tagline="Serviço Principal"
-        whatItDoes="Atua como a direção comercial ativa da empresa para acelerar vendas do time."
+        whatItDoes="Instala a gestão comercial dentro da empresa e gere o time pelos números, todos os dias."
         keyPoints={[
-          "Treina vendedores",
-          "Treina gestor",
-          "Corrige discurso",
-          "Organiza pipeline",
-          "Cobra execução",
-          "Padroniza operação",
-          "Acelera conversão"
+          "CRM com o funil da empresa",
+          "WhatsApp conectado",
+          "Agente de IA atendendo o lead",
+          "Funil que anda sozinho",
+          "Cobrança diária no grupo",
+          "Painel do dono no celular",
+          "Reunião com roteiro e decisão"
         ]}
-        arrow="Resultado já no 1º mês (quick wins). Payback projetado até o 3º mês."
+        arrow="Em 45 dias a operação está instalada. A partir daí, gestão toda semana."
         targetAudience={{
-          revenue: "R$ 150k a R$ 1M/mês",
-          team: "Com time ativo e dor de conversão"
+          revenue: "A partir de R$ 50 mil/mês",
+          team: "Pelo menos 1 vendedor"
         }}
         schedule={[
-          { period: "Mês 1 (Unblocking)", description: "Destravar vendas" },
-          { period: "Meses 2–3 (Conversão)", description: "Aumentar fechamento" },
-          { period: "Meses 4–6 (Gestão)", description: "Tirar dono do gargalo" },
-          { period: "Meses 7–9 (Padronização)", description: "Preparar escala" },
-          { period: "Meses 10–12 (Direção madura)", description: "Crescer com controle" }
+          { period: "Semana 1", description: "Funil e metas" },
+          { period: "Semana 2", description: "CRM, WhatsApp e time treinado" },
+          { period: "Semana 3", description: "Agente de IA no ar" },
+          { period: "Semana 4", description: "Rotina no grupo e painel do dono" },
+          { period: "Semanas 5 e 6", description: "Operação assistida" },
+          { period: "Todo mês", description: "Gestão pelos números" }
         ]}
-        scheduleType="phases"
+        scheduleType="days"
       />
 
       <section className="section-padding bg-background">
@@ -279,8 +279,9 @@ export default function SalesAccelerationPage() {
               Papel da UNV Neste Serviço
             </h2>
             <p className="text-body text-center mb-12 max-w-2xl mx-auto">
-              Neste serviço, a UNV atua como o diretor comercial funcional da
-              empresa, assumindo responsabilidade sobre:
+              Neste serviço, a UNV atua como o diretor comercial da empresa.
+              Instala o sistema, acompanha os números e assume
+              responsabilidade sobre:
             </p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {unvRole.map((item, i) => (
@@ -292,7 +293,7 @@ export default function SalesAccelerationPage() {
             </div>
             <div className="mt-8 p-4 bg-accent/10 rounded-lg border border-accent/20">
               <p className="text-center text-foreground font-medium">
-                ⚠️ A UNV não executa vendas, mas comanda como elas devem acontecer.
+                A UNV não executa vendas, mas comanda como elas devem acontecer.
               </p>
             </div>
           </div>
@@ -304,7 +305,7 @@ export default function SalesAccelerationPage() {
         <div className="container-premium">
           <div className="max-w-5xl mx-auto">
             <h2 className="heading-section text-foreground text-center mb-12">
-              ICP — Perfil Ideal de Cliente
+              Para Quem É
             </h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
               {icp.map((item, i) => (
@@ -332,7 +333,7 @@ export default function SalesAccelerationPage() {
               </div>
               <div className="card-premium p-6">
                 <h3 className="font-semibold text-foreground mb-4">
-                  Quem NÃO Entra
+                  Para Quem Não É
                 </h3>
                 <ul className="space-y-2">
                   {whoDoesNotFit.map((item, i) => (
@@ -348,12 +349,12 @@ export default function SalesAccelerationPage() {
         </div>
       </section>
 
-      {/* Governança */}
+      {/* Ritmo */}
       <section className="section-padding bg-background">
         <div className="container-premium">
           <div className="max-w-4xl mx-auto">
             <h2 className="heading-section text-foreground text-center mb-4">
-              Duração, Ritmo e Governança
+              Ritmo da Entrega
             </h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {governance.map((item, i) => (
@@ -369,16 +370,16 @@ export default function SalesAccelerationPage() {
         </div>
       </section>
 
-      {/* Deliverables by Phase */}
+      {/* Entregas */}
       <section className="section-padding bg-secondary">
         <div className="container-premium">
           <div className="text-center mb-16">
             <h2 className="heading-section text-foreground mb-4">
-              Estrutura do Programa — 5 Fases
+              O Que Você Recebe
             </h2>
             <p className="text-body max-w-2xl mx-auto">
-              Uma progressão estruturada de desbloqueio imediato a direção madura.
-              Cada fase constrói sobre a anterior.
+              Uma implantação com começo, meio e fim, e depois a gestão do mês.
+              Cada entrega é algo que você consegue abrir, ver ou conferir.
             </p>
           </div>
 
@@ -398,7 +399,7 @@ export default function SalesAccelerationPage() {
                       </h3>
                     </div>
                   </div>
-                  
+
                   {/* Objective */}
                   <p className="text-body font-medium">
                     <span className="text-accent">Objetivo:</span> {phase.objective}
@@ -420,7 +421,7 @@ export default function SalesAccelerationPage() {
                       </ul>
                     </div>
 
-                    {/* Training (if exists) */}
+                    {/* Treinamento (se houver) */}
                     {phase.training.length > 0 && (
                       <div>
                         <h4 className="font-semibold text-foreground mb-3">
@@ -474,77 +475,12 @@ export default function SalesAccelerationPage() {
         </div>
       </section>
 
-      {/* AI Advisor */}
-      <section className="section-padding bg-background">
-        <div className="container-premium">
-          <div className="max-w-4xl mx-auto">
-            <div className="card-highlight p-8 lg:p-12">
-              <div className="flex flex-col lg:flex-row gap-8 items-start">
-                <div className="w-16 h-16 rounded-xl bg-accent/20 flex items-center justify-center flex-shrink-0">
-                  <MessageSquare className="h-8 w-8 text-accent" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="heading-card text-foreground mb-3">
-                    UNV AI Advisor — Nível Máximo
-                  </h3>
-                  <p className="text-body mb-6">
-                    Camada de suporte inclusa durante todo o programa para garantir execução.
-                  </p>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {aiAdvisorFeatures.map((feature, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <CheckCircle className="h-4 w-4 text-accent" />
-                        <span className="text-small">{feature}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-small italic mt-6 text-muted-foreground">
-                    ⚠️ Não substitui humanos, garante execução.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Mansion Experience */}
-      <section className="section-padding bg-secondary">
-        <div className="container-premium">
-          <div className="max-w-4xl mx-auto">
-            <div className="card-premium p-8 lg:p-12">
-              <div className="flex flex-col lg:flex-row gap-8 items-start">
-                <div className="w-16 h-16 rounded-xl bg-accent/10 flex items-center justify-center flex-shrink-0">
-                  <Home className="h-8 w-8 text-accent" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="heading-card text-foreground mb-3">
-                    Experiência Premium — Mansão Empresarial
-                  </h3>
-                  <p className="text-body mb-6">
-                    Acesso exclusivo a encontros estratégicos presenciais com empresários do mesmo nível.
-                  </p>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {mansionBenefits.map((benefit, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <CheckCircle className="h-4 w-4 text-accent" />
-                        <span className="text-small">{benefit}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* What's NOT Included */}
+      {/* O que não está incluso */}
       <section className="section-padding bg-background">
         <div className="container-premium">
           <div className="max-w-3xl mx-auto">
             <h2 className="heading-section text-foreground text-center mb-12">
-              O Que NÃO Está Incluso
+              O Que Não Está Incluso
             </h2>
             <div className="grid sm:grid-cols-2 gap-4">
               {notIncluded.map((item, i) => (
@@ -561,40 +497,32 @@ export default function SalesAccelerationPage() {
         </div>
       </section>
 
-      {/* Investment */}
+      {/* Como começar */}
       <section className="section-padding bg-card border-y border-border/30 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-glow opacity-30 pointer-events-none" />
         <div className="container-premium relative">
           <div className="max-w-3xl mx-auto text-center">
-            <h2 className="heading-section text-foreground mb-6">Investimento</h2>
-            <p className="text-4xl md:text-5xl font-display font-bold text-primary mb-4">
-              R$ 36.000
-            </p>
-            <p className="text-muted-foreground text-lg mb-2">
-              Programa anual • 12x de R$ 3.000
-            </p>
-            <p className="text-muted-foreground mb-6">
-              Aplicação obrigatória
+            <div className="w-14 h-14 rounded-xl bg-accent/10 flex items-center justify-center mx-auto mb-6">
+              <Calendar className="h-7 w-7 text-accent" />
+            </div>
+            <h2 className="heading-section text-foreground mb-6">Como Começar</h2>
+            <p className="text-muted-foreground text-lg mb-6 max-w-2xl mx-auto">
+              O primeiro passo é o diagnóstico. Olhamos o seu funil, os seus
+              números e onde a venda está travando. Só depois falamos de proposta.
             </p>
             <p className="text-sm text-muted-foreground/60 mb-10 max-w-xl mx-auto">
-              Resultados variam conforme execução. Payback é projeção operacional,
-              não garantia. UNV direciona e cobra — o cliente executa.
+              Resultados variam conforme a execução. A UNV direciona e cobra, e o
+              seu time executa.
             </p>
-            <BuyNowButton productId="sales-acceleration" productName="UNV Sales Acceleration" amountCents={3600000} priceLabel="R$ 36.000/ano" />
+            <Button asChild size="lg">
+              <Link to="/diagnostico">
+                Fazer o diagnóstico
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Link>
+            </Button>
           </div>
         </div>
       </section>
-
-      {/* ROI Simulator */}
-      <ROISimulator
-        productName="UNV Sales Acceleration"
-        productPrice="R$ 36.000/ano"
-        productPriceValue={36000}
-        productSlug="sales-acceleration"
-        benefitDescription="Com direção comercial ativa, seu time vende mais com os mesmos leads. Payback projetado até o 3º mês. Conversão otimizada, ciclo de vendas menor, gestão estruturada."
-        expectedConversionIncrease={7}
-        expectedTicketIncrease={20}
-      />
     </Layout>
   );
 }
