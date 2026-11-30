@@ -77,10 +77,10 @@ const mainTrail: Product[] = [
     name: "UNV Sales Acceleration",
     tagline: "Serviço principal",
     description:
-      "Programa anual de direção comercial. Treinamos, acompanhamos e cobramos seu time para crescimento acelerado e previsível.",
-    icp: "Faturamento R$ 150k–1M/mês • 3+ vendedores",
+      "Seu diretor comercial como um sistema instalado na operação: CRM, agente de IA, funil que anda sozinho, cobrança diária no grupo e painel do dono. Implantação em 45 dias e gestão mensal pelos números.",
+    icp: "Faturamento a partir de R$ 50k/mês • 1+ vendedor",
     href: "/sales-acceleration",
-    investment: "R$ 36.000/ano",
+    investment: "Sob diagnóstico",
     highlight: true,
   },
 ];
