@@ -25,9 +25,11 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const PIPELINE = "e1e00000-0000-4000-8000-000000000001";
 const etapa = (n: number) => `e1e00000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
-const ETAPA = { novo: etapa(0), abordado: etapa(1), checkout: etapa(2), pago: etapa(3), naoComprou: etapa(9), perdido: etapa(11), foraPerfil: etapa(12) };
+// etapas na ordem do caminho da pessoa (30/11/2026): contato (1º passo do formulário), formulário completo (2º passo),
+// checkout iniciado (preencheu a página de pagamento) e ingresso pago. A abordagem no WhatsApp não muda mais a etapa.
+const ETAPA = { novo: etapa(0), completo: etapa(1), checkout: etapa(2), pago: etapa(3), naoComprou: etapa(9), perdido: etapa(11), foraPerfil: etapa(12) };
 /** Etapas de onde o lead pode ser puxado pra "Checkout iniciado" / "Ingresso pago" (nunca volta quem já passou). */
-const ANTES_DO_CHECKOUT = new Set([ETAPA.novo, ETAPA.abordado, ETAPA.naoComprou, ETAPA.perdido, ETAPA.foraPerfil]);
+const ANTES_DO_CHECKOUT = new Set([ETAPA.novo, ETAPA.completo, ETAPA.naoComprou, ETAPA.perdido, ETAPA.foraPerfil]);
 const ANTES_DO_PAGO = new Set([...ANTES_DO_CHECKOUT, ETAPA.checkout]);
 const ORIGEM = "e1e00000-0000-4000-8000-000000000002";
 const TAG_TURMA = "e1e00000-0000-4000-8000-000000000031";
@@ -221,7 +223,7 @@ async function lead(sb: SB, body: Record<string, unknown>) {
   if (!l) {
     const nota = [`INSCRIÇÃO NO MINI-EVENTO pelo site (${quando()}) · ${t.nome}${p ? ` · promessa ${p}` : ""}`, respostas].filter(Boolean).join("\n\n");
     const { data: criado, error } = await sb.from("crm_leads").insert({
-      name: a.nome, phone, email: a.email, pipeline_id: PIPELINE, stage_id: ETAPA.novo, origin_id: ORIGEM, origin: "Site /evento/inscricao",
+      name: a.nome, phone, email: a.email, pipeline_id: PIPELINE, stage_id: respostas ? ETAPA.completo : ETAPA.novo, origin_id: ORIGEM, origin: "Site /evento/inscricao",
       opportunity_value: t.preco_cents / 100, entered_pipeline_at: new Date().toISOString(), notes: nota,
       main_pain: a.desafio || null, estimated_revenue: faixa?.min || null,
       utm_source: r.utm_source || "site", utm_medium: r.utm_medium, utm_campaign: r.utm_campaign || "mini-evento", utm_content: r.utm_content, utm_term: r.utm_term,
@@ -237,8 +239,12 @@ async function lead(sb: SB, body: Record<string, unknown>) {
     if (respostas) upd.notes = l.notes ? `${respostas}\n\n${l.notes}` : respostas;
     if (a.desafio) upd.main_pain = a.desafio;
     if (faixa) upd.estimated_revenue = faixa.min || null;
+    // 2º passo preenchido: sai de "Novo lead" e vai pra "Formulário completo" (quem já avançou não volta)
+    const completou = !!respostas && l.stage_id === ETAPA.novo;
+    if (completou) upd.stage_id = ETAPA.completo;
     const { error } = await sb.from("crm_leads").update(upd).eq("id", l.id);
     if (error) console.error("[mini-evento] lead upd", error);
+    if (completou) await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "form_completo", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null } });
   }
   return json({ lead_id: l.id, novo });
 }
@@ -511,7 +517,7 @@ async function abordarNovos(sb: SB) {
     const promessaDe = new Map<string, string>((criados || []).filter((e: any) => /^\d{1,2}$/.test(String(e.dados?.p || ""))).map((e: any) => [e.lead_id, String(e.dados.p)]));
     const { data: feitos } = await sb.from("miniev_eventos").select("lead_id").eq("turma_id", t.id).in("tipo", ["whatsapp_abordado", "whatsapp_pulado"]).in("lead_id", ids);
     const jaFoi = new Set((feitos || []).map((e: any) => e.lead_id));
-    const { data: leads } = await sb.from("crm_leads").select("id, name, phone, stage_id").in("id", ids.filter((i) => !jaFoi.has(i))).in("stage_id", [ETAPA.novo, ETAPA.checkout]);
+    const { data: leads } = await sb.from("crm_leads").select("id, name, phone, stage_id").in("id", ids.filter((i) => !jaFoi.has(i))).in("stage_id", [ETAPA.novo, ETAPA.completo, ETAPA.checkout]);
     const [, mes, dia] = String(t.data_evento).split("-");
     const semana = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][new Date(`${t.data_evento}T12:00:00-03:00`).getDay()];
     for (const l of (leads || []).slice(0, MAX_POR_RODADA - enviados)) {
@@ -526,7 +532,6 @@ async function abordarNovos(sb: SB) {
       await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: r.ok ? "whatsapp_abordado" : "whatsapp_pulado", lead_id: l.id, dados: r.ok ? { conversa: r.conversa } : { motivo: r.motivo } });
       if (r.ok) {
         enviados++;
-        if (l.stage_id === ETAPA.novo) await sb.from("crm_leads").update({ stage_id: ETAPA.abordado }).eq("id", l.id).eq("stage_id", ETAPA.novo);
         await new Promise((ok) => setTimeout(ok, 2500));
       } else pulados++;
       if (enviados >= MAX_POR_RODADA) break;

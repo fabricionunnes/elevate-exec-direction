@@ -38,7 +38,7 @@ const pctTxt = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigi
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const TIPO: Record<string, string> = {
-  captura_vista: "abriu a página de captura", lead_criado: "preencheu a captura", whatsapp_trilha: "recebeu mensagem no WhatsApp",
+  captura_vista: "abriu a página de captura", lead_criado: "deixou o contato na captura", form_completo: "completou o formulário", whatsapp_trilha: "recebeu mensagem no WhatsApp",
   pagina_vista: "abriu a página de venda", checkout_iniciado: "abriu o checkout", ingresso_pago: "pagou o ingresso",
   presenca: "chegou no evento", presenca_desfeita: "presença desmarcada",
 };
@@ -332,7 +332,7 @@ const CRMMiniEventosPage = () => {
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="rounded-xl border bg-white p-4">
           <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#082B48]">Fila do WhatsApp · sem abordagem ({p.fila.length})</h2>
-          <p className="text-xs text-slate-500 mb-2">Lead tem que ser chamado em até 5 minutos. Sai daqui quando o card vai pra "Abordado no WhatsApp".</p>
+          <p className="text-xs text-slate-500 mb-2">Lead tem que ser chamado em até 5 minutos. Sai daqui quando a primeira mensagem é enviada.</p>
           <div className="space-y-1 max-h-64 overflow-auto">
             {p.fila.length === 0 && <p className="text-sm text-slate-500">Ninguém esperando.</p>}
             {p.fila.map((f) => (
