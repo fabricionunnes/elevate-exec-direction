@@ -190,6 +190,14 @@ const DashboardMetrics = ({
   const [tasksDialogIds, setTasksDialogIds] = useState<string[]>([]);
   const [tasksDialogStatus, setTasksDialogStatus] = useState<"completed" | "pending" | "in_progress" | null>(null);
   const [npsDetailType, setNpsDetailType] = useState<"promoters" | "detractors" | "neutrals" | "all" | "not_responded" | null>(null);
+  const [abaAtiva, setAbaAtiva] = useState("empresas");
+  const [mostrarGraficos, setMostrarGraficos] = useState<boolean>(() => {
+    try { return localStorage.getItem("nexus_home_graficos") === "1"; } catch { return false; }
+  });
+  const alternarGraficos = () => setMostrarGraficos((v) => {
+    try { localStorage.setItem("nexus_home_graficos", v ? "0" : "1"); } catch { /* sem armazenamento: vale só nesta visita */ }
+    return !v;
+  });
   const [npsDetailPage, setNpsDetailPage] = useState(1);
   const [npsNotRespondedPage, setNpsNotRespondedPage] = useState(1);
   const npsNotRespondedPerPage = 10;
@@ -1159,25 +1167,25 @@ const DashboardMetrics = ({
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 mb-4 sm:mb-6">
+    <div className="space-y-4 sm:space-y-5 lg:space-y-3 mb-4 sm:mb-6 lg:mb-4">
       {/* Summary Row - Always Visible - Mobile Optimized */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", isCardActive("status", "active") && "ring-2 ring-primary")} onClick={() => handleCardClick("status", "active")}>
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Ativas</p>
-              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-primary" />
               </div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold tracking-tight leading-none">{companyMetrics.activeCompanies}</p>
+            <p className="text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none">{companyMetrics.activeCompanies}</p>
             {activeCompaniesDelta !== 0 ? (
-              <p className={cn("flex items-center gap-0.5 text-[9px] sm:text-[10px] font-medium leading-tight mt-1", activeCompaniesDelta > 0 ? "text-emerald-500" : "text-red-500")}>
+              <p className={cn("flex items-center gap-0.5 text-[9px] sm:text-[10px] font-medium leading-tight mt-1 lg:hidden", activeCompaniesDelta > 0 ? "text-emerald-500" : "text-red-500")}>
                 {activeCompaniesDelta > 0 ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />}
                 {activeCompaniesDelta > 0 ? "+" : ""}{activeCompaniesDelta} vs mês ant.
               </p>
             ) : (
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">estável vs mês ant.</p>
+              <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">estável vs mês ant.</p>
             )}
           </CardContent>
         </Card>
@@ -1189,69 +1197,69 @@ const DashboardMetrics = ({
           )}
           onClick={() => handleCardClick("projects_active", "active")}
         >
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Projetos</p>
-              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
+              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
                 <Package className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-500" />
               </div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold tracking-tight leading-none">{projectMetrics.activeProjects}</p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">ativos no período</p>
+            <p className="text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none">{projectMetrics.activeProjects}</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">ativos no período</p>
           </CardContent>
         </Card>
 
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", projectMetrics.churnSignaled > 0 && "border-amber-500/40", isCardActive("status", "churn_signaled") && "ring-2 ring-amber-500")} onClick={() => handleCardClick("status", "churn_signaled")}>
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Solicitou Canc.</p>
-              <div className={cn("h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
+              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
                 <XCircle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", projectMetrics.churnSignaled > 0 ? "text-amber-500" : "text-muted-foreground")} />
               </div>
             </div>
-            <p className={cn("text-xl sm:text-2xl font-bold tracking-tight leading-none", projectMetrics.churnSignaled > 0 && "text-amber-500")}>{projectMetrics.churnSignaled}</p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">{projectMetrics.churnSignaled > 0 ? "agir para reverter" : "nenhum pedido"}</p>
+            <p className={cn("text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none", projectMetrics.churnSignaled > 0 && "text-amber-500")}>{projectMetrics.churnSignaled}</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">{projectMetrics.churnSignaled > 0 ? "agir para reverter" : "nenhum pedido"}</p>
           </CardContent>
         </Card>
 
         <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={() => { setTasksDialogType("today"); setTasksDialogStatus(null); setTasksDialogIds(todayTasks.map(t => t.id)); setTasksDialogOpen(true); }}>
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Hoje</p>
-              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
                 <ListTodo className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-blue-500" />
               </div>
             </div>
-            <p className="text-xl sm:text-2xl font-bold tracking-tight leading-none">{taskMetrics.todayTasks}</p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">tarefas do dia</p>
+            <p className="text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none">{taskMetrics.todayTasks}</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">tarefas do dia</p>
           </CardContent>
         </Card>
 
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", taskMetrics.overdueTasks > 0 && "border-red-500/40")} onClick={() => { setTasksDialogType("overdue"); setTasksDialogStatus(null); setTasksDialogIds(overdueTasks.map(t => t.id)); setTasksDialogOpen(true); }}>
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Atrasadas</p>
-              <div className={cn("h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
+              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
                 <AlertTriangle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", taskMetrics.overdueTasks > 0 ? "text-red-500" : "text-muted-foreground")} />
               </div>
             </div>
-            <p className={cn("text-xl sm:text-2xl font-bold tracking-tight leading-none", taskMetrics.overdueTasks > 0 && "text-red-500")}>{taskMetrics.overdueTasks}</p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">{taskMetrics.overdueTasks > 0 ? "exigem atenção" : "tudo em dia"}</p>
+            <p className={cn("text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none", taskMetrics.overdueTasks > 0 && "text-red-500")}>{taskMetrics.overdueTasks}</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">{taskMetrics.overdueTasks > 0 ? "exigem atenção" : "tudo em dia"}</p>
           </CardContent>
         </Card>
 
         <Card className="hidden lg:block">
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">NPS</p>
-              <div className={cn("h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
+              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
                 <Star className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", npsMetrics.averageNps === null ? "text-muted-foreground" : npsMetrics.averageNps >= 9 ? "text-green-500" : npsMetrics.averageNps >= 7 ? "text-yellow-500" : "text-red-500")} />
               </div>
             </div>
-            <p className={cn("text-xl sm:text-2xl font-bold tracking-tight leading-none", npsMetrics.averageNps === null ? "text-muted-foreground" : npsMetrics.averageNps >= 9 ? "text-green-500" : npsMetrics.averageNps >= 7 ? "text-yellow-500" : "text-red-500")}>
+            <p className={cn("text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none", npsMetrics.averageNps === null ? "text-muted-foreground" : npsMetrics.averageNps >= 9 ? "text-green-500" : npsMetrics.averageNps >= 7 ? "text-yellow-500" : "text-red-500")}>
               {npsMetrics.averageNps ?? "—"}
             </p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">últimos 2 meses</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">últimos 2 meses</p>
           </CardContent>
         </Card>
 
@@ -1262,10 +1270,10 @@ const DashboardMetrics = ({
             setHealthHistoryDialogOpen(true);
           }}
         >
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Saúde</p>
-              <div className={cn("h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0",
+              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0",
                 healthMetrics.averageScore === null ? "bg-muted" :
                 healthMetrics.averageScore >= 80 ? "bg-green-500/10" :
                 healthMetrics.averageScore >= 60 ? "bg-yellow-500/10" :
@@ -1277,14 +1285,14 @@ const DashboardMetrics = ({
                   healthMetrics.averageScore >= 40 ? "text-orange-500" : "text-red-500")} />
               </div>
             </div>
-            <p className={cn("text-xl sm:text-2xl font-bold tracking-tight leading-none",
+            <p className={cn("text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none",
               healthMetrics.averageScore === null ? "text-muted-foreground" :
               healthMetrics.averageScore >= 80 ? "text-green-500" :
               healthMetrics.averageScore >= 60 ? "text-yellow-500" :
               healthMetrics.averageScore >= 40 ? "text-orange-500" : "text-red-500")}>
               {healthMetrics.averageScore ?? "—"}
             </p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">
               {healthMetrics.averageScore === null ? "sem dados" :
                healthMetrics.averageScore >= 80 ? "carteira saudável" :
                healthMetrics.averageScore >= 60 ? "ponto de atenção" :
@@ -1305,23 +1313,24 @@ const DashboardMetrics = ({
         </Card>
 
         <Card className={cn("hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", isCardActive("goals", "meeting") && "ring-2 ring-teal-500")} onClick={() => handleCardClick("goals", "meeting")}>
-          <CardContent className="p-2.5 sm:p-3.5">
+          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Meta</p>
-              <div className="h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
+              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
                 <Target className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-teal-500" />
               </div>
             </div>
-            <p className={cn("text-xl sm:text-2xl font-bold tracking-tight leading-none", goalsMetrics.goalRate >= 70 ? "text-teal-500" : goalsMetrics.goalRate >= 40 ? "text-amber-500" : "text-red-500")}>
+            <p className={cn("text-xl sm:text-2xl lg:text-xl lg:mt-0.5 font-bold tracking-tight leading-none", goalsMetrics.goalRate >= 70 ? "text-teal-500" : goalsMetrics.goalRate >= 40 ? "text-amber-500" : "text-red-500")}>
               {goalsMetrics.goalRate}%
             </p>
-            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1">empresas na meta</p>
+            <p className="text-[9px] sm:text-[10px] text-muted-foreground leading-tight mt-1 lg:hidden">empresas na meta</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Tabbed Details - Mobile Optimized */}
       <Tabs defaultValue="empresas" className="w-full" onValueChange={(value) => {
+        setAbaAtiva(value);
         onActiveTabChange?.(value);
         if (value === "nps") {
           setNpsDetailType("all");
@@ -1336,7 +1345,8 @@ const DashboardMetrics = ({
           setCsatDetailType(null);
         }
       }}>
-        <TabsList className="w-full grid grid-cols-8 h-8 sm:h-9">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
+        <TabsList className="w-full lg:flex-1 grid grid-cols-8 h-8 sm:h-9">
           <TabsTrigger value="empresas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Building2 className="h-3 w-3" /><span className="hidden sm:inline">Empresas</span><span className="sm:hidden">Emp</span></TabsTrigger>
           <TabsTrigger value="agenda" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Calendar className="h-3 w-3" /><span className="hidden sm:inline">Agenda</span><span className="sm:hidden">Ag</span></TabsTrigger>
           <TabsTrigger value="tarefas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><ListTodo className="h-3 w-3" /><span className="hidden sm:inline">Tarefas</span><span className="sm:hidden">Tar</span></TabsTrigger>
@@ -1346,6 +1356,28 @@ const DashboardMetrics = ({
           <TabsTrigger value="nps" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Star className="h-3 w-3" />NPS</TabsTrigger>
           <TabsTrigger value="csat" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><SmilePlus className="h-3 w-3" />CSAT</TabsTrigger>
         </TabsList>
+        {/* Tela inicial compacta (30/11/2026): LTV e churn viram uma linha ao lado das abas; os dois
+            gráficos grandes abrem em "ver gráficos". No celular os gráficos seguem sempre abertos. */}
+        {abaAtiva === "empresas" && (
+          <div className="hidden lg:flex items-center gap-3 shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+            <span title="Tempo médio de permanência"><span className="font-semibold text-indigo-500">{ltvMetrics.averageLifetimeMonths}</span> meses</span>
+            {staffRole === "master" && (
+              <>
+                <span title="Ticket médio mensal">Ticket <span className="font-semibold text-blue-500">{ltvMetrics.averageMonthlyTicket > 0 ? formatBRLCompact(ltvMetrics.averageMonthlyTicket) : "—"}</span></span>
+                <span title="LTV médio">LTV <span className="font-semibold text-emerald-500">{ltvMetrics.ltv > 0 ? formatBRLCompact(ltvMetrics.ltv) : "—"}</span></span>
+              </>
+            )}
+            {monthlyChurnData.length > 0 && (
+              <span title={`Churn do mês · meta ${CHURN_TARGET_PERCENT}%`}>
+                Churn <span className={cn("font-semibold", monthlyChurnData[monthlyChurnData.length - 1].churn > CHURN_TARGET_PERCENT ? "text-red-500" : "text-emerald-500")}>{monthlyChurnData[monthlyChurnData.length - 1].churn}%</span>
+              </span>
+            )}
+            <button type="button" onClick={alternarGraficos} className="text-primary hover:underline font-medium">
+              {mostrarGraficos ? "ocultar gráficos" : "ver gráficos"}
+            </button>
+          </div>
+        )}
+        </div>
 
         <TabsContent value="empresas" className="mt-2 sm:mt-3 space-y-2 sm:space-y-3">
           {(() => {
@@ -1367,7 +1399,7 @@ const DashboardMetrics = ({
               { key: "overdue_inv", label: "Inadimplentes", display: String(overdueCompaniesData.length), valueClass: "text-orange-600", chip: "bg-orange-600/10 border-orange-600/30", ring: "ring-orange-600", active: showOverdueCompanies, onClick: () => setShowOverdueCompanies(!showOverdueCompanies), show: overdueCompaniesData.length > 0 },
             ].filter(c => c.show);
             return (
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 lg:gap-1.5">
                 {detailChips.map(c => (
                   <button
                     key={c.key}
@@ -1375,15 +1407,15 @@ const DashboardMetrics = ({
                     onClick={c.onClick}
                     disabled={!c.onClick}
                     className={cn(
-                      "flex items-baseline gap-1.5 rounded-full border px-3 py-1.5 transition-all",
+                      "flex items-baseline gap-1.5 rounded-full border px-3 py-1.5 lg:px-2.5 lg:py-1 transition-all",
                       c.chip,
                       c.onClick && "cursor-pointer hover:-translate-y-0.5 hover:shadow-sm",
                       !c.onClick && "cursor-default",
                       c.active && c.ring && `ring-2 ${c.ring}`
                     )}
                   >
-                    <span className={cn("text-xs sm:text-sm font-bold tracking-tight", c.valueClass)}>{c.display}</span>
-                    <span className="text-[10px] sm:text-xs text-muted-foreground whitespace-nowrap">{c.label}</span>
+                    <span className={cn("text-xs sm:text-sm lg:text-xs font-bold tracking-tight", c.valueClass)}>{c.display}</span>
+                    <span className="text-[10px] sm:text-xs lg:text-[11px] text-muted-foreground whitespace-nowrap">{c.label}</span>
                   </button>
                 ))}
               </div>
@@ -1529,7 +1561,7 @@ const DashboardMetrics = ({
               </CardContent>
             </Card>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3">
+          <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3", !mostrarGraficos && "lg:hidden")}>
             <Card>
               <CardHeader className="pb-1 sm:pb-2 pt-2 sm:pt-3 px-3 sm:px-4"><CardTitle className="text-[10px] sm:text-xs font-medium flex items-center gap-1 sm:gap-1.5"><Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-500" />{staffRole === "master" ? "LTV & Retenção" : "Retenção"}</CardTitle></CardHeader>
               <CardContent className="px-3 sm:px-4 pb-3 sm:pb-4 flex items-center h-[calc(100%-2.5rem)]">
