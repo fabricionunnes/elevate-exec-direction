@@ -2049,7 +2049,7 @@ const OnboardingTasksPage = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Sticky mobile header - logo + action buttons */}
-      <div className="sticky top-0 z-50 overflow-visible border-b border-border/40 bg-background/95 pt-[max(env(safe-area-inset-top,0px),44px)] backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:static sm:border-b-0 sm:bg-transparent sm:pt-0 sm:backdrop-blur-none">
+      <div className="sticky top-0 z-50 overflow-visible border-b border-border/40 bg-background/95 pt-[max(env(safe-area-inset-top,0px),44px)] backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:hidden">
         <div className="container mx-auto px-2 pb-2 pt-1 sm:px-4 sm:py-0 sm:pt-8">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -2380,33 +2380,6 @@ const OnboardingTasksPage = () => {
               </DropdownMenu>
             </div>
 
-            {/* Desktop: busca de aplicativos (Ctrl+K), tema, perfil e sair ficam na linha do logo.
-                Na faixa de botões eles sobravam sozinhos numa terceira linha (Fabrício, 29/11/2026). */}
-            <div className="hidden sm:flex items-center gap-1 shrink-0">
-              <BuscaAplicativos apps={appsDaBusca} />
-              <ThemeToggle />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={() => setShowStaffSettings(true)}
-                title="Meu Perfil"
-              >
-                <User className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={async () => {
-                  await supabase.auth.signOut();
-                  navigate("/onboarding-tasks/login");
-                }}
-                title="Sair"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
           </div>
         </div>
       </div>
@@ -2416,7 +2389,10 @@ const OnboardingTasksPage = () => {
         <div className="flex flex-col gap-3 mb-4 sm:mb-6">
 
           {/* Desktop Navigation — clean grouped nav */}
-          <div className="hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border/50 pb-2">
+          {/* Tela inicial compacta (30/11/2026, aprovada pelo Fabrício): logo, menus e ações numa linha só.
+              Em tela estreita a linha quebra sozinha. */}
+          <div className="hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border/50 pb-2 pt-4">
+            <NexusHeader className="mr-2 shrink-0 [&_img]:!h-8 [&_img]:!w-8 [&_span]:!text-base" />
             {/* Empresas — busca de verdade (cmdk): dentro de DropdownMenu o Radix
                 rouba as teclas pro atalho de item e o cursor saía do campo na
                 primeira letra. Popover + Command resolve e ainda mostra o nome
@@ -2488,44 +2464,6 @@ const OnboardingTasksPage = () => {
               E-mail
             </Button>
             
-            {canCreateCompany && (
-              <Button size="sm" className="gap-1.5 ml-1" onClick={() => setShowCreateDialog(true)}>
-                <Plus className="h-4 w-4" />
-                Novo Projeto
-              </Button>
-            )}
-
-            {/* Cockpit UNV — só o CEO vê */}
-            {currentUserEmail === "fabricio@universidadevendas.com.br" && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5 ml-1 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
-                onClick={() => navigate("/onboarding-tasks/cockpit")}
-                title="Cockpit UNV: projeção da escada comercial e plano estratégico"
-              >
-                <Gauge className="h-4 w-4" />
-                Cockpit UNV
-              </Button>
-            )}
-
-            {/* Tráfego pago dos clientes (19/10/2026): geral e por empresa, CAC, ROAS, conexão Meta e saldo */}
-            {(isMaster || isAdmin || hasMenuPerm("trafego_pago")) && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5 ml-1 border-primary/40 text-primary hover:bg-primary/10 font-semibold"
-                onClick={() => navigate("/onboarding-tasks/trafego-pago")}
-                title="Tráfego pago: resultado de todas as empresas que rodam tráfego com a UNV"
-              >
-                <Megaphone className="h-4 w-4" />
-                Tráfego pago
-              </Button>
-            )}
-
-            {/* Separator */}
-            <div className="w-px h-5 bg-border/60 mx-1.5" />
-
             {/* ── Operações ───────────────────────────────── */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -2720,9 +2658,9 @@ const OnboardingTasksPage = () => {
             {canAccessAnalytics && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" title="Sucesso do Cliente">
                     <Heart className="h-4 w-4 mr-2" />
-                    Sucesso do Cliente
+                    Sucesso
                     <ChevronDown className="h-4 w-4 ml-2" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -3085,59 +3023,74 @@ const OnboardingTasksPage = () => {
               </DropdownMenu>
             )}
 
-            {/* Painel de Controle: só o master vê. Botão discreto ao lado de Administrar
-                (o card grande no topo chamava atenção demais). */}
-            {isMaster && (
-              <Button
-                size="sm"
-                className="gap-1.5 bg-black text-white hover:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85"
-                onClick={() => navigate("/painel-de-controle")}
-                title="Painel de Controle: caixa, vendas, tráfego, clientes, atendimento e IA"
-              >
-                <Gauge className="h-4 w-4" />
-                Painel de Controle
-              </Button>
-            )}
+            {/* Gestão: os atalhos de direção num menu só (antes eram 6 botões soltos e a faixa ocupava 2 linhas).
+                Quem enxerga um único atalho recebe o botão direto, sem menu. */}
+            {(() => {
+              const itens = [
+                { ver: currentUserEmail === "fabricio@universidadevendas.com.br", titulo: "Cockpit UNV", dica: "Projeção da escada comercial e plano estratégico", caminho: "/onboarding-tasks/cockpit", Icone: Gauge },
+                { ver: isMaster, titulo: "Painel de Controle", dica: "Caixa, vendas, tráfego, clientes, atendimento e IA", caminho: "/painel-de-controle", Icone: LayoutGrid },
+                { ver: isMaster, titulo: "Planejamento", dica: "Planejado contra realizado, editável", caminho: "/planejamento", Icone: Target },
+                { ver: isMaster || isAdmin || hasMenuPerm("trafego_pago"), titulo: "Tráfego pago", dica: "Resultado de todas as empresas que rodam tráfego com a UNV", caminho: "/onboarding-tasks/trafego-pago", Icone: Megaphone },
+                { ver: isMaster, titulo: "Mini eventos", dica: "Anúncios, leads, ingressos, WhatsApp e presença em tempo real", caminho: "/crm/mini-eventos", Icone: Ticket },
+                { ver: isMaster, titulo: "Time de IA", dica: "Max, Sophia, Luna, Mika e os outros agentes da UNV", caminho: TIME_IA_UNV_PATH, Icone: Bot },
+              ].filter((i) => i.ver);
+              if (!itens.length) return null;
+              if (itens.length === 1) {
+                const i = itens[0];
+                return (
+                  <Button variant="outline" size="sm" className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold" onClick={() => navigate(i.caminho)} title={i.dica}>
+                    <i.Icone className="h-4 w-4" />
+                    {i.titulo}
+                  </Button>
+                );
+              }
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold">
+                      <Gauge className="h-4 w-4" />
+                      Gestão
+                      <ChevronDown className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    {itens.map((i) => (
+                      <DropdownMenuItem key={i.caminho} onClick={() => navigate(i.caminho)} title={i.dica}>
+                        <i.Icone className="h-4 w-4 mr-2" />
+                        {i.titulo}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            })()}
 
-            {/* Mini eventos: painel em tempo real do funil de mini-eventos. Só o master (Fabrício, 25/11/2026). */}
-            {isMaster && (
-              <Button
-                size="sm"
-                className="gap-1.5 bg-[#E91D2D] text-white hover:bg-[#c8182a]"
-                onClick={() => navigate("/crm/mini-eventos")}
-                title="Mini eventos: anúncios, leads, ingressos, WhatsApp e presença em tempo real"
-              >
-                <Ticket className="h-4 w-4" />
-                Mini eventos
+            {/* Direita: criar projeto, busca de aplicativos (Ctrl+K), tema, perfil e sair */}
+            <div className="ml-auto flex items-center gap-1 shrink-0">
+              {canCreateCompany && (
+                <Button size="sm" className="gap-1.5 mr-1" onClick={() => setShowCreateDialog(true)}>
+                  <Plus className="h-4 w-4" />
+                  Novo Projeto
+                </Button>
+              )}
+              <BuscaAplicativos apps={appsDaBusca} compacto />
+              <ThemeToggle />
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowStaffSettings(true)} title="Meu Perfil">
+                <User className="h-4 w-4" />
               </Button>
-            )}
-
-            {/* Planejamento: o plano do ano contra o que o sistema já realizou. Só o master. */}
-            {isMaster && (
               <Button
-                size="sm"
-                className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                onClick={() => navigate("/planejamento")}
-                title="Planejamento do ano: planejado contra realizado, editável"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  navigate("/onboarding-tasks/login");
+                }}
+                title="Sair"
               >
-                <Target className="h-4 w-4" />
-                Planejamento
+                <LogOut className="h-4 w-4" />
               </Button>
-            )}
-
-            {/* Time de IA da própria UNV: só o master vê, enquanto o módulo está em teste interno */}
-            {isMaster && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                onClick={() => navigate(TIME_IA_UNV_PATH)}
-                title="Time de IA: Max, Sophia, Luna, Mika e os outros agentes da UNV"
-              >
-                <Bot className="h-4 w-4" />
-                Time de IA
-              </Button>
-            )}
+            </div>
 
           </div>
 
@@ -3148,9 +3101,9 @@ const OnboardingTasksPage = () => {
           />
 
           {/* Search and Filters - Responsive */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
             {/* Search Row */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 lg:flex-1 lg:min-w-0">
               <MonthYearPicker 
                 value={dateRange.start} 
                 onChange={setDateRange} 
@@ -3161,63 +3114,63 @@ const OnboardingTasksPage = () => {
                   placeholder="Buscar..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9 h-9 sm:h-10 text-sm"
+                  className="pl-9 h-9 text-sm"
                 />
               </div>
             </div>
 
             {/* Filters Row - Horizontal Scroll on Mobile */}
-            <div className="flex items-end gap-2 overflow-x-auto pb-1 -mx-2 px-2 sm:mx-0 sm:px-0 sm:overflow-visible">
+            <div className="flex items-end gap-2 overflow-x-auto pb-1 -mx-2 px-2 sm:mx-0 sm:px-0 sm:overflow-visible lg:pb-0 lg:shrink-0">
               {currentUserRole !== "consultant" && (
-                <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px]">
-                  <span className="text-[10px] sm:text-xs text-muted-foreground font-medium">Consultores</span>
+                <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+                  <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Consultores</span>
                   <SearchableSelect
                     value={filterConsultant}
                     onValueChange={setFilterConsultant}
-                    className="h-8 sm:h-10 text-xs sm:text-sm"
+                    className="h-8 sm:h-9 text-xs sm:text-sm"
                     placeholder="Todos"
                     emptyMessage="Ninguém com esse nome."
-                    options={[{ value: "all", label: "Todos" }, ...consultants.map((c) => ({ value: c.id, label: c.name }))]}
+                    options={[{ value: "all", label: "Todos os consultores" }, ...consultants.map((c) => ({ value: c.id, label: c.name }))]}
                   />
                 </div>
               )}
 
-              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px]">
-                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium">Serviços</span>
+              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Serviços</span>
                 <SearchableSelect
                   value={filterService}
                   onValueChange={setFilterService}
-                  className="h-8 sm:h-10 text-xs sm:text-sm"
+                  className="h-8 sm:h-9 text-xs sm:text-sm"
                   placeholder="Todos"
                   emptyMessage="Nenhum serviço com esse nome."
-                  options={[{ value: "all", label: "Todos" }, ...services.map((sv) => ({ value: sv.slug, label: sv.name }))]}
+                  options={[{ value: "all", label: "Todos os serviços" }, ...services.map((sv) => ({ value: sv.slug, label: sv.name }))]}
                 />
               </div>
 
-              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px]">
-                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium">Status</span>
+              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Status</span>
                 <SearchableSelect
                   value={filterStatus}
                   onValueChange={setFilterStatus}
-                  className="h-8 sm:h-10 text-xs sm:text-sm"
+                  className="h-8 sm:h-9 text-xs sm:text-sm"
                   placeholder="Todos"
                   emptyMessage="Nenhum status com esse nome."
                   options={[
-                    { value: "all", label: "Todos" }, { value: "active", label: "Ativo" }, { value: "cancellation_signaled", label: "Sinalizou" },
+                    { value: "all", label: "Todos os status" }, { value: "active", label: "Ativo" }, { value: "cancellation_signaled", label: "Sinalizou" },
                     { value: "notice_period", label: "Aviso" }, { value: "closed", label: "Encerrado" },
                   ]}
                 />
               </div>
 
               <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium">Saúde do cliente</span>
+                <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Saúde do cliente</span>
                 <div className="flex items-center gap-1">
                   {([["all", "Todos", ""], ["green", "Verde", "#22c55e"], ["yellow", "Amarelo", "#eab308"], ["red", "Vermelho", "#ef4444"]] as const).map(([k, lbl, color]) => (
                     <button
                       key={k}
                       onClick={() => setRagFilter(k as any)}
-                      title={lbl}
-                      className={`flex items-center gap-1 px-2 h-8 sm:h-10 rounded-md border text-xs transition-colors ${ragFilter === k ? "border-foreground/40 bg-muted font-medium" : "border-border text-muted-foreground hover:bg-muted/50"}`}
+                      title={k === "all" ? "Saúde do cliente: todos" : `Saúde do cliente: ${lbl}`}
+                      className={`flex items-center gap-1 px-2 h-8 sm:h-9 rounded-md border text-xs transition-colors ${ragFilter === k ? "border-foreground/40 bg-muted font-medium" : "border-border text-muted-foreground hover:bg-muted/50"}`}
                     >
                       {color ? <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: color }} /> : null}
                       {k === "all" ? "Todos" : <span className="tabular-nums">{ragCounts[k as "green" | "yellow" | "red"]}</span>}
@@ -3227,7 +3180,7 @@ const OnboardingTasksPage = () => {
               </div>
 
               {(hasActiveFilters || ragFilter !== "all") && (
-                <Button variant="ghost" size="sm" onClick={() => { clearFilters(); setRagFilter("all"); }} className="h-8 sm:h-10 px-2 shrink-0">
+                <Button variant="ghost" size="sm" onClick={() => { clearFilters(); setRagFilter("all"); }} className="h-8 sm:h-9 px-2 shrink-0">
                   <X className="h-4 w-4" />
                 </Button>
               )}
