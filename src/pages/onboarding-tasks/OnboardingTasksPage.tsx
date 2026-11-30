@@ -2399,7 +2399,7 @@ const OnboardingTasksPage = () => {
                 inteiro da empresa. */}
             <Popover open={companyMenuOpen} onOpenChange={(v) => { setCompanyMenuOpen(v); if (!v) setCompanySearchTerm(""); }}>
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">
                   <Building2 className="h-4 w-4" />
                   Empresas
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -2459,7 +2459,7 @@ const OnboardingTasksPage = () => {
               </PopoverContent>
             </Popover>
             {/* E-mail de cada usuário dentro do Nexus (06/11/2026) */}
-            <Button variant="ghost" size="sm" className="gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/email")}>
+            <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/email")}>
               <Mail className="h-4 w-4" />
               E-mail
             </Button>
@@ -2467,7 +2467,7 @@ const OnboardingTasksPage = () => {
             {/* ── Operações ───────────────────────────────── */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
                   <LayoutGrid className="h-4 w-4" />
                   Operações
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -2582,7 +2582,7 @@ const OnboardingTasksPage = () => {
 
             {/* ── CRM Comercial — botão direto ─────────────── */}
             {canAccessCRM && (
-              <Button variant="ghost" size="sm" className="gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/crm")}>
+              <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/crm")}>
                 <Target className="h-4 w-4" />
                 CRM
               </Button>
@@ -2590,7 +2590,7 @@ const OnboardingTasksPage = () => {
 
             {/* ── Financeiro — botão direto ────────────────── */}
             {canAccessFinancial && (
-              <Button variant="ghost" size="sm" className="gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/onboarding-tasks/financeiro/recorrencias")}>
+              <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60" onClick={() => navigate("/onboarding-tasks/financeiro/recorrencias")}>
                 <Calculator className="h-4 w-4" />
                 Financeiro
               </Button>
@@ -2600,7 +2600,7 @@ const OnboardingTasksPage = () => {
             {canCreateCompany && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                  <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
                     <Crown className="h-4 w-4" />
                     Produtos
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -2621,7 +2621,7 @@ const OnboardingTasksPage = () => {
             {canCreateCompany && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                  <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
                     <TrendingUp className="h-4 w-4" />
                     Engajamento
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -2658,10 +2658,10 @@ const OnboardingTasksPage = () => {
             {canAccessAnalytics && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" title="Sucesso do Cliente">
-                    <Heart className="h-4 w-4 mr-2" />
+                  <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60" title="Sucesso do Cliente">
+                    <Heart className="h-4 w-4" />
                     Sucesso
-                    <ChevronDown className="h-4 w-4 ml-2" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 max-h-[80vh] overflow-y-auto">
@@ -2783,10 +2783,10 @@ const OnboardingTasksPage = () => {
             {canAccessAnalytics && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Settings className="h-4 w-4 mr-2" />
+                  <Button variant="ghost" size="sm" className="gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                    <Settings className="h-4 w-4" />
                     Administrar
-                    <ChevronDown className="h-4 w-4 ml-2" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 max-h-[80vh] overflow-y-auto">
@@ -3047,7 +3047,7 @@ const OnboardingTasksPage = () => {
               return (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="gap-1.5 border-primary/40 text-primary hover:bg-primary/10 font-semibold">
+                    <Button variant="outline" size="sm" className="gap-1.5 px-2.5 ml-1 border-primary/40 text-primary hover:bg-primary/10 font-semibold">
                       <Gauge className="h-4 w-4" />
                       Gestão
                       <ChevronDown className="h-4 w-4" />
