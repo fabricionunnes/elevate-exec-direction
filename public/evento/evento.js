@@ -26,6 +26,9 @@ function utm(){
   return o;
 }
 function slug(){ return qp("t") || ""; }
+/* rastro do navegador pro Lead no Meta: cookies do pixel e a página */
+function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
+function rastro(){ return { fbp: cookie("_fbp"), fbc: cookie("_fbc"), url: location.href.split("#")[0] }; }
 function comTurma(href){ var s = slug(); return s ? href + (href.indexOf("?") < 0 ? "?" : "&") + "t=" + encodeURIComponent(s) : href; }
 function brl(cents){ return (cents/100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" }).replace(",00",""); }
 function dataExtenso(ymd){ var p = String(ymd).split("-"); var d = new Date(+p[0], +p[1]-1, +p[2]); return { dia: p[2], mes: p[1], semana: DIAS[d.getDay()], mesNome: MESES[d.getMonth()], curto: p[2] + "/" + p[1] }; }
@@ -104,5 +107,5 @@ function anuncio(){
 }
 function seguir(href){ var n = promessaN(), u = comTurma(href); return n ? u + (u.indexOf("?") < 0 ? "?" : "&") + "p=" + n : u; }
 
-window.MiniEvento = { api: api, qp: qp, sessao: sessao, utm: utm, slug: slug, comTurma: comTurma, brl: brl, dataExtenso: dataExtenso, esc: esc, pixel: pixel, evento: evento, preencher: preencher, promessa: promessa, promessaN: promessaN, tituloHtml: tituloHtml, ajustaTitulo: ajustaTitulo, leadSalvo: leadSalvo, salvaLead: salvaLead, eventoProprio: eventoProprio, anuncio: anuncio, seguir: seguir };
+window.MiniEvento = { api: api, qp: qp, sessao: sessao, utm: utm, slug: slug, comTurma: comTurma, brl: brl, dataExtenso: dataExtenso, esc: esc, pixel: pixel, evento: evento, preencher: preencher, promessa: promessa, promessaN: promessaN, tituloHtml: tituloHtml, rastro: rastro, ajustaTitulo: ajustaTitulo, leadSalvo: leadSalvo, salvaLead: salvaLead, eventoProprio: eventoProprio, anuncio: anuncio, seguir: seguir };
 })();
