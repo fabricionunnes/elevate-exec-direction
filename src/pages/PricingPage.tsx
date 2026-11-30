@@ -43,15 +43,14 @@ const products: ProductPrice[] = [
   {
     id: "sales-acceleration",
     name: "UNV Sales Acceleration",
-    tagline: "Aceleração com Acompanhamento Individual",
+    tagline: "Implantação em 45 dias e gestão mensal pelos números",
     icon: TrendingUp,
     color: "text-green-500 bg-green-500/10",
-    price: "R$ 36.000",
-    priceType: "/ano",
-    priceNote: "12x de R$ 3.000",
+    price: "Sob diagnóstico",
+    priceType: "",
+    priceNote: "A proposta sai depois do diagnóstico",
     link: "/sales-acceleration",
     category: "Trilha Principal",
-    amountCents: 3600000,
   },
   // Operação Comercial
   {
