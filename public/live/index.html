@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Diagnóstico comercial gratuito | Fabrício Nunnes</title>
+<meta name="description" content="Um especialista do time do Fabrício Nunnes olha 4 números da sua operação e mostra em qual etapa o seu dinheiro está escapando." />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#082B48" />
+<link rel="preload" as="image" href="./avatar.webp" fetchpriority="high" />
+<link rel="icon" href="/favicon.ico" />
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--navy:#082B48;--navy2:#051d31;--red:#F40505;--txt:#fff;--muted:rgba(255,255,255,.66);--line:rgba(255,255,255,.14);
+    --font:"Helvetica Now Display","Helvetica Neue",Helvetica,-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+    --title:"Bebas Neue","Anton","Oswald",Impact,"Arial Narrow",sans-serif}
+  html{-webkit-text-size-adjust:100%}
+  body{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse 90% 55% at 50% -10%,rgba(244,5,5,.28),transparent 60%),linear-gradient(180deg,var(--navy) 0%,var(--navy2) 100%);
+    color:var(--txt);font-family:var(--font);-webkit-font-smoothing:antialiased;display:flex;justify-content:center}
+  main{width:100%;max-width:460px;padding:28px 20px calc(36px + env(safe-area-inset-bottom))}
+  .topo{display:flex;align-items:center;gap:14px}
+  .topo img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--red);flex:0 0 auto}
+  .topo b{display:block;font-size:15px}
+  .topo span{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
+  .vivo{width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:p 1.6s ease-in-out infinite}
+  @keyframes p{50%{opacity:.45}}
+  h1{font-family:var(--title);font-weight:400;font-size:52px;line-height:.95;letter-spacing:.01em;margin-top:26px;text-transform:uppercase}
+  h1 em{font-style:normal;color:var(--red)}
+  .sub{margin-top:14px;font-size:16px;line-height:1.5;color:var(--muted)}
+  .sub b{color:#fff}
+  ul.n{list-style:none;margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  ul.n li{border:1px solid var(--line);border-radius:3px;padding:10px 12px;font-size:13px;line-height:1.3;background:rgba(255,255,255,.03)}
+  ul.n li i{display:block;font-style:normal;font-family:var(--title);font-size:22px;color:var(--red);line-height:1}
+  form{margin-top:26px;display:grid;gap:16px}
+  label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;letter-spacing:.02em}
+  input{width:100%;font:inherit;font-size:17px;color:#fff;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:3px;padding:15px 14px;outline:none}
+  input:focus{border-color:#fff}
+  .tel{display:flex;gap:8px}
+  .tel span{display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.06);font-size:16px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:3px;padding:11px 13px;cursor:pointer}
+  .chips button[aria-pressed="true"]{background:#fff;color:var(--navy);border-color:#fff;font-weight:700}
+  .erro{color:#ff8a8a;font-size:13px;min-height:18px}
+  .cta{font-family:var(--title);font-size:26px;letter-spacing:.04em;color:#fff;border:none;border-radius:3px;padding:17px 18px 14px;cursor:pointer;
+    background:linear-gradient(180deg,#E91D2D,#CC572D);box-shadow:0 10px 30px rgba(244,5,5,.35)}
+  .cta:disabled{opacity:.6}
+  .fina{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+  #ok{display:none;margin-top:34px}
+  #ok h2{font-family:var(--title);font-weight:400;font-size:46px;line-height:.95;text-transform:uppercase}
+  #ok p{margin-top:14px;font-size:16px;line-height:1.55;color:var(--muted)}
+  #ok p b{color:#fff}
+  .passo{display:flex;gap:12px;align-items:flex-start;margin-top:18px;font-size:15px;line-height:1.45}
+  .passo i{font-style:normal;font-family:var(--title);font-size:24px;color:var(--red);line-height:1;min-width:22px}
+</style>
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+</script>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <img src="./avatar.webp" width="64" height="64" alt="Fabrício Nunnes" fetchpriority="high" />
+    <div><b>Fabrício Nunnes</b><span><i class="vivo"></i>Ao vivo no Instagram agora</span></div>
+  </div>
+
+  <section id="form">
+    <h1>Diagnóstico comercial <em>gratuito</em></h1>
+    <p class="sub">Um especialista do meu time olha <b>4 números</b> da sua operação e te mostra em qual etapa o seu dinheiro está escapando. Mesmo que você nunca contrate a gente.</p>
+    <ul class="n">
+      <li><i>01</i>Quantos leads entram</li>
+      <li><i>02</i>Quanto vira reunião</li>
+      <li><i>03</i>Quanto vira venda</li>
+      <li><i>04</i>Qual é o seu ticket médio</li>
+    </ul>
+
+    <form id="f" novalidate>
+      <div><label for="nome">Seu nome</label><input id="nome" autocomplete="name" placeholder="Como você se chama" maxlength="80" /></div>
+      <div><label for="tel">Seu WhatsApp</label>
+        <div class="tel"><span>+55</span><input id="tel" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(31) 99999-9999" maxlength="16" /></div></div>
+      <div><label>Quanto a empresa fatura por mês</label>
+        <div class="chips" data-campo="fat">
+          <button type="button" data-v="Até R$ 50 mil">Até R$ 50 mil</button>
+          <button type="button" data-v="R$ 50 mil a R$ 100 mil">R$ 50 a 100 mil</button>
+          <button type="button" data-v="R$ 100 mil a R$ 300 mil">R$ 100 a 300 mil</button>
+          <button type="button" data-v="R$ 300 mil a R$ 1 milhão">R$ 300 mil a 1 mi</button>
+          <button type="button" data-v="Acima de R$ 1 milhão">Acima de R$ 1 mi</button>
+        </div></div>
+      <div><label>Quantos vendedores você tem</label>
+        <div class="chips" data-campo="vend">
+          <button type="button" data-v="Nenhum, eu vendo">Nenhum, eu vendo</button>
+          <button type="button" data-v="1 a 2">1 a 2</button>
+          <button type="button" data-v="3 a 5">3 a 5</button>
+          <button type="button" data-v="6 ou mais">6 ou mais</button>
+        </div></div>
+      <p class="erro" id="erro"></p>
+      <button class="cta" id="enviar" type="submit">Quero meu diagnóstico</button>
+      <p class="fina">Leva um minuto. Um especialista do time te chama no WhatsApp pra marcar o melhor horário.</p>
+    </form>
+  </section>
+
+  <section id="ok">
+    <h2>Pronto, <span id="okNome"></span>.</h2>
+    <p>Seu pedido de diagnóstico chegou no meu time.</p>
+    <div class="passo"><i>1</i><span>O <b>Ricardo</b>, especialista do time, vai te chamar no <b>WhatsApp</b> em poucos minutos (em horário comercial).</span></div>
+    <div class="passo"><i>2</i><span>Ele marca com você o melhor horário pra conversa.</span></div>
+    <div class="passo"><i>3</i><span>No diagnóstico, vocês olham os 4 números e você sai sabendo onde está o furo.</span></div>
+    <p>Pode voltar pra live.</p>
+  </section>
+</main>
+
+<script>
+var SUPA = "https://xrncvhzxjmddqluxoosu.supabase.co";
+var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhybmN2aHp4am1kZHFsdXhvb3N1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NjY3NjQsImV4cCI6MjA5NDQ0Mjc2NH0.9j-4JHscbdL4gcf0wbgcSBkxjuxg6TKjocAD2FJVHFk";
+var FORM_TOKEN = "a3adfff2fd7d5f4d8f9f491c1697326c";   // crm_pipeline_forms: funil Live, etapa Novo Lead
+var PIXEL = "2043723569621789";
+function fb(){ try { fbq.apply(null, arguments); } catch(e){} }
+fb("set", "autoConfig", false, PIXEL);
+fb("init", PIXEL);
+fb("track", "PageView");
+
+function $(id){ return document.getElementById(id); }
+function qp(k){ try { return new URLSearchParams(location.search).get(k) || undefined; } catch(e){ return undefined; } }
+var R = {};
+document.querySelectorAll(".chips").forEach(function(g){
+  g.addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    g.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    R[g.dataset.campo] = b.dataset.v;
+  });
+});
+$("tel").addEventListener("input", function(){
+  var d = this.value.replace(/\D/g, "");
+  if(d.length > 11 && d.indexOf("55") === 0) d = d.slice(2);
+  d = d.slice(0, 11);
+  var m = d;
+  if(d.length > 2) m = "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if(d.length > 7) m = "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4);
+  this.value = m;
+});
+
+var enviando = false;
+$("f").addEventListener("submit", function(e){
+  e.preventDefault();
+  if(enviando) return;
+  var nome = $("nome").value.trim().replace(/\s+/g, " ");
+  var tel = $("tel").value.replace(/\D/g, "");
+  var erro = "";
+  if(nome.length < 2) erro = "Me diz seu nome.";
+  else if(tel.length < 10 || tel.length > 11) erro = "Confere o WhatsApp com DDD.";
+  else if(!R.fat) erro = "Escolhe a faixa de faturamento.";
+  else if(!R.vend) erro = "Escolhe quantos vendedores você tem.";
+  $("erro").textContent = erro;
+  if(erro) return;
+
+  enviando = true; $("enviar").disabled = true; $("enviar").textContent = "Enviando...";
+  var payload = {
+    form_token: FORM_TOKEN,
+    nome: nome,
+    telefone: "55" + tel,
+    desafio: "Veio da live 24h. Faturamento: " + R.fat + ". Vendedores: " + R.vend + ".",
+    utm_source: qp("utm_source") || "instagram", utm_medium: qp("utm_medium") || "live",
+    utm_campaign: qp("utm_campaign") || "live-24h", utm_content: qp("utm_content"), utm_term: qp("utm_term"),
+    fbclid: qp("fbclid")
+  };
+  fetch(SUPA + "/functions/v1/submit-pipeline-form", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + ANON, "apikey": ANON },
+    body: JSON.stringify(payload)
+  }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
+  .then(function(res){
+    if(!res.ok) throw new Error((res.data && res.data.error) || "erro");
+    var leadId = res.data && res.data.lead_id;
+    fb("track", "Lead", { content_name: "Diagnóstico Live 24h", value: 1, currency: "BRL" }, leadId ? { eventID: leadId + ":Lead" } : undefined);
+    $("okNome").textContent = nome.split(" ")[0];
+    $("form").style.display = "none"; $("ok").style.display = "block"; window.scrollTo(0, 0);
+  }).catch(function(){
+    enviando = false; $("enviar").disabled = false; $("enviar").textContent = "Quero meu diagnóstico";
+    $("erro").textContent = "Não consegui enviar agora. Tenta de novo em alguns segundos.";
+  });
+});
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=2043723569621789&ev=PageView&noscript=1"/></noscript>
+</body>
+</html>
