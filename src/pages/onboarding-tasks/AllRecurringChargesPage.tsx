@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from "react";
-import { Star, ChevronUp, ChevronDown, Bot } from "lucide-react";
+import { Star, ChevronUp, Bot } from "lucide-react";
 
 function getLocalDateString(date = new Date()): string {
   const y = date.getFullYear();
@@ -415,6 +415,8 @@ export default function AllRecurringChargesPage() {
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [selectedRecurrence, setSelectedRecurrence] = useState("all");
   const [selectedConsultant, setSelectedConsultant] = useState("all");
+  // Status da empresa (Fabrício, 30/11/2026): ativa, sinalizou cancelamento, em aviso ou encerrada
+  const [selectedCompanyStatuses, setSelectedCompanyStatuses] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedCostCenters, setSelectedCostCenters] = useState<string[]>([]);
   const [selectedPayableCategories, setSelectedPayableCategories] = useState<string[]>([]);
@@ -765,6 +767,22 @@ export default function AllRecurringChargesPage() {
     return map;
   }, [fullCompanies, projects]);
 
+  // Situação de cada empresa pro filtro "Status da empresa": cadastro inativo = encerrada; ativa com
+  // projeto em aviso prévio = em aviso; com projeto sinalizado = sinalizou; senão, ativa.
+  const companyStatusMap = useMemo(() => {
+    const map = new Map<string, string>();
+    fullCompanies.forEach((c: any) => { map.set(c.id, c.status === "inactive" ? "encerrada" : "ativa"); });
+    projects.forEach((p: any) => {
+      const id = p.onboarding_company_id;
+      if (!id || map.get(id) === "encerrada" || !map.has(id)) return;
+      if (p.status === "notice_period") map.set(id, "aviso");
+      else if (p.status === "cancellation_signaled" && map.get(id) !== "aviso") map.set(id, "sinalizou");
+    });
+    return map;
+  }, [fullCompanies, projects]);
+  const passaStatusEmpresa = (companyId?: string | null) =>
+    selectedCompanyStatuses.length === 0 || (!!companyId && selectedCompanyStatuses.includes(companyStatusMap.get(companyId) || ""));
+
   const todayStr = getLocalDateString(); // YYYY-MM-DD
 
   const isEffectivelyOverdue = (status: string, dueDate?: string) => {
@@ -782,6 +800,7 @@ export default function AllRecurringChargesPage() {
         if (!match) return false;
       }
       if (selectedCompany !== "all" && inv.company_id !== selectedCompany) return false;
+      if (!passaStatusEmpresa(inv.company_id)) return false;
       if (selectedStatuses.length > 0) {
         const effectiveStatus = isEffectivelyOverdue(inv.status, inv.due_date) ? "overdue" : inv.status;
         if (!selectedStatuses.includes(effectiveStatus)) return false;
@@ -797,10 +816,10 @@ export default function AllRecurringChargesPage() {
       if (selectedCostCenters.length > 0 && !selectedCostCenters.includes(invAny.cost_center_id)) return false;
       return true;
     });
-  }, [invoices, searchTerm, selectedCompany, selectedStatuses, dateFrom, dateTo, selectedConsultant, selectedCategories, selectedCostCenters, companyConsultantMap]);
+  }, [invoices, searchTerm, selectedCompany, selectedStatuses, dateFrom, dateTo, selectedConsultant, selectedCategories, selectedCostCenters, companyConsultantMap, selectedCompanyStatuses, companyStatusMap]);
 
   // Reset page when filters change
-  useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedCompany, selectedStatuses, dateFrom, dateTo, selectedConsultant, selectedCategories, selectedCostCenters]);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedCompany, selectedStatuses, dateFrom, dateTo, selectedConsultant, selectedCategories, selectedCostCenters, selectedCompanyStatuses]);
 
   const sortedInvoices = useMemo(() => {
     if (!recSortCol) return filteredInvoices;
@@ -890,6 +909,7 @@ export default function AllRecurringChargesPage() {
     setSelectedMonth("all");
     setSelectedRecurrence("all");
     setSelectedConsultant("all");
+    setSelectedCompanyStatuses([]);
     setSelectedCategories([]);
     setSelectedCostCenters([]);
     setSelectedPayableCategories([]);
@@ -1421,6 +1441,7 @@ export default function AllRecurringChargesPage() {
         if (!(inv.description?.toLowerCase().includes(s) || inv.company_name?.toLowerCase().includes(s))) return false;
       }
       if (selectedCompany !== "all" && inv.company_id !== selectedCompany) return false;
+      if (!passaStatusEmpresa(inv.company_id)) return false;
       if (selectedConsultant !== "all") {
         const cids = companyConsultantMap.get(inv.company_id);
         if (!cids || !cids.has(selectedConsultant)) return false;
@@ -1437,7 +1458,7 @@ export default function AllRecurringChargesPage() {
       }, 0),
       count: rows.length,
     };
-  }, [invoices, dateFrom, dateTo, searchTerm, selectedCompany, selectedConsultant, selectedCategories, selectedCostCenters, companyConsultantMap]);
+  }, [invoices, dateFrom, dateTo, searchTerm, selectedCompany, selectedConsultant, selectedCategories, selectedCostCenters, companyConsultantMap, selectedCompanyStatuses, companyStatusMap]);
 
   const caixaPago = useMemo(() => {
     const from = payableDateFrom ? format(payableDateFrom, "yyyy-MM-dd") : null;
@@ -1799,7 +1820,7 @@ export default function AllRecurringChargesPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-5">
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
@@ -1812,6 +1833,18 @@ export default function AllRecurringChargesPage() {
                         ...companies.map(c => ({ value: c.id, label: c.name })),
                       ]}
                       placeholder="Empresa"
+                    />
+                    <MultiSelectFilter
+                      options={[
+                        { value: "ativa", label: "Ativa" },
+                        { value: "sinalizou", label: "Sinalizou cancelamento" },
+                        { value: "aviso", label: "Em aviso prévio" },
+                        { value: "encerrada", label: "Encerrada" },
+                      ]}
+                      selected={selectedCompanyStatuses}
+                      onChange={setSelectedCompanyStatuses}
+                      placeholder="Status da empresa"
+                      allLabel="Empresas: todos os status"
                     />
                     <MultiSelectFilter
                       options={[
