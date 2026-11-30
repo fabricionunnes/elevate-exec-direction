@@ -24,8 +24,8 @@ const problems = [
 const products = [
   {
     name: "Sales Acceleration",
-    description: "Programa completo de direção comercial",
-    icp: "R$ 150k–1M/mês",
+    description: "Seu diretor comercial como um sistema",
+    icp: "A partir de R$ 50k/mês",
     href: "/sales-acceleration",
     highlight: true,
   },
@@ -498,9 +498,10 @@ export default function HomePage() {
                 UNV Sales Acceleration
               </h2>
               <p className="text-body text-sm sm:text-base md:text-lg mb-6 sm:mb-8">
-                Programa anual de direção comercial para treinar, acompanhar e
-                acelerar seu time de vendas. De quick wins a crescimento
-                sustentável, com cobrança total de execução.
+                Seu diretor comercial como um sistema instalado na operação:
+                CRM, agente de IA, funil que anda sozinho, cobrança diária no
+                grupo e painel do dono. Implantação em 45 dias e gestão mensal
+                pelos números.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                 <Link to="/sales-acceleration" className="w-full sm:w-auto">
