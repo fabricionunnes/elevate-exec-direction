@@ -302,7 +302,7 @@ const CRMMiniEventosPage = () => {
       {/* Linha 4: promessas e criativos */}
       <div className="rounded-xl border bg-white p-4 overflow-x-auto">
         <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#082B48]">Promessas e criativos</h2>
-        <p className="text-xs text-slate-500 mb-3">Promessa vencedora é a que tem mais cliques com o mesmo gasto. Gasto e cliques no link vêm direto do Meta, lidos de 4 em 4 minutos.</p>
+        <p className="text-xs text-slate-500 mb-3">Promessa vencedora é a que tem mais cliques com o mesmo gasto. Gasto e cliques no link vêm direto do Meta, lidos de 2 em 2 minutos.</p>
         {c.promessas.length === 0 ? <p className="text-sm text-slate-500">Sem dado do Meta ainda. A tabela enche depois que a campanha roda e o Nexus sincroniza.</p> : (
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-b">
