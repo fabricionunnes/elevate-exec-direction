@@ -60,13 +60,13 @@ export function BuscaAplicativos({ apps, compacto = false }: { apps: AppDaBusca[
         type="button"
         onClick={() => setAberto(true)}
         className={compacto
-          ? "h-8 flex items-center gap-1.5 rounded-md border border-input bg-background px-2 text-sm text-muted-foreground hover:bg-muted/60 transition-colors"
+          ? "h-8 w-8 flex items-center justify-center rounded-md text-foreground hover:bg-muted/60 transition-colors"
           : "h-9 w-48 xl:w-64 flex items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground hover:bg-muted/60 transition-colors"}
         title={`Buscar e abrir qualquer módulo do Nexus (${atalho})`}
       >
         <Search className="h-4 w-4 shrink-0" />
         {!compacto && <span className="flex-1 text-left truncate">Buscar aplicativo...</span>}
-        <kbd className={compacto ? "rounded border bg-muted px-1.5 text-[10px] font-medium" : "hidden xl:inline rounded border bg-muted px-1.5 text-[10px] font-medium"}>{atalho}</kbd>
+        {!compacto && <kbd className="hidden xl:inline rounded border bg-muted px-1.5 text-[10px] font-medium">{atalho}</kbd>}
       </button>
       <Dialog open={aberto} onOpenChange={setAberto}>
         <DialogContent className="overflow-hidden p-0 shadow-lg max-w-xl">
