@@ -465,9 +465,9 @@ export function PayableEditDialog({ open, onOpenChange, payable, categories, cos
       setAnexo(payable.attachment_path ? { path: payable.attachment_path, name: payable.attachment_name || "Anexo" } : null);
       setEditScope("single");
       setEditId(null);
-      // conta principal já vem escolhida; ordem = a da tela de Bancos
+      // bancos na ordem da tela de Bancos: aqui servem só pra mostrar o nome do banco de cada pagamento
       supabase.from("financial_banks").select("id, name, is_main").eq("is_active", true).order("is_main", { ascending: false }).order("sort_order", { ascending: true, nullsFirst: false }).order("name")
-        .then(({ data }) => { const b = (data as any) || []; setBankAccounts(b); const principal = b.find((x: any) => x.is_main); if (principal) setBankId(principal.id); });
+        .then(({ data }) => { setBankAccounts((data as any) || []); });
       loadPagamentos();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
