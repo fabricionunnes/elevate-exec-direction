@@ -366,6 +366,14 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
   const invA = useMemo(() => calcInvest(invest, dialer.atual, staffFiltrado), [invest, dialer.atual, staffFiltrado]);
   const invB = useMemo(() => calcInvest(investPrev, dialer.anterior, staffFiltrado), [investPrev, dialer.anterior, staffFiltrado]);
   const div = (a: number, b: number) => (b > 0 ? a / b : null);
+  // Mídia do Meta no período (Fabrício, 30/11/2026: "mais métricas, como custo por clique"). Gasto, cliques
+  // e impressões das campanhas; com uma campanha escolhida no filtro, só ela. Não é rateado por closer.
+  const midia = (inv: any) => {
+    const lista: any[] = (inv?.meta_campaigns || []).filter((c: any) => campanha === "all" || String(c.campaign_id) === campanha);
+    return { gasto: lista.reduce((t, c) => t + n(c.spend), 0), cliques: lista.reduce((t, c) => t + n(c.clicks), 0), impressoes: lista.reduce((t, c) => t + n(c.impressions), 0) };
+  };
+  const mA = useMemo(() => midia(invest), [invest, campanha]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mB = useMemo(() => midia(investPrev), [investPrev, campanha]); // eslint-disable-line react-hooks/exhaustive-deps
   const kpis = useMemo(() => ({
     receita: [n(A.receita), n(B.receita)],
     vendas: [n(A.vendas), n(B.vendas)],
@@ -383,7 +391,19 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
     ticket: [div(n(A.receita), n(A.vendas)), div(n(B.receita), n(B.vendas))],
     cac: [invest ? div(invA.total, n(A.vendas)) : null, investPrev ? div(invB.total, n(B.vendas)) : null],
     custoRealizada: [invest ? div(invA.total, n(A.realizados)) : null, investPrev ? div(invB.total, n(B.realizados)) : null],
-  }), [A, B, invA, invB, invest, investPrev]);
+    // mídia do Meta
+    leadsPagos: [n(A.leads_pagos), n(B.leads_pagos)],
+    impressoes: [invest ? mA.impressoes : null, investPrev ? mB.impressoes : null],
+    cliques: [invest ? mA.cliques : null, investPrev ? mB.cliques : null],
+    ctr: [invest ? div(mA.cliques, mA.impressoes) : null, investPrev ? div(mB.cliques, mB.impressoes) : null],
+    cpc: [invest ? div(mA.gasto, mA.cliques) : null, investPrev ? div(mB.gasto, mB.cliques) : null],
+    cpm: [invest ? div(mA.gasto * 1000, mA.impressoes) : null, investPrev ? div(mB.gasto * 1000, mB.impressoes) : null],
+    cliqueLead: [invest ? div(n(A.leads_pagos), mA.cliques) : null, investPrev ? div(n(B.leads_pagos), mB.cliques) : null],
+    // custo por etapa do funil
+    custoMql: [invest ? div(invA.total, n(A.mql)) : null, investPrev ? div(invB.total, n(B.mql)) : null],
+    custoSql: [invest ? div(invA.total, n(A.sql)) : null, investPrev ? div(invB.total, n(B.sql)) : null],
+    custoAgendada: [invest ? div(invA.total, n(A.agendados)) : null, investPrev ? div(invB.total, n(B.agendados)) : null],
+  }), [A, B, invA, invB, invest, investPrev, mA, mB]);
 
   // receita acumulada x meta pró-rata
   const metaProrata = n(dados?.meta?.prorata);
@@ -476,7 +496,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
   const blocosExport = useMemo(() => {
     const kv = (k: keyof typeof kpis) => ({ atual: kpis[k][0] ?? "", anterior: kpis[k][1] ?? "" });
     return [
-      { chave: "kpis", rotulo: "KPIs", linhas: dados ? Object.entries({ "Receita": kv("receita"), "Vendas": kv("vendas"), "Leads": kv("leads"), "Investimento": kv("invest"), "ROAS pago": kv("roas"), "CPL pago": kv("cpl"), "Conversao": kv("conversao"), "Leads em reuniao agendada": kv("convAgendada"), "Leads em reuniao realizada": kv("convRealizada"), "Conversao de vendas": kv("convVendas"), "Ticket medio": kv("ticket"), "CAC": kv("cac"), "Custo por reuniao realizada": kv("custoRealizada") }).map(([k, v]) => ({ Indicador: k, Periodo: texto, Atual: v.atual, Anterior: v.anterior })) : [] },
+      { chave: "kpis", rotulo: "KPIs", linhas: dados ? Object.entries({ "Receita": kv("receita"), "Vendas": kv("vendas"), "Leads": kv("leads"), "Investimento": kv("invest"), "ROAS pago": kv("roas"), "CPL pago": kv("cpl"), "Conversao": kv("conversao"), "Leads em reuniao agendada": kv("convAgendada"), "Leads em reuniao realizada": kv("convRealizada"), "Conversao de vendas": kv("convVendas"), "Ticket medio": kv("ticket"), "CAC": kv("cac"), "Custo por reuniao realizada": kv("custoRealizada"), "Leads de midia paga": kv("leadsPagos"), "Impressoes": kv("impressoes"), "Cliques": kv("cliques"), "CTR": kv("ctr"), "Custo por clique": kv("cpc"), "CPM": kv("cpm"), "Clique em lead": kv("cliqueLead"), "Custo por MQL": kv("custoMql"), "Custo por SQL": kv("custoSql"), "Custo por reuniao agendada": kv("custoAgendada") }).map(([k, v]) => ({ Indicador: k, Periodo: texto, Atual: v.atual, Anterior: v.anterior })) : [] },
       { chave: "receita", rotulo: "Receita e meta", linhas: receitaSerie.map((r) => ({ Dia: r.dia, "Receita acumulada": r.receita ?? "", "Meta acumulada": r.meta ?? "" })) },
       { chave: "funil", rotulo: "Funil", linhas: etapasFunil.map((e, i) => ({ Etapa: e.label, Quantidade: e.v, "Conversao da etapa anterior": i > 0 && etapasFunil[i - 1].v > 0 ? Number(((e.v / etapasFunil[i - 1].v) * 100).toFixed(1)) : "" })) },
       { chave: "origens", rotulo: "Origem dos leads", linhas: origensLista.map((o) => ({ Origem: o.nome, Grupo: o.grupo || "", "Midia paga": o.pago ? "sim" : "nao", Leads: n(o.leads), "%": leadsTot ? Number(((n(o.leads) / leadsTot) * 100).toFixed(1)) : "", Vendas: n(o.vendas), Receita: n(o.receita) })) },
@@ -602,16 +622,30 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
             <KpiVar label="Leads gerados" valor={kpis.leads[0]} anterior={kpis.leads[1]} formato={inteiro} dica="Leads criados no período, fora das etapas que não contam (Pessoal, Fora do ICP)" onClick={() => onNavigate?.("negocios")} />
             <KpiVar label="MQL" valor={kpis.mql[0]} anterior={kpis.mql[1]} formato={inteiro} dica={`Leads do período que mostraram interesse ou foram qualificados: responderam no WhatsApp/Instagram, avançaram da etapa de entrada ou têm reunião (${kpis.leads[0] ? Math.round((kpis.mql[0] / kpis.leads[0]) * 100) : 0}% dos leads)`} onClick={() => onNavigate?.("negocios")} />
             <KpiVar label="SQL" valor={kpis.sql[0]} anterior={kpis.sql[1]} formato={inteiro} dica={`Leads do período aceitos pela venda: com reunião agendada ou realizada (${kpis.mql[0] ? Math.round((kpis.sql[0] / kpis.mql[0]) * 100) : 0}% dos MQL)`} onClick={() => onNavigate?.("presales")} />
+            {/* investimento e retorno */}
             <KpiVar label="Investimento em mídia" valor={kpis.invest[0]} anterior={kpis.invest[1]} formato={moeda} dica={`Tráfego Meta ${moeda(invA.meta)} + discador ${moeda(invA.discador)} + outros custos ${moeda(invA.outros)}${staffFiltrado ? " (rateado por leads do closer)" : ""}`} onClick={() => onNavigate?.("sales")} inverso />
             <KpiVar label="ROAS pago" valor={kpis.roas[0]} anterior={kpis.roas[1]} formato={(v) => `${v.toFixed(2)}x`} dica={`Receita de leads de mídia paga (${moeda(A.receita_pagos)}) sobre o investimento`} onClick={() => onNavigate?.("traffic")} />
             <KpiVar label="CPL pago" valor={kpis.cpl[0]} anterior={kpis.cpl[1]} formato={moedaCheia} dica={`Investimento sobre leads de mídia paga (${inteiro(A.leads_pagos)})`} onClick={() => onNavigate?.("traffic")} inverso />
+            <KpiVar label="Leads de mídia paga" valor={kpis.leadsPagos[0]} anterior={kpis.leadsPagos[1]} formato={inteiro} dica="Leads do período que vieram de anúncio (campanha, anúncio ou clique identificado)" onClick={() => onNavigate?.("traffic")} />
+            <KpiVar label="CAC" valor={kpis.cac[0]} anterior={kpis.cac[1]} formato={moeda} dica="Investimento total sobre vendas" onClick={() => onNavigate?.("sales")} inverso />
+            {/* mídia do Meta: do anúncio até o clique */}
+            <KpiVar label="Impressões" valor={kpis.impressoes[0]} anterior={kpis.impressoes[1]} formato={inteiro} dica={`Vezes que os anúncios do Meta apareceram no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => onNavigate?.("traffic")} />
+            <KpiVar label="Cliques" valor={kpis.cliques[0]} anterior={kpis.cliques[1]} formato={inteiro} dica={`Cliques nos anúncios do Meta no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => onNavigate?.("traffic")} />
+            <KpiVar label="CTR" valor={kpis.ctr[0]} anterior={kpis.ctr[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Cliques (${inteiro(mA.cliques)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => onNavigate?.("traffic")} />
+            <KpiVar label="Custo por clique" valor={kpis.cpc[0]} anterior={kpis.cpc[1]} formato={moedaCheia} dica={`Gasto no Meta (${moeda(mA.gasto)}) sobre cliques (${inteiro(mA.cliques)})`} onClick={() => onNavigate?.("traffic")} inverso />
+            <KpiVar label="CPM" valor={kpis.cpm[0]} anterior={kpis.cpm[1]} formato={moedaCheia} dica={`Custo por mil impressões: gasto no Meta (${moeda(mA.gasto)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => onNavigate?.("traffic")} inverso />
+            {/* custo por etapa do funil */}
+            <KpiVar label="Clique em lead" valor={kpis.cliqueLead[0]} anterior={kpis.cliqueLead[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Leads de mídia paga (${inteiro(A.leads_pagos)}) sobre cliques (${inteiro(mA.cliques)}): quanto do clique vira lead`} onClick={() => onNavigate?.("traffic")} />
+            <KpiVar label="Custo por MQL" valor={kpis.custoMql[0]} anterior={kpis.custoMql[1]} formato={moeda} dica={`Investimento sobre MQL (${inteiro(A.mql)})`} onClick={() => onNavigate?.("presales")} inverso />
+            <KpiVar label="Custo por SQL" valor={kpis.custoSql[0]} anterior={kpis.custoSql[1]} formato={moeda} dica={`Investimento sobre SQL (${inteiro(A.sql)})`} onClick={() => onNavigate?.("presales")} inverso />
+            <KpiVar label="Custo / reunião agendada" valor={kpis.custoAgendada[0]} anterior={kpis.custoAgendada[1]} formato={moeda} dica={`Investimento sobre reuniões agendadas (${inteiro(A.agendados)})`} onClick={() => onNavigate?.("presales")} inverso />
+            <KpiVar label="Custo / reunião realizada" valor={kpis.custoRealizada[0]} anterior={kpis.custoRealizada[1]} formato={moeda} dica={`Investimento sobre reuniões realizadas (${inteiro(A.realizados)})`} onClick={() => onNavigate?.("sales")} inverso />
+            {/* conversão */}
             <KpiVar label="Conversão de leads" valor={kpis.conversao[0]} anterior={kpis.conversao[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica="Vendas sobre leads gerados no período" onClick={() => onNavigate?.("negocios")} />
             <KpiVar label="Leads em reunião agendada" valor={kpis.convAgendada[0]} anterior={kpis.convAgendada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões agendadas (${inteiro(A.agendados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => onNavigate?.("presales")} />
             <KpiVar label="Leads em reunião realizada" valor={kpis.convRealizada[0]} anterior={kpis.convRealizada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões realizadas (${inteiro(A.realizados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => onNavigate?.("presales")} />
             <KpiVar label="Conversão de vendas" valor={kpis.convVendas[0]} anterior={kpis.convVendas[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Vendas (${inteiro(A.vendas)}) sobre reuniões realizadas (${inteiro(A.realizados)}): taxa de fechamento`} onClick={() => onNavigate?.("sales")} />
             <KpiVar label="Ticket médio" valor={kpis.ticket[0]} anterior={kpis.ticket[1]} formato={moeda} dica="Receita sobre quantidade de vendas" onClick={() => onNavigate?.("sales")} />
-            <KpiVar label="CAC" valor={kpis.cac[0]} anterior={kpis.cac[1]} formato={moeda} dica="Investimento total sobre vendas" onClick={() => onNavigate?.("sales")} inverso />
-            <KpiVar label="Custo / reunião realizada" valor={kpis.custoRealizada[0]} anterior={kpis.custoRealizada[1]} formato={moeda} dica={`Investimento sobre reuniões realizadas (${inteiro(A.realizados)})`} onClick={() => onNavigate?.("sales")} inverso />
           </div>
 
           {/* 2. Receita e meta + 3. Funil */}
