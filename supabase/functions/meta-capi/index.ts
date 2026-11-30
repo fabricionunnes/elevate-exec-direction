@@ -48,7 +48,10 @@ Deno.serve(async (req) => {
     if ((req.headers.get("x-capi-secret") || "") !== HOOK_SECRET || !HOOK_SECRET) {
       return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { ...CORS, "Content-Type": "application/json" } });
     }
-    const { lead_id, event_name, value, currency, test_event_code, event_time } = await req.json();
+    const { lead_id, event_name, value, currency, test_event_code, event_time, web, event_id: idPedido } = await req.json();
+    // web (30/11/2026): rastro do navegador mandado por quem capturou o lead no site (página do mini-evento).
+    // Com ele o evento vai como "website", que é o que a campanha de conversão no site conta. Sem ele, segue "system_generated".
+    const site = web && typeof web === "object" ? web as { url?: string; ip?: string; ua?: string; fbp?: string; fbc?: string } : null;
     if (!lead_id || !event_name) {
       return new Response(JSON.stringify({ error: "lead_id e event_name obrigatorios" }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
     }
@@ -81,13 +84,17 @@ Deno.serve(async (req) => {
     // Lead de formulário nativo (Lead Ads) não tem fbclid: o casamento com o anúncio é pelo id do lead na Meta.
     // Vai SEM hash, como a Meta pede (campo lead_id do CRM).
     if ((lead as any).meta_lead_id && /^\d{10,20}$/.test(String((lead as any).meta_lead_id))) user_data.lead_id = String((lead as any).meta_lead_id);
-    if (lead.fbclid) {
+    if (site?.fbc && /^fb\.1\.\d+\..+/.test(site.fbc)) user_data.fbc = site.fbc;
+    else if (lead.fbclid) {
       const ts = lead.created_at ? new Date(lead.created_at).getTime() : Date.now();
       user_data.fbc = `fb.1.${ts}.${lead.fbclid}`;
     }
+    if (site?.fbp && /^fb\.\d\.\d+\.\d+/.test(site.fbp)) user_data.fbp = site.fbp;
+    if (site?.ip) user_data.client_ip_address = String(site.ip).slice(0, 64);
+    if (site?.ua) user_data.client_user_agent = String(site.ua).slice(0, 400);
 
     // event_id p/ dedup no Meta (1 evento de marco por lead)
-    const event_id = `${lead.id}:${event_name}`;
+    const event_id = typeof idPedido === "string" && idPedido ? idPedido.slice(0, 120) : `${lead.id}:${event_name}`;
     const custom_data: Record<string, unknown> = {};
     const v = value != null ? Number(value) : (event_name === "Purchase" ? Number(lead.opportunity_value || 0) : undefined);
     if (v != null && !Number.isNaN(v) && v > 0) { custom_data.value = v; custom_data.currency = currency || "BRL"; }
@@ -105,7 +112,8 @@ Deno.serve(async (req) => {
         event_name,
         event_time: evTime,
         event_id,
-        action_source: "system_generated",
+        action_source: site ? "website" : "system_generated",
+        ...(site?.url ? { event_source_url: String(site.url).slice(0, 500) } : {}),
         user_data,
         ...(Object.keys(custom_data).length ? { custom_data } : {}),
       }],

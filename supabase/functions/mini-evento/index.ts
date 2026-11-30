@@ -216,7 +216,23 @@ async function avisarFabricio(sb: SB, texto: string) {
 const zap = (tel: string) => { const d = digitos(tel); return `wa.me/${d.length <= 11 ? "55" + d : d}`; };
 
 /** Formulário da página de captura. 1º passo: nome, WhatsApp e e-mail (o lead já nasce aqui). 2º passo: as três respostas. */
-async function lead(sb: SB, body: Record<string, unknown>) {
+/** Lead no Meta como evento do SITE (30/11/2026): o 1º lead real chegou e a campanha não contou, porque o gatilho do CRM
+ *  manda "system_generated" sem navegador. Aqui vai com página, IP, navegador e cookies do pixel, e com o mesmo código
+ *  do Lead que a página dispara no pixel, pro Meta juntar os dois e contar um só. O gatilho do CRM pula este funil. */
+async function leadNoMeta(leadId: string, body: Record<string, unknown>, req: Request) {
+  const segredo = Deno.env.get("CAPI_HOOK_SECRET");
+  if (!segredo) return;
+  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const web = { url: so(body.url, 500) || `${SITE}/evento/inscricao/`, ip, ua: so(req.headers.get("user-agent"), 400), fbp: so(body.fbp, 120), fbc: so(body.fbc, 300) };
+  try {
+    await fetch(`${SUPABASE_URL}/functions/v1/meta-capi`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-capi-secret": segredo },
+      body: JSON.stringify({ lead_id: leadId, event_name: "Lead", web }), signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) { console.error("[mini-evento] lead no meta", e); }
+}
+
+async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
   const t = await turmaPorSlug(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
   const a = { nome: so(body.nome, 120), telefone: digitos(body.telefone), email: so(body.email, 160).toLowerCase(), desafio: so(body.desafio, 800) };
@@ -247,6 +263,7 @@ async function lead(sb: SB, body: Record<string, unknown>) {
     l = criado; novo = true;
     await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
     await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content } });
+    await leadNoMeta(l.id, body, req);
     await avisarFabricio(sb, [`Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
       respostas ? "\n" + respostas.split("\n").slice(1).join("\n") : "", `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
   } else if (respostas || a.nome) {
@@ -747,7 +764,7 @@ Deno.serve(async (req) => {
     const sb = createClient(SUPABASE_URL, SERVICE_ROLE);
     switch (body.action) {
       case "turma": return await turma(sb, body);
-      case "lead": return await lead(sb, body);
+      case "lead": return await lead(sb, body, req);
       case "visita": return await visita(sb, body, req.headers.get("user-agent") || "");
       case "checkout": return await checkout(sb, body);
       case "status": return await status(sb, body);
