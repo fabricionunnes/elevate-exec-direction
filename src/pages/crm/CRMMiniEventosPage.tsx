@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCRMContext } from "./CRMLayout";
 import FunilDesenho from "./miniEventos/FunilDesenho";
 import Playbook from "./miniEventos/Playbook";
+import Campeoes, { type PaginaPainel } from "./miniEventos/Campeoes";
 
 // As tabelas e funções miniev_* ainda não estão nos tipos gerados
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,6 +28,7 @@ interface Painel {
   fila: { lead_id: string; nome: string; telefone: string; anuncio: string | null; minutos: number }[];
   checkouts_abertos: { inscricao_id: string; lead_id: string | null; nome: string; telefone: string; valor: number; minutos: number }[];
   inscritos: { id: string; lead_id: string | null; nome: string; telefone: string; com_socio: boolean; socio_nome: string | null; valor: number; pago_em: string; presente_em: string | null }[];
+  paginas?: PaginaPainel[];
   recentes: { id: number; tipo: string; em: string; nome: string | null; dados: Record<string, unknown> | null }[];
   agora: string;
 }
@@ -237,6 +239,8 @@ const CRMMiniEventosPage = () => {
         <Placar rotulo="Receita" valor={c.receita} texto={brl(c.receita)} />
         <Placar rotulo="Saldo" valor={c.receita - c.gasto} texto={brl(c.receita - c.gasto)} cor={c.receita - c.gasto >= 0 ? "#16a34a" : "#dc2626"} />
       </div>
+
+      <Campeoes anuncios={p.anuncios} paginas={p.paginas || []} slug={t.slug} />
 
       {/* Linha 2: funil */}
       <div className="rounded-xl border bg-white p-4">
