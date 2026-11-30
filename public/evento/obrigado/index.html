@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vaga garantida · Workshop presencial com Fabrício Nunnes</title>
+<title>Vaga garantida · Evento presencial com Fabrício Nunnes</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,7 +73,7 @@ function mostra(d){
   if(d.data_evento){
     var ymd = d.data_evento.replace(/-/g,""), h = String(d.horario || "14h às 21h").match(/(\d{1,2})h.*?(\d{1,2})h/) || [0,14,21];
     var ini = ymd + "T" + ("0"+h[1]).slice(-2) + "0000", fim = ymd + "T" + ("0"+h[2]).slice(-2) + "0000";
-    $("agenda").href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("Workshop presencial com Fabrício Nunnes") +
+    $("agenda").href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("Evento presencial com Fabrício Nunnes") +
       "&dates=" + ini + "/" + fim + "&ctz=America/Sao_Paulo&location=" + encodeURIComponent([d.local_nome, d.endereco, d.cidade].filter(Boolean).join(", ")) +
       "&details=" + encodeURIComponent("Chegue 30 minutos antes. Leve notebook ou caderno e os números do seu comercial.");
   }
