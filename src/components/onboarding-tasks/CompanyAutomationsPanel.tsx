@@ -133,6 +133,16 @@ const AUTOMATIONS: {
     noSender: true,
   },
   {
+    key: "perguntas_grupo",
+    label: "Formato novo: perguntas do funil no grupo de vendedores",
+    description: "O Marcelo pergunta no grupo de vendedores o que o CRM não consegue provar sozinho: se a reunião marcada aconteceu e se a proposta parada há três dias segue de pé. Lê a resposta do vendedor, mesmo sem ele marcar a mensagem, registra no negócio e confirma no grupo. Quem não responde recebe um lembrete duas horas depois, e com um dia sem resposta a pergunta sobe para o grupo de gestão. Só funciona com o cartão Formato novo ligado e para empresa que usa o CRM da UNV.",
+    schedule: "seg–sex · 11h e 16h30",
+    sender: "Marcelo",
+    icon: MessageSquare,
+    defaultOff: true,
+    noSender: true,
+  },
+  {
     key: "meta_diaria_vendedores",
     label: "Meta do dia dos vendedores",
     description: "De manhã, no grupo de vendedores: imagem com a meta do dia de cada vendedor (o que falta da meta do mês dividido pelos dias úteis que restam) e uma mensagem de direcionamento, diferente a cada dia, pedindo o que cada um tem pra fechar hoje. Sem valores consolidados da empresa.",
