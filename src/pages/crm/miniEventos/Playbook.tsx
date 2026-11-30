@@ -73,7 +73,7 @@ const Msg = ({ quando, texto }: { quando: string; texto: string }) => (
   <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-[10px] font-extrabold uppercase tracking-wider text-[#E91D2D]">{quando}</div><div className="mt-0.5 text-[12.5px] leading-snug text-slate-700">{texto}</div></div>
 );
 
-const PROMESSAS: [string, string, string][] = [
+export const PROMESSAS: [string, string, string][] = [
   ["Planejamento 2027", "Como fazer um planejamento comercial de 2027 que bate meta desde janeiro, mesmo sem consultoria", "Empresa entra o ano sem meta desdobrada"],
   ["Meta todo mês", "Como bater meta nos 12 meses de 2027, mesmo sem aumentar o time", "Faturamento que oscila"],
   ["Dono fora do comercial", "Como tirar o dono do comercial e vender mais, mesmo sem contratar gerente", "Só o dono vende"],
