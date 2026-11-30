@@ -202,6 +202,19 @@ async function acharLead(sb: SB, k: string, email?: string) {
   return c.find((l: any) => chaveTel(l.phone) === k) || (email ? c.find((l: any) => String(l.email || "").toLowerCase() === email) : null) || null;
 }
 
+/** Aviso no WhatsApp pessoal do Fabrício (30/11/2026: "os leads que chegarem tem que me avisar no meu whatsapp pessoal"). Nunca trava o formulário. */
+async function avisarFabricio(sb: SB, texto: string) {
+  try {
+    const { data: inst } = await sb.from("whatsapp_instances").select("instance_name, api_url, api_key").eq("instance_name", INSTANCIA_AVISO).maybeSingle();
+    if (!inst?.api_url || !inst?.api_key) return;
+    await fetch(`${String(inst.api_url).replace(/\/+$/, "")}/message/sendText/${inst.instance_name}`, {
+      method: "POST", headers: { apikey: inst.api_key, "Content-Type": "application/json" },
+      body: JSON.stringify({ number: AVISO_PARA, text: texto }), signal: AbortSignal.timeout(7000),
+    });
+  } catch (e) { console.error("[mini-evento] aviso lead", e); }
+}
+const zap = (tel: string) => { const d = digitos(tel); return `wa.me/${d.length <= 11 ? "55" + d : d}`; };
+
 /** Formulário da página de captura. 1º passo: nome, WhatsApp e e-mail (o lead já nasce aqui). 2º passo: as três respostas. */
 async function lead(sb: SB, body: Record<string, unknown>) {
   const t = await turmaPorSlug(sb, body.slug);
@@ -234,6 +247,8 @@ async function lead(sb: SB, body: Record<string, unknown>) {
     l = criado; novo = true;
     await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
     await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content } });
+    await avisarFabricio(sb, [`Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
+      respostas ? "\n" + respostas.split("\n").slice(1).join("\n") : "", `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
   } else if (respostas || a.nome) {
     const upd: Record<string, unknown> = { name: a.nome, email: a.email };
     if (respostas) upd.notes = l.notes ? `${respostas}\n\n${l.notes}` : respostas;
@@ -244,7 +259,10 @@ async function lead(sb: SB, body: Record<string, unknown>) {
     if (completou) upd.stage_id = ETAPA.completo;
     const { error } = await sb.from("crm_leads").update(upd).eq("id", l.id);
     if (error) console.error("[mini-evento] lead upd", error);
-    if (completou) await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "form_completo", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null } });
+    if (completou) {
+      await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "form_completo", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null } });
+      await avisarFabricio(sb, [`Formulário completo: ${a.nome}`, zap(a.telefone), respostas.split("\n").slice(1).join("\n"), `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
+    }
   }
   return json({ lead_id: l.id, novo });
 }
