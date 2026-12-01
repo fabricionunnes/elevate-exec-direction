@@ -1176,6 +1176,7 @@ function buildTools(agent, hasLead) {
             type: "string",
             enum: [
               "iniciante_ou_faturamento_baixo",
+              "sem_empresa",
               "sem_poder_de_decisao",
               "outro_segmento",
               "busca_emprego",
@@ -2176,7 +2177,9 @@ async function runTool(supabase, agent, leadId, name, input, ctx) {
       // SONDAGEM (19/09/2026, Fabrício): "se o cliente fala que está começando, ele dispensa e
       // desaparece — quero que dê uma sondada, se a pessoa está disposta a investir mesmo sem
       // faturamento". A trava fica no código: prompt sozinho o modelo contorna.
-      const ehIniciante = String(input?.tipo || "") === "iniciante_ou_faturamento_baixo" || /fatur|inici|come[cç]|ainda n[aã]o (tem|trabalha|vende|abriu)|sem (empresa|neg[oó]cio|opera[cç]|cliente|receita|time|equipe|vendedor)|n[aã]o tem (empresa|neg[oó]cio|cliente|time|equipe|vendedor)|pequen|mei\b|primeiros clientes/i.test(motivo);
+      // Sem empresa (funcionário, não é dono) não é "iniciante": não sonda, encerra (Fabrício, 01/12/2026).
+      const semEmpresaTipo = String(input?.tipo || "") === "sem_empresa";
+      const ehIniciante = !semEmpresaTipo && (String(input?.tipo || "") === "iniciante_ou_faturamento_baixo" || /fatur|inici|come[cç]|ainda n[aã]o (tem|trabalha|vende|abriu)|sem (empresa|neg[oó]cio|opera[cç]|cliente|receita|time|equipe|vendedor)|n[aã]o tem (empresa|neg[oó]cio|cliente|time|equipe|vendedor)|pequen|mei\b|primeiros clientes/i.test(motivo));
       if (ehIniciante) {
         const disp = String(input?.disposto_a_investir || "nao_perguntei");
         if (disp === "sim") return "RECUSADO: o lead disse que está disposto a investir, então ele NÃO é fora do perfil. Siga a conversa normalmente e conduza para o agendamento, deixando registrado na reunião que ele está em fase inicial.";
@@ -4922,6 +4925,14 @@ Deno.serve(async (req)=>{
       // como antes (despedida fixa, perdido, agente desligado). Opt-out ("pare", "sair") segue encerrando
       // na hora, no bloco acima. Substitui a regra de 16/09/2026 de encerrar já na primeira recusa.
       let contornoRecusa = false;
+      // SEM EMPRESA (Fabrício, 01/12/2026, caso Éder: "não tenho empresa, trabalho em empresa" e o agente
+      // perguntou se ele pensava em empreender): lead sem empresa encerra na hora, sem sondagem e sem
+      // contorno. Despedida fixa, fora do perfil e agente desligado nesta conversa.
+      const SEM_EMPRESA_RE = /n[aã]o\s+(tenho|temos|possuo)\s+(uma\s+|nenhuma\s+)?(empresa|neg[oó]cio|loja|com[eé]rcio|cnpj)|n[aã]o\s+sou\s+(o\s+|a\s+)?(dono|dona|empres[aá]ri[oa]|propriet[aá]ri[oa]|s[oó]ci[oa])|sou\s+(s[oó]\s+|apenas\s+)?(um\s+|uma\s+)?(funcion[aá]ri[oa]|empregad[oa]|clt|assalariad[oa])|trabalho\s+(de\s+carteira|registrad[oa]|como\s+funcion[aá]ri)/i;
+      // gerente/gestor/diretor que "não é o dono" continua na conversa (regra de 19/09/2026)
+      const CARGO_GESTAO_RE = /gerent|gestor|coordenad|supervis|diretor|l[ií]der|respons[aá]vel|cuido d[ao]s? (vendas|comercial)/i;
+      const semEmpresa = falasLead.some((fala)=>SEM_EMPRESA_RE.test(fala)) && !falasLead.some((fala)=>CARGO_GESTAO_RE.test(fala));
+      if (semEmpresa) recusou = true;
       // RESTRIÇÃO DE DATA (caso Wagner, 01/12/2026): "Esta semana não posso" e o agente ofereceu
       // horários de HOJE, porque a regra de disparo já trazia os horários do dia prontos e mandava
       // terminar oferecendo. Quando o lead limita o período, os horários de hoje não vão pro prompt
@@ -4932,7 +4943,7 @@ Deno.serve(async (req)=>{
         const { data: jaContornou } = await supabase.from("crm_ai_agent_runs").select("id")
           .eq("conversation_id", conversation_id).eq("outcome", "sent_contorno_recusa")
           .gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()).limit(1);
-        if (!jaContornou?.length) {
+        if (!jaContornou?.length && !semEmpresa) {
           contornoRecusa = true;
           recusou = false;
         }
@@ -4988,7 +4999,11 @@ Deno.serve(async (req)=>{
           onConflict: "conversation_id,channel"
         });
         if (conv.lead_id) {
-          await runTool(supabase, agent, conv.lead_id, "marcar_perdido", {
+          if (semEmpresa) await runTool(supabase, agent, conv.lead_id, "marcar_fora_do_perfil", {
+            motivo: `Não tem empresa: "${ultimaFala.slice(0, 120)}"`,
+            tipo: "sem_empresa"
+          });
+          else await runTool(supabase, agent, conv.lead_id, "marcar_perdido", {
             motivo: `Disse que não tem interesse: "${ultimaFala.slice(0, 120)}"`,
             tipo: "nao_quer"
           });
@@ -4998,7 +5013,7 @@ Deno.serve(async (req)=>{
           channel,
           conversation_id,
           mode,
-          outcome: enviadoR ? "recusa_encerrado" : "recusa_send_failed",
+          outcome: semEmpresa ? (enviadoR ? "sem_empresa_encerrado" : "sem_empresa_send_failed") : enviadoR ? "recusa_encerrado" : "recusa_send_failed",
           reply: encerramento
         }).then(()=>{}, ()=>{});
         return {
@@ -5268,7 +5283,7 @@ Deno.serve(async (req)=>{
         equipeTexto,
         qtdFerramentasBase ? `\nVocê TEM ferramentas de agenda/funil. REGRAS DE AGENDAMENTO (obrigatórias): (1) NUNCA cite horários sem antes chamar consultar_horarios para a data — não invente horários; (2) ofereça 2-3 opções vindas da ferramenta; (3) assim que o lead confirmar um dos horários oferecidos, chame agendar_reuniao IMEDIATAMENTE com esse horário — não consulte de novo, não ofereça outros; (4) só reofereça horários se agendar_reuniao retornar erro dizendo que ocupou; (5) ANTES de chamar agendar_reuniao, você precisa do NOME, do E-MAIL e do TELEFONE/WhatsApp do lead — peça numa única mensagem curta SOMENTE o que faltar e não estiver em DADOS JÁ CADASTRADOS (se nada faltar, agende direto, sem pedir confirmação de dados) e só chame a ferramenta quando tiver tudo; se você já sabe o nome dele pela conversa, não pergunte de novo — pergunte só o que falta; o nome que está em DADOS JÁ CADASTRADOS ou que ele usou na conversa basta, mesmo que seja apelido ou só o primeiro nome: NUNCA peça nome completo nem sobrenome e nunca segure o agendamento por causa disso; (6) passe email, telefone e nome_completo nos parâmetros de agendar_reuniao — eles vão pro cadastro do lead no CRM; (7) HORÁRIO CHEIO: se o horário que o lead escolheu já ocupou, ofereça o MAIS PRÓXIMO: outro horário no mesmo dia e, só se não houver, o dia seguinte com agenda. Nunca proponha a semana seguinte enquanto houver horário antes; (8) DIA COMBINADO EM MENSAGEM ANTIGA: as mensagens de dias anteriores vêm com carimbo [dia dd/mm hh:mm]. Um dia da semana escrito ali ("terça", "amanhã") vale pra data que ele tinha NAQUELE momento, não pra hoje. Se o lead topou "terça às 15h" numa sexta 31/10, a reunião é terça 03/11; se esse dia já chegou e o horário ocupou, aplique a regra (7). Nunca escreva o carimbo nas suas mensagens; (9) QUAIS HORÁRIOS OFERECER: entre os livres, prefira os da manhã (9h às 11h) e os dois primeiros dias com agenda; o mais próximo vem primeiro; (10) MICRO-COMPROMISSO (obrigatório): assim que agendar_reuniao confirmar, na mesma mensagem em que passa dia, horário e link, diga que a agenda do closer é cheia e que esse horário ficou separado pra ele, então conte com ele nesse horário; pergunte se ele vai entrar pelo computador ou pelo celular (no celular, oriente a já deixar o Google Meet instalado). NUNCA diga que ele pode remarcar e NUNCA fale em imprevisto; (11) CONFIRMAÇÃO DE PRESENÇA: na véspera e uma hora antes o sistema manda, em seu nome, uma mensagem pedindo confirmação (ela aparece no histórico). Se o lead confirmar, agradeça em UMA frase, sem pergunta, e encerre. Se ele pedir outro horário, aplique a regra (7) e remarque pro mais próximo. Se disser que não vai mais, chame transferir_para_humano; (12) SÓ UMA REMARCAÇÃO: você remarca uma única vez por lead. Se agendar_reuniao avisar que já houve remarcação, não ofereça horário nenhum: chame transferir_para_humano com o motivo e diga ao lead que o closer vai falar com ele direto.` : "",
         (agent.scheduling_enabled && (agent.scheduling_staff_ids || []).length > 1) ? `\nATENDIMENTO EM RODÍZIO (regra da direção, vale ACIMA das suas instruções): as reuniões são divididas entre mais de um consultor e quem atende depende do horário que o lead escolher. ANTES de agendar, não prometa nome de consultor, mesmo que suas instruções citem um nome fixo: fale em "um dos nossos consultores". DEPOIS que agendar_reuniao confirmar, informe SEMPRE ao lead o nome de quem vai atender, exatamente como a ferramenta devolveu.` : "",
-        tools.some((t)=>t.name === "marcar_fora_do_perfil") ? `\nFORA DO PERFIL: se durante a conversa ficar claro que o lead não é do nosso perfil (outro segmento, sem time comercial, pessoa procurando emprego, curioso, concorrente), chame marcar_fora_do_perfil com o motivo e encerre com educação — sem insistir e sem agendar. Falta de orçamento agora ou "vou pensar" NÃO é fora de perfil: isso você trabalha como objeção.` : "",
+        tools.some((t)=>t.name === "marcar_fora_do_perfil") ? `\nFORA DO PERFIL: se durante a conversa ficar claro que o lead não é do nosso perfil (outro segmento, sem time comercial, pessoa procurando emprego, curioso, concorrente) ou NÃO TEM EMPRESA (é funcionário, não é dono de negócio: aqui NÃO sonde se ele quer empreender, encerre na hora com tipo sem_empresa), chame marcar_fora_do_perfil com o motivo e encerre com educação — sem insistir e sem agendar. Falta de orçamento agora ou "vou pensar" NÃO é fora de perfil: isso você trabalha como objeção.` : "",
         // valem sempre, mesmo sem a ferramenta de fora do perfil (ex.: Instagram sem negócio vinculado)
         `\n\nHORÁRIO QUE NÃO ENCAIXA (regra obrigatória): quando o lead disser que nenhum horário oferecido serve ("não", "nenhum funciona", "não consigo"), isso NÃO é recusa e a conversa NÃO termina. Nunca se despeça, nunca agradeça o retorno e nunca marque como perdido por causa de horário. Faça assim: (1) pergunte qual dia e período funcionam melhor pra ele, ou ofereça você mesmo o próximo dia útil; (2) consulte a agenda desse dia e ofereça 2 ou 3 horários reais; (3) se esse dia também não der, passe pro dia seguinte, e assim por diante, até encaixar; (4) se ele sugerir um dia ("quarta"), consulte a agenda desse dia na hora e ofereça os horários livres. Só pare se ele disser com todas as letras que não quer mais a reunião.`,
         `\n\n"AGORA NÃO" (medido em 31/10/2026: a resposta "te chamo lá na frente, pode ser?" perde 2 em 3 leads): quando o lead disser "agora não", "depois", "tô sem tempo", "mais pra frente" sem recusar de fato, NÃO pergunte se é falta de tempo ou de prioridade e NÃO diga que fica à disposição. Proponha UM horário concreto em uma frase ("Te chamo quinta às 10h, pode ser?"), e quando ele topar ou disser outro, chame agendar_retorno com esse horário. Se ele não responder, o follow-up cuida.`,
