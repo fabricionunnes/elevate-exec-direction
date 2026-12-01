@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Minus, Plus, ShoppingBag, CalendarDays, Star, Search, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useCart, minQty } from "@/lib/cart";
@@ -26,6 +26,10 @@ export default function Cardapio() {
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const menuRef = useRef<HTMLElement>(null);
+  // link direto pra um produto (PDF, WhatsApp, Instagram): /?produto=<id>
+  const [params] = useSearchParams();
+  const alvo = params.get("produto");
+  const abriuAlvo = useRef(false);
 
   useEffect(() => {
     void (async () => {
@@ -64,16 +68,24 @@ export default function Cardapio() {
     ? groups.map((g) => ({ ...g, items: g.items.filter(achou) })).filter((g) => g.items.length > 0)
     : cat ? groups.filter((g) => g.name === cat) : groups;
 
-  const goToProduct = (id: string) => {
+  const goToProduct = (id: string, espera = 50, destaque = 1600) => {
     setCat(null);
     setQ("");
     setTimeout(() => {
       const el = document.getElementById(`produto-${id}`);
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
       el?.classList.add("ring-4", "ring-vinho-300");
-      setTimeout(() => el?.classList.remove("ring-4", "ring-vinho-300"), 1600);
-    }, 50);
+      setTimeout(() => el?.classList.remove("ring-4", "ring-vinho-300"), destaque);
+    }, espera);
   };
+
+  // abre o cardápio já no produto do link, uma vez só
+  useEffect(() => {
+    if (!alvo || abriuAlvo.current || !products || cats.length === 0) return;
+    if (!products.some((p) => p.id === alvo)) return;
+    abriuAlvo.current = true;
+    goToProduct(alvo, 400, 3500);
+  }, [alvo, products, cats]);
 
   return (
     <div className="space-y-6">
