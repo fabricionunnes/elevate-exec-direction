@@ -48,27 +48,69 @@ async function resolverChaveAsaas(supabase: any, accountId: string | null): Prom
   }
   return Deno.env.get("ASAAS_API_KEY") || null;
 }
+// Empresa sem recorrência ativa (Fabrício, 01/12/2026, Instituto Sant'Ana: "tem que ter boleto
+// no asaas e tem que dar baixa automática"): comissão não pode depender de mensalidade ativa.
+// Ordem pra achar conta e cliente: recorrência ativa com assinatura > última recorrência da
+// empresa (mesmo inativa) > conta Asaas padrão da UNV. Cliente: o da assinatura > busca por
+// CPF/CNPJ (recorrência, CNPJ da empresa, CPF do dono) > cria o cliente com o cadastro da empresa.
+// deno-lint-ignore no-explicit-any
+async function resolverClienteAsaas(supabase: any, companyId: string): Promise<{ ok: true; key: string; customer: string; account: string } | { ok: false; reason: string }> {
+  const { data: charges } = await supabase.from("company_recurring_charges")
+    .select("pagarme_plan_id, asaas_account_id, customer_document, is_active, created_at")
+    .eq("company_id", companyId).order("created_at", { ascending: false }).limit(10);
+  const lista = charges || [];
+  const ch = lista.find((c: any) => c.is_active && c.pagarme_plan_id) || lista.find((c: any) => c.asaas_account_id) || null;
+
+  let accountId: string | null = ch?.asaas_account_id || null;
+  if (!accountId) {
+    const { data: padrao } = await supabase.from("asaas_accounts").select("id")
+      .eq("is_default", true).eq("is_active", true).is("tenant_id", null).limit(1);
+    accountId = padrao?.[0]?.id || null;
+  }
+  const key = await resolverChaveAsaas(supabase, accountId);
+  if (!key) return { ok: false, reason: "sem chave do Asaas" };
+  const H = { "Content-Type": "application/json", access_token: key };
+
+  if (ch?.pagarme_plan_id) {
+    const subR = await fetch(`https://api.asaas.com/v3/subscriptions/${ch.pagarme_plan_id}`, { headers: H });
+    const sub = subR.ok ? await subR.json() : null;
+    if (sub?.customer) return { ok: true, key, customer: sub.customer, account: accountId || "padrão" };
+  }
+
+  const { data: comp } = await supabase.from("onboarding_companies")
+    .select("name, cnpj, owner_cpf, email, phone, owner_phone, address, address_number, address_complement, address_neighborhood, address_zipcode")
+    .eq("id", companyId).maybeSingle();
+  const docs = [ch?.customer_document, comp?.cnpj, comp?.owner_cpf]
+    .map((d) => String(d ?? "").replace(/\D/g, "")).filter((d) => d.length === 11 || d.length === 14);
+  for (const doc of [...new Set(docs)]) {
+    const cR = await fetch(`https://api.asaas.com/v3/customers?cpfCnpj=${doc}&limit=1`, { headers: H });
+    const c = cR.ok ? await cR.json() : null;
+    if (c?.data?.[0]?.id) return { ok: true, key, customer: c.data[0].id, account: accountId || "padrão" };
+  }
+  if (!docs.length || !comp?.name) return { ok: false, reason: "empresa sem CNPJ/CPF válido no cadastro pra criar o cliente no Asaas" };
+
+  const fone = String(comp.phone || comp.owner_phone || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  const payload: Record<string, unknown> = { name: comp.name, cpfCnpj: docs[0], notificationDisabled: true };
+  if (comp.email) payload.email = comp.email;
+  if (fone) payload.mobilePhone = fone;
+  if (comp.address_zipcode) payload.postalCode = String(comp.address_zipcode).replace(/\D/g, "");
+  if (comp.address) payload.address = comp.address;
+  if (comp.address_number) payload.addressNumber = comp.address_number;
+  if (comp.address_complement) payload.complement = comp.address_complement;
+  if (comp.address_neighborhood) payload.province = comp.address_neighborhood;
+  const nR = await fetch("https://api.asaas.com/v3/customers", { method: "POST", headers: H, body: JSON.stringify(payload) });
+  const novo = await nR.json().catch(() => ({}));
+  if (!nR.ok || !novo?.id) return { ok: false, reason: `Asaas cliente ${nR.status}: ${JSON.stringify(novo).slice(0, 160)}` };
+  return { ok: true, key, customer: novo.id, account: accountId || "padrão" };
+}
+
 // deno-lint-ignore no-explicit-any
 async function criarBoletoAsaas(supabase: any, o: { companyId: string; invoiceId: string; cents: number; dueDate: string; description: string }) {
   try {
-    const { data: charges } = await supabase.from("company_recurring_charges")
-      .select("pagarme_plan_id, asaas_account_id, customer_document, created_at")
-      .eq("company_id", o.companyId).eq("is_active", true).not("pagarme_plan_id", "is", null)
-      .order("created_at", { ascending: false }).limit(5);
-    const ch = (charges || [])[0];
-    if (!ch) return { ok: false, reason: "empresa sem recorrência com assinatura no Asaas (não sei qual cliente cobrar)" };
-    const key = await resolverChaveAsaas(supabase, ch.asaas_account_id || null);
-    if (!key) return { ok: false, reason: "sem chave do Asaas" };
-    const H = { "Content-Type": "application/json", access_token: key };
-    const subR = await fetch(`https://api.asaas.com/v3/subscriptions/${ch.pagarme_plan_id}`, { headers: H });
-    const sub = subR.ok ? await subR.json() : null;
-    let customer: string | null = sub?.customer || null;
-    if (!customer && ch.customer_document) {
-      const cR = await fetch(`https://api.asaas.com/v3/customers?cpfCnpj=${String(ch.customer_document).replace(/\D/g, "")}&limit=1`, { headers: H });
-      const c = cR.ok ? await cR.json() : null;
-      customer = c?.data?.[0]?.id || null;
-    }
-    if (!customer) return { ok: false, reason: `assinatura ${ch.pagarme_plan_id} sem cliente no Asaas` };
+    const cli = await resolverClienteAsaas(supabase, o.companyId);
+    if (!cli.ok) return { ok: false, reason: cli.reason };
+    const { customer } = cli;
+    const H = { "Content-Type": "application/json", access_token: cli.key };
     const pR = await fetch("https://api.asaas.com/v3/payments", {
       method: "POST", headers: H,
       body: JSON.stringify({
@@ -83,7 +125,7 @@ async function criarBoletoAsaas(supabase: any, o: { companyId: string; invoiceId
     await supabase.from("company_invoices").update({
       pagarme_charge_id: pay.id, payment_link_url: pay.invoiceUrl || pay.bankSlipUrl || null, payment_method: "boleto",
     }).eq("id", o.invoiceId);
-    return { ok: true, payment_id: pay.id, url: pay.invoiceUrl || pay.bankSlipUrl || null, account: ch.asaas_account_id || "padrão" };
+    return { ok: true, payment_id: pay.id, url: pay.invoiceUrl || pay.bankSlipUrl || null, account: cli.account };
   } catch (e) {
     return { ok: false, reason: String((e as Error).message || e).slice(0, 160) };
   }
@@ -218,7 +260,7 @@ Deno.serve(async (req) => {
       if (prevRun && !dryRun) { results.push({ company_id: rule.company_id, skip: "já apurado", run: prevRun.id }); continue; }
 
       const { data: kpi } = await supabase.from("company_kpis")
-        .select("id, name, kpi_type").eq("id", rule.kpi_id).maybeSingle();
+        .select("id, name, kpi_type, target_value").eq("id", rule.kpi_id).maybeSingle();
       if (!kpi) { results.push({ company_id: rule.company_id, skip: "KPI não encontrado" }); continue; }
 
       // realizado do mês (soma dos lançamentos do KPI, empresa toda)
@@ -243,9 +285,16 @@ Deno.serve(async (req) => {
       const isMetaLevel = (n: string) => (n || "").toLowerCase().trim() === "meta";
       const geral = (targets || []).filter((t: any) => isMetaLevel(t.level_name) && !t.salesperson_id && !t.unit_id && !t.team_id && !t.sector_id);
       const porVendedor = (targets || []).filter((t: any) => isMetaLevel(t.level_name) && t.salesperson_id);
-      const meta = geral.length
+      const metaMensal = geral.length
         ? Number(geral[0].target_value || 0)
         : porVendedor.reduce((s: number, t: any) => s + Number(t.target_value || 0), 0);
+
+      // Sem meta lançada na competência, cai na meta fixa do cadastro do KPI
+      // (company_kpis.target_value) — é o número que o time vê na tela. Evita a
+      // perda silenciosa de quem tem meta no cadastro mas ninguém lançou no mês.
+      const metaFixa = Number(kpi.target_value || 0);
+      const meta = metaMensal > 0 ? metaMensal : metaFixa;
+      const origemMeta = metaMensal > 0 ? "mensal" : (metaFixa > 0 ? "fixa do KPI" : "nenhuma");
 
       const pct = meta > 0 ? (realizado / meta) * 100 : 0;
 
@@ -324,7 +373,7 @@ Deno.serve(async (req) => {
         amount_cents: totalCents,
         due_date: dueDate,
         status: "pending",
-        notes: `[COMISSAO] competência ${competencia} · ${kpi.name}: ${realizado} de ${meta} (${pct.toFixed(0)}%) · ${partes}`,
+        notes: `[COMISSAO] competência ${competencia} · ${kpi.name}: ${realizado} de ${meta} (${pct.toFixed(0)}%) · meta ${origemMeta} · ${partes}`,
         // o aviso de nascimento é o texto próprio abaixo (meta x realizado); daí em diante a
         // fatura segue a régua de cobranças igual a qualquer mensalidade (1 dia antes, no dia,
         // atrasos), por isso send_whatsapp fica ligado. Até 07/10/2026 ficava desligado.
