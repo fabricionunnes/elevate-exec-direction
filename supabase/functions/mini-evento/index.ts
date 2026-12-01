@@ -552,15 +552,20 @@ async function abordarNovos(sb: SB) {
     const promessaDe = new Map<string, string>((criados || []).filter((e: any) => /^\d{1,2}$/.test(String(e.dados?.p || ""))).map((e: any) => [e.lead_id, String(e.dados.p)]));
     const { data: feitos } = await sb.from("miniev_eventos").select("lead_id").eq("turma_id", t.id).in("tipo", ["whatsapp_abordado", "whatsapp_pulado"]).in("lead_id", ids);
     const jaFoi = new Set((feitos || []).map((e: any) => e.lead_id));
-    const { data: leads } = await sb.from("crm_leads").select("id, name, phone, stage_id").in("id", ids.filter((i) => !jaFoi.has(i))).in("stage_id", [ETAPA.novo, ETAPA.completo, ETAPA.checkout]);
+    const { data: leads } = await sb.from("crm_leads").select("id, name, phone, stage_id, main_pain").in("id", ids.filter((i) => !jaFoi.has(i))).in("stage_id", [ETAPA.novo, ETAPA.completo, ETAPA.checkout]);
     const [, mes, dia] = String(t.data_evento).split("-");
     const semana = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][new Date(`${t.data_evento}T12:00:00-03:00`).getDay()];
     for (const l of (leads || []).slice(0, MAX_POR_RODADA - enviados)) {
       const { data: paga } = await sb.from("miniev_inscricoes").select("id").eq("turma_id", t.id).eq("lead_id", l.id).eq("status", "pago").limit(1);
       if (paga?.length) continue;
       const nome = primeiroNome(l.name);
-      const link = `${SITE}/evento/${promessaDe.has(l.id) ? `?p=${promessaDe.get(l.id)}` : ""}`;
-      const texto = `${nome ? `${nome}, aqui` : "Aqui"} é do time do Fabrício Nunnes. Vi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. A vaga fica garantida com o ingresso, e o link pra garantir a sua é este: ${link}\n\nFicou alguma dúvida? Pode me perguntar por aqui.`;
+      // 01/12/2026 (Fabrício: "a primeira mensagem não está boa, já mandando o link de cara"): abre conversa com UMA
+      // pergunta, sem link. Quem responde cai no agente do mini-evento, que conduz até o ingresso e faz o follow-up.
+      const dor = String((l as any).main_pain || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").slice(0, 140);
+      const oi = `Oi${nome ? `, ${nome}` : ""}, tudo bem? Aqui é do time do Fabrício Nunnes.`;
+      const texto = dor
+        ? `${oi}\n\nVi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Você colocou que o maior desafio hoje é "${dor}". Isso vem travando a empresa há quanto tempo?`
+        : `${oi}\n\nVi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Antes de te passar os detalhes, fiquei curioso: o que te fez se inscrever agora?`;
       let r: { ok: boolean; motivo?: string; conversa?: string };
       try { r = await mandarWhatsApp(sb, { leadId: l.id, nome: l.name, telefone: l.phone, texto, soConversaNova: true }); }
       catch (e) { r = { ok: false, motivo: String((e as Error).message || e).slice(0, 120) }; }
@@ -636,12 +641,14 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
 
     // deno-lint-ignore no-explicit-any
     const link = (l: any) => `${LINK_VAGA}${promessaDe.has(l.id) ? `?p=${promessaDe.get(l.id)}` : ""}`;
-    const etapas: { chave: string; quem: (id: string, l: any) => boolean; texto: (n: string, l: any) => string; novaEtapa?: string }[] = [
-      { chave: "A2", quem: (id, l) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4 && horasDesde(id) < 20 && hoje < D,
+    const etapas: { chave: string; desligada?: boolean; quem: (id: string, l: any) => boolean; texto: (n: string, l: any) => string; novaEtapa?: string }[] = [
+      // A2 desligada em 01/12/2026: o follow-up de quem não respondeu passou pro agente do mini-evento
+      { chave: "A2", desligada: true, quem: (id, l) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4 && horasDesde(id) < 20 && hoje < D,
         texto: (n, l) => dor(l)
           ? `${n}vi que você respondeu que seu maior desafio hoje é: "${dor(l)}". É exatamente o que a gente trabalha no evento de ${semana}. Quer que eu te mande o link da vaga?`
           : `${n}o evento de ${semana} é mesa de trabalho: você sai com meta, funil e rotina do time definidos pra 2027. Quer que eu te mande o link da vaga?` },
-      { chave: "A3", quem: (id) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 22 && horasDesde(id) < 72 && hoje < ymdMais(D, -1),
+      // A3 desligada em 01/12/2026: o follow-up de quem não respondeu passou pro agente do mini-evento
+      { chave: "A3", desligada: true, quem: (id) => naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 22 && horasDesde(id) < 72 && hoje < ymdMais(D, -1),
         texto: (n, l) => `${n}só pra você ter clareza do que leva pronto na ${semana}: raio-x comercial da sua empresa, mapa de metas de 2027, funil desenhado e rotina do time. São ${t.vagas} vagas e a turma é única. Garante a sua aqui: ${link(l)}` },
       { chave: "A4", quem: (id) => hoje === ymdMais(D, -3) && naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4,
         texto: (n, l) => `${n}abrimos hoje as últimas vagas do evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Quem entra hoje ainda pega lugar na mesa. Garante a sua: ${link(l)}` },
@@ -664,6 +671,7 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
     if (hoje === ymdMais(D, -1) && h >= 17 && !t.endereco && pago.size) resumo.sem_endereco = pago.size;
 
     for (const e of etapas) {
+      if (e.desligada) continue;
       for (const id of ids) {
         const l = leads.get(id);
         if (!l || fora(l) || feito.has(`${id}:${e.chave}`) || !e.quem(id, l)) continue;
