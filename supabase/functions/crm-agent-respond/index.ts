@@ -299,6 +299,20 @@ async function perfilPorTelefone(supabase, telefone, leadIdAtual) {
   perfilCache.set(ck, out);
   return out;
 }
+// Respondeu disparo nosso nos últimos 10 dias (Fabrício, 01/12/2026): a mensagem do disparo já
+// ofereceu conversar e pediu o melhor horário. Quem diz "vamos retomar" recebe horário na hora;
+// nicho e Instagram ficam pra reunião. Antes, a qualificação obrigatória travou 9 leads quentes.
+async function veioDeDisparoRecente(supabase, conversationId) {
+  if (!conversationId) return false;
+  try {
+    const desde = new Date(Date.now() - 10 * 86400000).toISOString();
+    const { data } = await supabase.from("whatsapp_official_campaign_recipients").select("id")
+      .eq("conversation_id", conversationId).in("status", ["sent", "delivered", "read"]).gte("sent_at", desde).limit(1);
+    return !!(data && data.length);
+  } catch (_e) {
+    return false;
+  }
+}
 /** Bloco do prompt com o que a UNV já sabe da pessoa. Vazio quando não há nada. */
 function textoPerfil(p) {
   if (!p) return "";
@@ -1741,6 +1755,8 @@ async function runTool(supabase, agent, leadId, name, input, ctx) {
             if (p?.status) faltam.length = 0;
           } catch (_e) { /* sem perfil, segue a regra normal */ }
         }
+        // respondeu disparo nosso: agenda primeiro, nicho e Instagram ficam pra reunião
+        if (faltam.length && ctx?.conversationId && await veioDeDisparoRecente(supabase, ctx.conversationId)) faltam.length = 0;
         if (faltam.length) {
           return `NÃO AGENDADO AINDA: falta perguntar ${faltam.join(" e ")}. Diga ao lead que o horário está reservado pra ele e que só precisa disso pra preparar a conversa; pergunte de forma natural, numa mensagem só. Quando ele responder, chame agendar_reuniao de novo com o mesmo data_hora e os campos nicho/instagram_empresa preenchidos. Não invente esses dados.`;
         }
@@ -4918,6 +4934,7 @@ Deno.serve(async (req)=>{
       let knownDataHint = "";
       let perfilHint = "";
       let clienteAtivoUNV = false;
+      let doDisparo = false;
       {
         let lEmail = "", lPhone = "", lSegment = "", lInstagram = "";
         let ldAtual = null;
@@ -4960,7 +4977,8 @@ Deno.serve(async (req)=>{
             console.error("perfil por telefone", e);
           }
         }
-        if (!ehClienteUNV) {
+        doDisparo = !isIG && !clienteAtivoUNV && await veioDeDisparoRecente(supabase, conversation_id);
+        if (!ehClienteUNV && !doDisparo) {
           const faltaQ = [];
           if (!lSegment) faltaQ.push("o NICHO/segmento da empresa (o que a empresa vende e pra quem)");
           if (!lInstagram) faltaQ.push("o INSTAGRAM da empresa (o @; se não tiver, tudo bem, registre 'nao_tem')");
@@ -5001,6 +5019,22 @@ Deno.serve(async (req)=>{
       if (clienteAtivoUNV) {
         for (let i = tools.length - 1; i >= 0; i--) {
           if (tools[i].name === "agendar_reuniao" || tools[i].name === "consultar_horarios") tools.splice(i, 1);
+        }
+      }
+      // Veio de disparo: os horários livres já vão prontos no prompt (o modelo reserva da OpenAI
+      // insistia em qualificar em vez de chamar consultar_horarios). Só se ainda não tem reunião marcada.
+      let disparoHorarios = "";
+      if (doDisparo && tools.some((t)=>t.name === "consultar_horarios") && conv.lead_id) {
+        try {
+          const { count: jaTem } = await supabase.from("crm_activities").select("id", { count: "exact", head: true })
+            .eq("lead_id", conv.lead_id).eq("type", "meeting").eq("status", "pending").gte("scheduled_at", new Date().toISOString());
+          if (!jaTem) {
+            const hojeBR = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+            const r = await runTool(supabase, agent, conv.lead_id, "consultar_horarios", { data: hojeBR }, { conversationId: conversation_id, channel });
+            if (r && !/^Erro/i.test(String(r))) disparoHorarios = String(r).slice(0, 1500);
+          }
+        } catch (e) {
+          console.error("horarios do disparo", e);
         }
       }
       const channelLabel = isIG ? "Direct do Instagram" : "WhatsApp";
@@ -5054,6 +5088,7 @@ Deno.serve(async (req)=>{
         knownDataHint,
         perfilHint,
         tools.some((t)=>t.name === "agendar_reuniao") ? missingQualHint : "",
+        doDisparo && tools.some((t)=>t.name === "agendar_reuniao") ? `\n\nVEIO DE DISPARO (regra do Fabrício, 01/12/2026, vale ACIMA de qualquer instrução sua de qualificação, ICP ou descoberta): esta pessoa respondeu uma mensagem nossa que convidou pra retomar a conversa e pediu o melhor horário. Se ela mostrou qualquer abertura ("vamos retomar", "pode ser", "bom dia", perguntou proposta, preço ou do que se trata), chame consultar_horarios e ofereça 2 ou 3 horários JÁ NESTA resposta, com no máximo uma frase curta de contexto antes. NÃO pergunte nicho, Instagram, dor, desafio, sócio, faturamento nem como está o comercial antes de agendar: isso é assunto da reunião. Se ela já recebeu perguntas suas e ainda não viu horário, peça desculpa pela demora em uma frase e ofereça os horários. Se perguntar o preço: diga que começa a partir de R$ 2 mil por mês e que o diagnóstico define o formato, e ofereça os horários na mesma mensagem. Se disser que não tem interesse, despeça-se como você já faz.${disparoHorarios ? ` HORÁRIOS JÁ CONSULTADOS NA AGENDA (use estes, não precisa chamar consultar_horarios de novo): ${disparoHorarios} SUA RESPOSTA DESTA VEZ TEM QUE TERMINAR oferecendo 2 ou 3 desses horários, por exemplo "tenho amanhã às 10h ou às 11h, qual fica melhor?", a não ser que ela tenha dito que não tem interesse.` : ""}` : "",
         igPersonalization,
         `\n\nVocê está respondendo uma conversa de ${channelLabel} com ${leadName}. Responda como mensagem: curta, humana, sem markdown, sem títulos, uma ideia por mensagem. NUNCA repita uma pergunta que o lead já respondeu — antes de perguntar, confira o histórico. Escreva a resposta UMA única vez, sem repetir o texto. Não diga por conta própria que é assistente virtual ou IA, e também NUNCA afirme que é humano ou que é "a própria pessoa" falando. Se o lead pedir pra falar com uma pessoa ou perguntar se está falando com robô, não negue: chame transferir_para_humano (o sistema já trata esse caso antes de você, isto é só garantia). Se não souber algo, seja honesto e ofereça encaminhar para uma pessoa. TUDO que você escrever é enviado ao lead exatamente como está — jamais inclua raciocínio, plano, anotação interna ou comentário sobre ferramentas no texto.`
       ].join("");
@@ -5130,6 +5165,7 @@ Deno.serve(async (req)=>{
       const textoJuntoComFerramenta = [];
       let lastContentShape = [];
       let retriedForSlots = false;
+      let retriedForDisparo = false;
       let retriedEmpty = false;
       for(let iter = 0; iter < 5; iter++){
         const body = {
@@ -5350,7 +5386,7 @@ Deno.serve(async (req)=>{
         // horários fora da lista retornada, força UMA correção.
         const lastConsult = [
           ...toolCalls
-        ].reverse().find((t)=>t.startsWith("consultar_horarios"));
+        ].reverse().find((t)=>t.startsWith("consultar_horarios")) || (disparoHorarios ? `consultar_horarios(pré-consulta) -> ${disparoHorarios}` : undefined);
         if (lastConsult && !retriedForSlots) {
           const offered = [
             ...reply.matchAll(/\b(\d{1,2})(?:[:h](\d{2}))?\b/g)
@@ -5371,6 +5407,36 @@ Deno.serve(async (req)=>{
             });
             reply = "";
             continue;
+          }
+        }
+        // Veio de disparo e a resposta saiu sem horário (o modelo insistiu em qualificar):
+        // cobra UMA vez e, se ainda vier sem, o sistema completa com dois horários livres.
+        if (doDisparo && disparoHorarios && reply) {
+          const usouFim = toolCalls.some((t)=>/^(agendar_reuniao|marcar_perdido|marcar_fora_do_perfil|transferir_para_humano)/.test(t));
+          const temHora = /\b\d{1,2}(:\d{2}|h\d{0,2})\b/i.test(reply);
+          const despedida = /(obrigad|à disposição|a disposição|fico por aqui|sucesso|boa sorte|se um dia)/i.test(reply) && !/\?\s*$/.test(reply);
+          if (!usouFim && !temHora && !despedida) {
+            if (!retriedForDisparo) {
+              retriedForDisparo = true;
+              apiMessages.push({ role: "assistant", content: reply });
+              apiMessages.push({ role: "user", content: `[sistema] Esta pessoa veio do disparo e ainda não recebeu horário. Reescreva a resposta: no máximo uma frase de contexto (responda o que ela perguntou, se perguntou algo) e termine oferecendo 2 ou 3 destes horários livres, sem nenhuma pergunta de qualificação: ${disparoHorarios}` });
+              reply = "";
+              continue;
+            }
+            const linhas = disparoHorarios.split("\n").map((l)=>l.match(/\((\d{4}-\d{2}-\d{2})[^)]*\):\s*(.+)$/)).filter(Boolean);
+            for (const m of linhas) {
+              const slots = [...m[2].matchAll(/\b(\d{2}:\d{2})\b/g)].map((x)=>x[1]);
+              if (slots.length) {
+                const ymd = m[1];
+                const hoje = hojeYmdBR();
+                const dia = ymd === hoje ? "hoje" : ymd === somaDias(hoje, 1) ? "amanhã" : rotuloDia(ymd);
+                const hs = slots.slice(0, 2).map((h)=>h.endsWith(":00") ? `${parseInt(h)}h` : h.replace(":", "h"));
+                const semPergunta = reply.replace(/[^.!?\n]*\?\s*$/, "").trim();
+                reply = `${semPergunta ? semPergunta + "\n\n" : ""}Tenho ${dia} às ${hs.join(" ou às ")} pra gente conversar. Qual fica melhor pra você?`;
+                console.log("[agente] disparo: horários completados pelo sistema");
+                break;
+              }
+            }
           }
         }
         break;
