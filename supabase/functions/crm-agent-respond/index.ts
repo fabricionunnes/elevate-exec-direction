@@ -16,6 +16,12 @@ const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
 const OPENAI_RESERVA_KEY = Deno.env.get("OPENAI_API_KEY");
 const OPENAI_MODELO = Deno.env.get("OPENAI_AGENT_MODEL") || "gpt-4o";
 const OPENAI_MODELO_LEVE = Deno.env.get("OPENAI_AGENT_MODEL_LEVE") || "gpt-4o-mini";
+// Gemini como TERCEIRA opção (Fabrício, 01/12/2026, Anthropic e OpenAI sem crédito ao mesmo tempo):
+// "tem como colocar o gemini como terceira opção?". Usa o endpoint do Google compatível com a OpenAI,
+// então a mesma tradução Anthropic -> OpenAI serve. Só entra se existir GEMINI_API_KEY nos segredos.
+const GEMINI_RESERVA_KEY = Deno.env.get("GEMINI_API_KEY");
+const GEMINI_MODELO = Deno.env.get("GEMINI_AGENT_MODEL") || "gemini-2.5-flash";
+const GEMINI_MODELO_LEVE = Deno.env.get("GEMINI_AGENT_MODEL_LEVE") || "gemini-2.5-flash-lite";
 const _fetchOriginal = globalThis.fetch.bind(globalThis);
 let anthropicForaAte = 0;
 function reservaDeveAssumir(status, txt) {
@@ -134,31 +140,40 @@ function openAIParaAnthropic(d, modelo) {
     }
   };
 }
-async function reservaOpenAI(body) {
-  if (!OPENAI_RESERVA_KEY) return null;
+async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
+  if (!chave) return null;
   try {
     const req = anthropicParaOpenAI(body);
-    const r = await _fetchOriginal("https://api.openai.com/v1/chat/completions", {
+    req.model = /haiku/i.test(String(body?.model || "")) ? modeloLeve : modelo;
+    // Gemini 2.5 "pensa" gastando o max_tokens da resposta; desliga pra caber como na OpenAI
+    if (nome === "Gemini") req.reasoning_effort = "none";
+    const r = await _fetchOriginal(url, {
       method: "POST",
-      headers: { Authorization: `Bearer ${OPENAI_RESERVA_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
       body: JSON.stringify(req)
     });
     const txt = await r.text();
     if (!r.ok) {
-      console.error("[reserva-ia] OpenAI recusou", r.status, txt.slice(0, 300));
+      console.error(`[reserva-ia] ${nome} recusou`, r.status, txt.slice(0, 300));
       return null;
     }
     const conv = openAIParaAnthropic(JSON.parse(txt), req.model);
-    console.log("[reserva-ia] respondido pela OpenAI", req.model, conv.stop_reason);
+    conv._provedor = nome.toLowerCase();
+    console.log(`[reserva-ia] respondido pela ${nome}`, req.model, conv.stop_reason);
     return new Response(JSON.stringify(conv), { status: 200, headers: { "content-type": "application/json" } });
   } catch (e) {
-    console.error("[reserva-ia] falha na OpenAI", String(e?.message || e));
+    console.error(`[reserva-ia] falha na ${nome}`, String(e?.message || e));
     return null;
   }
 }
+// Ordem da reserva: OpenAI, depois Gemini. A primeira que responder vale.
+async function reservaOpenAI(body) {
+  return await reservaCompativel(body, "OpenAI", "https://api.openai.com/v1/chat/completions", OPENAI_RESERVA_KEY, OPENAI_MODELO, OPENAI_MODELO_LEVE)
+    || await reservaCompativel(body, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", GEMINI_RESERVA_KEY, GEMINI_MODELO, GEMINI_MODELO_LEVE);
+}
 globalThis.fetch = async (input, init)=>{
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
-  if (!OPENAI_RESERVA_KEY || !String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
+  if ((!OPENAI_RESERVA_KEY && !GEMINI_RESERVA_KEY) || !String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
   let body = null;
   try { body = JSON.parse(String(init?.body ?? "")); } catch { return _fetchOriginal(input, init); }
   if (Date.now() < anthropicForaAte) {
@@ -183,7 +198,7 @@ globalThis.fetch = async (input, init)=>{
   if (reservaDeveAssumir(r.status, txt)) {
     const semCredito = r.status === 400 || r.status === 402 || r.status === 401 || r.status === 403;
     anthropicForaAte = Date.now() + (semCredito ? 10 * 60_000 : 60_000);
-    console.error("[reserva-ia] Anthropic recusou, indo para a OpenAI", r.status, txt.slice(0, 200));
+    console.error("[reserva-ia] Anthropic recusou, indo para a reserva (OpenAI, depois Gemini)", r.status, txt.slice(0, 200));
     const alt = await reservaOpenAI(body);
     if (alt) return alt;
   }
