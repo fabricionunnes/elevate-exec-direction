@@ -76,6 +76,7 @@ import {
   RotateCcw,
   ListChecks,
   Eye,
+  UsersRound,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -120,6 +121,16 @@ const rotuloDia = (d: Date) => {
   if (mesmoDia(d, ontem)) return "Ontem";
   return format(d, d.getFullYear() === hoje.getFullYear() ? "dd/MM" : "dd/MM/yyyy");
 };
+// Conversa de grupo do WhatsApp: o "telefone" é o JID do grupo (120363… ou …@g.us).
+// Mesma regra do LeadConversationsTab e do painel financeiro.
+const ehConversaDeGrupo = (c: any): boolean => {
+  if (c?.channel === "instagram") return false;
+  const bruto = String(c?.contact?.phone || "");
+  if (bruto.includes("@g.us")) return true;
+  const digitos = bruto.replace(/\D/g, "");
+  return digitos.startsWith("120363") && digitos.length > 15;
+};
+
 // Esperando resposta = a última mensagem é do contato (no Instagram, usa o não lidas).
 // Só entra na fila o que é recente (7 dias) e ainda está aberto — senão vira depósito de "ok" e "obrigado".
 const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
@@ -272,6 +283,15 @@ export const CRMInboxPage = () => {
     try { return localStorage.getItem("crm_inbox_instance_filter") || "all"; } catch { return "all"; }
   });
   const [instanceNames, setInstanceNames] = useState<{ value: string; label: string }[]>([]);
+  // Mostrar grupos (Fabrício, 01/12/2026): botão liga/desliga. Desligado, conversa de grupo some
+  // da lista E dos contadores (Não lidas, Esperando, Ocultas). Cada pessoa escolhe; fica lembrado.
+  const [showGroups, setShowGroups] = useState<boolean>(() => {
+    try { return localStorage.getItem("crm_inbox_show_groups") !== "0"; } catch { return true; }
+  });
+  const toggleGroups = () => setShowGroups((v) => {
+    try { localStorage.setItem("crm_inbox_show_groups", v ? "0" : "1"); } catch { /* sem storage */ }
+    return !v;
+  });
   // Conversas ocultadas (grupos de promoção etc.): somem da lista e o servidor para de gravar
   const [ignoredPhones, setIgnoredPhones] = useState<Set<string>>(new Set());
   // Conversas fixadas (19/10/2026): cada pessoa fixa as suas; fixada vai pro topo da lista.
@@ -530,12 +550,14 @@ export const CRMInboxPage = () => {
   // Uma conversa aparece uma vez só (09/11/2026): cópia repetida com o mesmo key ficava presa na lista
   // e a troca de filtro ("Não lidas") não tirava os cartões antigos da tela.
   const vistas = new Set<string>();
+  const escondeGrupo = (c: any) => !showGroups && ehConversaDeGrupo(c);
   const allConversations = [
     ...whatsappConversations.map(c => ({ ...c, channel: "whatsapp" as const })),
     ...instagramConversations,
   ].filter((c: any) => {
     const k = String(c.id);
     if (conversasDeOutros?.has(k)) return false; // lead está com outra pessoa
+    if (escondeGrupo(c)) return false; // grupos desligados: some da lista e dos contadores
     if (vistas.has(k)) return false;
     vistas.add(k);
     return true;
@@ -1163,7 +1185,7 @@ export const CRMInboxPage = () => {
     unread: conversations.filter((c: any) => (c.unread_count || 0) > 0).length,
     waiting: conversations.filter((c: any) => aguardando(c)).length,
     hidden: quick === "hidden" ? conversations.length : allConversations.filter((c: any) => c.channel !== "instagram" && ignoredPhones.has(String(c.contact?.phone || ""))).length,
-  }), [conversations, stageMap, ignoredPhones, quick]);
+  }), [conversations, stageMap, ignoredPhones, quick, showGroups]);
   // Fila: quem está esperando resposta sobe, e dentro de cada grupo vale o mais recente.
   // Ordenação (Filtros → Ordenar por): mais recente (padrão), mais antiga, mais tempo sem resposta.
   const tempoUltima = (c: any) => new Date(c.last_message_at || c.created_at || 0).getTime();
@@ -1283,6 +1305,17 @@ export const CRMInboxPage = () => {
                 className="pl-9 h-9"
               />
             </div>
+            <Button
+              variant={showGroups ? "ghost" : "secondary"}
+              size="icon"
+              className={cn("h-9 w-9 shrink-0 relative", !showGroups && "text-muted-foreground")}
+              onClick={toggleGroups}
+              title={showGroups ? "Ocultar conversas de grupo" : "Mostrar conversas de grupo"}
+              aria-pressed={!showGroups}
+            >
+              <UsersRound className="h-4 w-4" />
+              {!showGroups && <span className="absolute inset-0 m-auto h-[2px] w-5 rotate-45 bg-current rounded-full pointer-events-none" />}
+            </Button>
             <Button
               variant={selectMode ? "secondary" : "ghost"}
               size="icon"
