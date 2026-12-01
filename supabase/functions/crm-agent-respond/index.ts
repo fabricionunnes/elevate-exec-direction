@@ -20,8 +20,9 @@ const OPENAI_MODELO_LEVE = Deno.env.get("OPENAI_AGENT_MODEL_LEVE") || "gpt-4o-mi
 // "tem como colocar o gemini como terceira opção?". Usa o endpoint do Google compatível com a OpenAI,
 // então a mesma tradução Anthropic -> OpenAI serve. Só entra se existir GEMINI_API_KEY nos segredos.
 const GEMINI_RESERVA_KEY = Deno.env.get("GEMINI_API_KEY");
-const GEMINI_MODELO = Deno.env.get("GEMINI_AGENT_MODEL") || "gemini-2.5-flash";
-const GEMINI_MODELO_LEVE = Deno.env.get("GEMINI_AGENT_MODEL_LEVE") || "gemini-2.5-flash-lite";
+// 01/12/2026: o Google tirou o gemini-2.5-flash de contas novas (404) e indicou o gemini-3.8-flash.
+const GEMINI_MODELO = Deno.env.get("GEMINI_AGENT_MODEL") || "gemini-3.8-flash";
+const GEMINI_MODELO_LEVE = Deno.env.get("GEMINI_AGENT_MODEL_LEVE") || "gemini-3.8-flash";
 const _fetchOriginal = globalThis.fetch.bind(globalThis);
 let anthropicForaAte = 0;
 function reservaDeveAssumir(status, txt) {
@@ -145,8 +146,11 @@ async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
   try {
     const req = anthropicParaOpenAI(body);
     req.model = /haiku/i.test(String(body?.model || "")) ? modeloLeve : modelo;
-    // Gemini 2.5 "pensa" gastando o max_tokens da resposta; desliga pra caber como na OpenAI
-    if (nome === "Gemini") req.reasoning_effort = "none";
+    // Gemini "pensa" gastando o max_tokens da resposta: raciocínio baixo e folga no limite
+    if (nome === "Gemini") {
+      req.reasoning_effort = "low";
+      req.max_tokens = Math.min((req.max_tokens || 1024) + 2048, 32000);
+    }
     const r = await _fetchOriginal(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" },
