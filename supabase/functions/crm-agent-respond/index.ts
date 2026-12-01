@@ -158,7 +158,8 @@ async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
     });
     const txt = await r.text();
     if (!r.ok) {
-      console.error(`[reserva-ia] ${nome} recusou`, r.status, txt.slice(0, 300));
+      // Gemini: o 429 diz qual cota estourou (por minuto, por dia, plano gratuito) só no fim do texto
+      console.error(`[reserva-ia] ${nome} recusou`, r.status, nome === "Gemini" ? txt.replace(/\s+/g, " ").slice(0, 1500) : txt.slice(0, 300));
       return null;
     }
     const conv = openAIParaAnthropic(JSON.parse(txt), req.model);
