@@ -58,12 +58,68 @@ async function textoIA(prompt: string): Promise<string> {
   } catch { return ""; }
 }
 
+const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Baixa o áudio do grupo pela instância que mandou a pergunta (ela também está no grupo) e transcreve no OpenAI. "" se não der. */
+const falhasAudio: string[] = [];
+async function transcrever(m: any, jid: string, inst: any): Promise<string> {
+  const EV = String(inst?.api_url || "").replace(/\/+$/, "");
+  const EK = String(inst?.api_key || "");
+  const EI = String(inst?.instance_name || "");
+  const OK = Deno.env.get("OPENAI_API_KEY") || "";
+  if (!EV || !EK || !OK || !m.message_id) { falhasAudio.push(`config: ev=${!!EV} ek=${!!EK} ok=${!!OK} id=${!!m.message_id}`); return ""; }
+  try {
+    const r = await fetch(`${EV}/chat/getBase64FromMediaMessage/${EI}`, {
+      method: "POST", headers: { apikey: EK, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { key: { id: m.message_id, remoteJid: jid, fromMe: false, participant: m.sender_jid } }, convertToMp4: false }),
+    });
+    if (!r.ok) { falhasAudio.push(`evolution ${r.status} ${(await r.text()).slice(0, 200)}`); return ""; }
+    const d = await r.json();
+    if (!d?.base64) { falhasAudio.push(`evolution sem base64 ${JSON.stringify(d).slice(0, 150)}`); return ""; }
+    const bytes = Uint8Array.from(atob(d.base64), (c) => c.charCodeAt(0));
+    const fd = new FormData();
+    fd.append("file", new Blob([bytes], { type: d.mimetype || "audio/ogg" }), "audio.ogg");
+    fd.append("model", "whisper-1"); fd.append("language", "pt");
+    const t = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${OK}` }, body: fd });
+    if (!t.ok) { falhasAudio.push(`openai ${t.status} ${(await t.text()).slice(0, 200)}`); return ""; }
+    return String((await t.json())?.text || "").trim();
+  } catch (e) { falhasAudio.push(`erro ${String(e).slice(0, 150)}`); return ""; }
+}
+
+/** Lança a meta de dezembro da empresa no indicador principal em reais. Não passa por cima de meta
+ *  cadastrada por outra pessoa: só atualiza a que esta função mesma lançou. */
+async function lancarMeta(supabase: any, companyId: string, valor: number, jaLancada: string | null) {
+  const { data: kpis } = await supabase.from("company_kpis").select("id, name, kpi_type, is_main_goal, sort_order")
+    .eq("company_id", companyId).eq("is_active", true).order("sort_order");
+  const reais = (kpis || []).filter((k: any) => k.kpi_type === "monetary");
+  const kpi = reais.find((k: any) => k.is_main_goal && /fatur/i.test(k.name)) || reais.find((k: any) => k.is_main_goal)
+    || reais.find((k: any) => /fatur/i.test(k.name)) || reais.find((k: any) => /venda|receita/i.test(k.name));
+  if (!kpi) return { lancou: false, motivo: "a empresa não tem indicador em reais cadastrado" };
+  const { data: existe } = await supabase.from("kpi_monthly_targets").select("id, target_value")
+    .eq("kpi_id", kpi.id).eq("month_year", "2026-12").eq("level_name", "Meta")
+    .is("salesperson_id", null).is("unit_id", null).is("team_id", null).is("sector_id", null).maybeSingle();
+  if (existe && existe.id !== jaLancada) {
+    return { lancou: false, kpi, motivo: `já existe meta de dezembro cadastrada no sistema (${brl(Number(existe.target_value))}); não substituí` };
+  }
+  if (existe) {
+    await supabase.from("kpi_monthly_targets").update({ target_value: valor, updated_at: new Date().toISOString() }).eq("id", existe.id);
+    return { lancou: true, kpi, targetId: existe.id, atualizou: true };
+  }
+  const { data: novo, error } = await supabase.from("kpi_monthly_targets").insert({
+    company_id: companyId, kpi_id: kpi.id, month_year: "2026-12", target_value: valor, level_name: "Meta", level_order: 1,
+  }).select("id").single();
+  if (error) return { lancou: false, kpi, motivo: `erro ao gravar: ${error.message}` };
+  return { lancou: true, kpi, targetId: novo.id };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const body = await req.json().catch(() => ({}));
   const dry = body?.dry === true;
+  // reprocessar: relê tudo desde o envio, sem esperar rajada e sem mandar aviso (lança as metas)
+  const reprocessar = body?.reprocessar === true;
   const agora = new Date();
-  if (!dry && (agora < INICIO || agora > FIM)) return json({ ok: true, fora_da_janela: true });
+  if (!dry && !reprocessar && (agora < INICIO || agora > FIM)) return json({ ok: true, fora_da_janela: true });
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const MURL = Deno.env.get("MARCELO_SUPABASE_URL") || "";
@@ -80,8 +136,9 @@ Deno.serve(async (req) => {
   const empresaDe = new Map<string, string>(); const desde = new Map<string, string>();
   for (const e of envios) { empresaDe.set(e.grupo_jid, String(e.titulo).replace("Meta de dezembro 1/3 - ", "")); desde.set(e.grupo_jid, e.enviado_em); }
 
-  const { data: estados } = await supabase.from("meta_dez_respostas").select("grupo_jid, ultimo_ts");
-  if (!(dry && body?.teste)) for (const s of estados || []) if (s.ultimo_ts && s.ultimo_ts > (desde.get(s.grupo_jid) || "")) desde.set(s.grupo_jid, s.ultimo_ts);
+  const { data: estados } = await supabase.from("meta_dez_respostas").select("grupo_jid, ultimo_ts, meta_target_id");
+  const lancadaDe = new Map<string, string | null>((estados || []).map((e: any) => [e.grupo_jid, e.meta_target_id || null]));
+  if (!(dry && body?.teste) && !reprocessar) for (const s of estados || []) if (s.ultimo_ts && s.ultimo_ts > (desde.get(s.grupo_jid) || "")) desde.set(s.grupo_jid, s.ultimo_ts);
   const maisAntigo = [...desde.values()].sort()[0];
 
   // mensagens novas dos grupos
@@ -92,6 +149,11 @@ Deno.serve(async (req) => {
   if (!r.ok) return json({ ok: false, error: `registro do Marcelo respondeu ${r.status}` }, 500);
   const msgs: any[] = (await r.json()).filter((m: any) => m.msg_timestamp > (desde.get(m.group_jid) || ""));
   if (!msgs.length) return json({ ok: true, novas: 0 });
+  const empresaIdDe = new Map<string, string>();
+  try {
+    const gr = await fetch(`${MURL}/rest/v1/marcelo_groups?select=group_jid,company_id&group_jid=in.(${jids.map((j) => `"${j}"`).join(",")})`, { headers: { apikey: MKEY, Authorization: `Bearer ${MKEY}` } });
+    for (const g of (await gr.json()) || []) if (g.company_id) empresaIdDe.set(g.group_jid, g.company_id);
+  } catch { /* sem vínculo: avisa sem lançar */ }
 
   // quem é da UNV: telefones da equipe e números das instâncias
   const unv = new Set<string>();
@@ -109,7 +171,7 @@ Deno.serve(async (req) => {
   const resultado: any[] = [];
   for (const [jid, lista] of porGrupo) {
     const ultima = lista[lista.length - 1];
-    if (agora.getTime() - new Date(ultima.msg_timestamp).getTime() < 120_000) { resultado.push({ grupo: empresaDe.get(jid), espera: "rajada em andamento" }); continue; }
+    if (!reprocessar && agora.getTime() - new Date(ultima.msg_timestamp).getTime() < 120_000) { resultado.push({ grupo: empresaDe.get(jid), espera: "rajada em andamento" }); continue; }
 
     // participante (identificador do grupo) -> telefone
     const tel = new Map<string, string>();
@@ -123,15 +185,33 @@ Deno.serve(async (req) => {
     const daUnv = (m: any) => { const t = tel.get(String(m.sender_jid)) || dig(String(m.sender_jid).split("@")[0]); return variacoes(t).some((v) => unv.has(v)); };
     const doCliente = lista.filter((m) => !daUnv(m));
 
-    let avisou = false; let analise: any = null;
+    let avisou = false; let analise: any = null; let lanc: any = null; let valorLancado = 0;
     if (doCliente.length) {
+      // áudio do cliente: transcreve pra IA ler (Luiz da Trilobit, 30/11/2026)
+      for (const m of doCliente) {
+        if (/^\[áudio\]$/i.test(String(m.message_text || "").trim())) {
+          const tx = await transcrever(m, jid, inst);
+          if (tx) m.message_text = `(áudio) ${tx}`;
+        }
+      }
       const temAudio = doCliente.some((m) => /^\[áudio\]$/i.test(String(m.message_text || "").trim()));
       const conversa = doCliente.map((m) => `${m.sender_name || "Cliente"}: ${m.message_text}`).join("\n");
-      const prompt = `O diretor comercial perguntou no grupo de WhatsApp da empresa ${empresaDe.get(jid)}:\n"${PERGUNTA}"\n\nDepois disso o cliente escreveu:\n${conversa}\n\nResponda SOMENTE um JSON: {"relevante": true|false, "meta": "meta de dezembro que o cliente informou, com valor, ou vazio", "folga": "o que disse sobre trabalhar ou folgar entre Natal e Réveillon, ou vazio", "periodo": "o que disse sobre o período ser bom ou fraco de venda, ou vazio", "resumo": "uma frase curta"}.\nrelevante = true só se o cliente falou de meta de dezembro, de folga no fim do ano ou de como é o período de vendas. "[áudio]" e "[imagem]" são arquivos que você não vê.`;
+      const prompt = `O diretor comercial perguntou no grupo de WhatsApp da empresa ${empresaDe.get(jid)}:\n"${PERGUNTA}"\n\nDepois disso o cliente escreveu:\n${conversa}\n\nResponda SOMENTE um JSON: {"relevante": true|false, "meta": "meta de dezembro que o cliente informou, com valor, ou vazio", "meta_valor": número em reais da meta de dezembro da empresa (ex.: 150161.5) ou null, "meta_certa": true|false, "folga": "o que disse sobre trabalhar ou folgar entre Natal e Réveillon, ou vazio", "periodo": "o que disse sobre o período ser bom ou fraco de venda, ou vazio", "resumo": "uma frase curta"}.\nrelevante = true só se o cliente falou de meta de dezembro, de folga no fim do ano ou de como é o período de vendas. meta_valor só quando for UM valor em reais da meta da empresa no mês (não de vendedor, não em quantidade); meta_certa = false se o cliente hesitou, deu faixa ("entre 100 e 150"), disse "talvez" ou "acho". "(áudio)" é a transcrição de um áudio do cliente; "[áudio]" e "[imagem]" são arquivos que você não vê.`;
       const t = await textoIA(prompt);
       try { analise = JSON.parse((t.match(/\{[\s\S]*\}/) || [t])[0]); } catch { analise = null; }
       const relevante = analise?.relevante === true;
-      if (relevante || temAudio) {
+      // lança a meta quando é um valor claro em reais
+      const valor = Number(analise?.meta_valor);
+      valorLancado = valor;
+      const companyId = empresaIdDe.get(jid);
+      if (relevante && analise?.meta_certa === true && Number.isFinite(valor) && valor > 0) {
+        if (!companyId) lanc = { lancou: false, motivo: "grupo sem empresa vinculada" };
+        else if (dry) lanc = { lancou: false, motivo: "simulação" };
+        else lanc = await lancarMeta(supabase, companyId, valor, lancadaDe.get(jid) || null);
+      } else if (relevante && analise?.meta) {
+        lanc = { lancou: false, motivo: "a meta não veio como um valor claro em reais" };
+      }
+      if ((relevante || temAudio) && !reprocessar) {
         const quem = [...new Set(doCliente.map((m) => m.sender_name || "Cliente"))].join(", ");
         const linhas = [
           `*Meta de dezembro: ${empresaDe.get(jid)} respondeu*`,
@@ -139,7 +219,9 @@ Deno.serve(async (req) => {
           analise?.meta ? `Meta: ${analise.meta}` : null,
           analise?.folga ? `Fim de ano: ${analise.folga}` : null,
           analise?.periodo ? `Período: ${analise.periodo}` : null,
-          !relevante && temAudio ? "Mandou áudio no grupo (não consigo ouvir): pode ser a resposta." : null,
+          !relevante && temAudio ? "Mandou áudio no grupo (não consegui transcrever): pode ser a resposta." : null,
+          lanc?.lancou ? `${lanc.atualizou ? "Atualizei" : "Lancei"} no sistema: ${brl(valor)} como meta de dezembro (${lanc.kpi.name}).` : null,
+          lanc && !lanc.lancou ? `Não lancei no sistema: ${lanc.motivo}.` : null,
           "",
           "O que escreveram:",
           ...doCliente.slice(-6).map((m) => `"${String(m.message_text || "").slice(0, 300)}"`),
@@ -153,10 +235,13 @@ Deno.serve(async (req) => {
     if (!dry) {
       await supabase.from("meta_dez_respostas").upsert({
         grupo_jid: jid, empresa: empresaDe.get(jid), ultimo_ts: ultima.msg_timestamp, atualizado_em: new Date().toISOString(),
-        ...(avisou ? { avisado_em: new Date().toISOString(), ultima_analise: analise } : {}),
+        ...(avisou ? { avisado_em: new Date().toISOString() } : {}),
+        ...(analise?.relevante ? { ultima_analise: analise } : {}),
+        ...(empresaIdDe.get(jid) ? { company_id: empresaIdDe.get(jid) } : {}),
+        ...(lanc?.lancou ? { meta_lancada: valorLancado, kpi_id: lanc.kpi.id, meta_target_id: lanc.targetId, lancado_em: new Date().toISOString() } : {}),
       }, { onConflict: "grupo_jid" });
     }
-    resultado.push({ grupo: empresaDe.get(jid), mensagens: lista.length, do_cliente: doCliente.length, avisou, analise });
+    resultado.push({ grupo: empresaDe.get(jid), mensagens: lista.length, do_cliente: doCliente.length, avisou, analise, lancamento: lanc ? { lancou: lanc.lancou, motivo: lanc.motivo, kpi: lanc.kpi?.name } : null });
   }
-  return json({ ok: true, dry, resultado });
+  return json({ ok: true, dry, resultado, ...(falhasAudio.length ? { falhas_audio: falhasAudio } : {}) });
 });
