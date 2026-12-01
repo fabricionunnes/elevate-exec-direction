@@ -304,7 +304,7 @@ function textoPerfil(p) {
   if (!p) return "";
   const partes = [];
   if (p.status === "ativo") {
-    partes.push(`É CLIENTE ATIVO da UNV${p.produtosAtivos.length ? ` (${p.produtosAtivos.slice(0, 3).join(", ")})` : ""}${p.empresas.length ? `, empresa ${p.empresas.slice(0, 2).join(", ")}` : ""}. Trate como cliente da casa: reconheça que ele já caminha com a UNV, nunca trate como lead novo e NÃO faça pergunta de qualificação ou descoberta (segmento, faturamento, tamanho do time, Instagram, como vende hoje). Se o assunto for a entrega dele (consultor, financeiro, contrato, cancelamento), chame transferir_para_humano.`);
+    partes.push(`É CLIENTE ATIVO da UNV${p.produtosAtivos.length ? ` (${p.produtosAtivos.slice(0, 3).join(", ")})` : ""}${p.empresas.length ? `, empresa ${p.empresas.slice(0, 2).join(", ")}` : ""}. Trate como cliente da casa: reconheça que ele já caminha com a UNV, nunca trate como lead novo e NÃO faça pergunta de qualificação ou descoberta (segmento, faturamento, tamanho do time, Instagram, como vende hoje). Se o assunto for a entrega dele (consultor, financeiro, contrato, cancelamento), chame transferir_para_humano. NUNCA ofereça diagnóstico, reunião comercial nem horário de agenda pra cliente ativo, mesmo que ele tenha respondido a um convite ou disparo ou peça pra conversar: diga em UMA frase curta que o Fabrício vai falar com ele direto e chame transferir_para_humano.`);
   } else if (p.status === "ex") {
     partes.push(`Já foi cliente da UNV${p.produtosAntigos.length ? ` (${p.produtosAntigos.slice(0, 3).join(", ")})` : ""}${p.empresas.length ? `, empresa ${p.empresas.slice(0, 2).join(", ")}` : ""}. Trate como alguém que já conhece a casa e não refaça a descoberta do zero.`);
   }
@@ -4917,6 +4917,7 @@ Deno.serve(async (req)=>{
       let missingQualHint = "";
       let knownDataHint = "";
       let perfilHint = "";
+      let clienteAtivoUNV = false;
       {
         let lEmail = "", lPhone = "", lSegment = "", lInstagram = "";
         let ldAtual = null;
@@ -4937,6 +4938,7 @@ Deno.serve(async (req)=>{
             const perfil = await perfilPorTelefone(supabase, telPerfil, conv.lead_id);
             if (perfil) {
               ehClienteUNV = perfil.status === "ativo" || perfil.status === "ex";
+              clienteAtivoUNV = perfil.status === "ativo";
               perfilHint = textoPerfil(perfil);
               if (conv.lead_id && ldAtual) {
                 const upd: Record<string, string> = {};
@@ -4993,6 +4995,14 @@ Deno.serve(async (req)=>{
       // Ferramentas externas (MCP) liberadas pro agente. Sem servidor cadastrado: lista vazia.
       const mcp = await carregarMcp(supabase, agent, tools.map((t)=>t.name));
       for (const t of mcp.tools)tools.push(t);
+      // Caso Rafael Lousa (01/12/2026): cliente ativo do Sales Acceleration respondeu o disparo de
+      // reengajamento e o agente marcou diagnóstico com o Fabrício. Cliente ativo não recebe
+      // agendamento comercial: tira as ferramentas de agenda e o prompt manda passar pro humano.
+      if (clienteAtivoUNV) {
+        for (let i = tools.length - 1; i >= 0; i--) {
+          if (tools[i].name === "agendar_reuniao" || tools[i].name === "consultar_horarios") tools.splice(i, 1);
+        }
+      }
       const channelLabel = isIG ? "Direct do Instagram" : "WhatsApp";
       // Abordagem 100% personalizada no Instagram (empresário → pela empresa/segmento;
       // não claro → pergunta se é empresário).
