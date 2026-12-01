@@ -3334,6 +3334,11 @@ Deno.serve(async (req)=>{
           }
           const agT = agentesT.get(c.agent_id);
           if (!agT?.is_active) { await pular("agente inativo"); continue; }
+          // cliente ativo nunca recebe toque de marketing (regra do Fabrício, 01/12/2026)
+          {
+            const { data: ehCli } = await supabase.rpc("telefone_eh_cliente_ativo", { p: String(c.phone || "") });
+            if (ehCli === true) { await pular("cliente ativo da UNV"); continue; }
+          }
           if (c.lead_id) {
             const { data: ld } = await supabase.from("crm_leads").select("closed_at, stage:crm_stages(final_type, name)").eq("id", c.lead_id).maybeSingle();
             if (ld?.stage?.final_type === "lost" || ld?.stage?.final_type === "won" || ld?.closed_at || /fora do icp|fora de icp|fora do perfil/i.test(String(ld?.stage?.name || ""))) { await pular("lead encerrado"); continue; }
@@ -3348,6 +3353,9 @@ Deno.serve(async (req)=>{
           const ehAuto = (m)=>m.auto === true || ehMensagemAutomatica(m.content) || rep.has(String(m.content || "").replace(/\s+/g, " ").trim().toLowerCase());
           const entradas = h.filter((m)=>m.direction === "inbound");
           if (!entradas.length) { await pular("sem mensagem do lado do lead"); continue; }
+          // "Sem interesse" (botão ou texto) colado na automática era marcado como automático pelo tempo
+          // e o lead recebia toque (caso Junio, 01/12/2026). Recusa nunca recebe toque.
+          if (entradas.some((m)=>/\b(sem interesse|n[aã]o tenho interesse|n[aã]o quero|parar|pare|sair|remover|descadastr)/i.test(String(m.content || "")))) { await pular("lead recusou"); continue; }
           // pessoa de verdade respondeu (ou tocou num botão): a conversa é do fluxo normal do agente
           if (entradas.some((m)=>!ehAuto(m))) { await pular("tem resposta de pessoa"); continue; }
           const nossas = h.filter((m)=>m.direction === "outbound");
@@ -3362,11 +3370,11 @@ Deno.serve(async (req)=>{
           const agoraTxt = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
           const autos = entradas.slice(0, 3).map((m)=>String(m.content || "").replace(/\s+/g, " ").slice(0, 400)).join("\n---\n");
           const sysT = [
-            "Você é Ricardo Santos, do time comercial do Fabrício Nunnes (UNV), que atua como diretor comercial terceirizado de pequenas e médias empresas.",
+            "Você escreve em nome do time comercial do Fabrício Nunnes (UNV), que atua como diretor comercial terceirizado de pequenas e médias empresas.",
             "\n\nSituação: o Fabrício mandou a mensagem abaixo pra um contato pelo WhatsApp e, do lado de lá, só voltou resposta automática (ausência, boas-vindas ou menu de atendimento). Nenhuma pessoa respondeu ainda. Uma pessoa da empresa vai ler esta conversa no horário comercial.",
             "\n\nSua tarefa: escrever UMA mensagem curta (no máximo 2 frases, até 230 caracteres) que faça uma pessoa de verdade responder.",
             "\n\nRegras:",
-            "\n- 1ª tentativa: cumprimente conforme o horário, diga que é o Ricardo, do time do Fabrício Nunnes, e pergunte de forma simples se consegue falar com o dono ou com quem cuida das vendas da empresa. Se a resposta automática mostrar o nome da empresa, use o nome da empresa.",
+            "\n- 1ª tentativa: cumprimente conforme o horário, diga que é do time do Fabrício Nunnes, e pergunte de forma simples se consegue falar com o dono ou com quem cuida das vendas da empresa. Se a resposta automática mostrar o nome da empresa, use o nome da empresa.",
             "\n- 2ª tentativa: não cumprimente nem se apresente de novo. Mude o ângulo: diga em uma frase o motivo do contato (o Fabrício assume a direção comercial de empresas pra fazer o time de vendas bater meta todo mês) e pergunte qual o melhor horário pra falar com o responsável.",
             "\n- Só use o nome do contato se for claramente nome de pessoa. Se for genérico (\"A identificar\", \"Proprietário\", \"Gerente\", \"Decisor\") ou nome de empresa, não chame ninguém pelo nome.",
             "\n- Não responda ao menu, não escolha opção, não agradeça a mensagem automática, não peça desculpa, não fale de preço, não diga que é uma IA, não invente nada sobre a empresa.",
