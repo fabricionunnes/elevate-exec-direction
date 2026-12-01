@@ -81,6 +81,7 @@ import {
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { ehConversaDeGrupo, lerMostrarGrupos, salvarMostrarGrupos } from "@/lib/inboxGrupos";
 import { useCRMContext } from "./CRMLayout";
 import { toast } from "sonner";
 import { ServiceConfigDialog } from "@/components/crm/service-config/ServiceConfigDialog";
@@ -120,15 +121,6 @@ const rotuloDia = (d: Date) => {
   if (mesmoDia(d, hoje)) return "Hoje";
   if (mesmoDia(d, ontem)) return "Ontem";
   return format(d, d.getFullYear() === hoje.getFullYear() ? "dd/MM" : "dd/MM/yyyy");
-};
-// Conversa de grupo do WhatsApp: o "telefone" é o JID do grupo (120363… ou …@g.us).
-// Mesma regra do LeadConversationsTab e do painel financeiro.
-const ehConversaDeGrupo = (c: any): boolean => {
-  if (c?.channel === "instagram") return false;
-  const bruto = String(c?.contact?.phone || "");
-  if (bruto.includes("@g.us")) return true;
-  const digitos = bruto.replace(/\D/g, "");
-  return digitos.startsWith("120363") && digitos.length > 15;
 };
 
 // Esperando resposta = a última mensagem é do contato (no Instagram, usa o não lidas).
@@ -285,13 +277,8 @@ export const CRMInboxPage = () => {
   const [instanceNames, setInstanceNames] = useState<{ value: string; label: string }[]>([]);
   // Mostrar grupos (Fabrício, 01/12/2026): botão liga/desliga. Desligado, conversa de grupo some
   // da lista E dos contadores (Não lidas, Esperando, Ocultas). Cada pessoa escolhe; fica lembrado.
-  const [showGroups, setShowGroups] = useState<boolean>(() => {
-    try { return localStorage.getItem("crm_inbox_show_groups") !== "0"; } catch { return true; }
-  });
-  const toggleGroups = () => setShowGroups((v) => {
-    try { localStorage.setItem("crm_inbox_show_groups", v ? "0" : "1"); } catch { /* sem storage */ }
-    return !v;
-  });
+  const [showGroups, setShowGroups] = useState<boolean>(lerMostrarGrupos);
+  const toggleGroups = () => setShowGroups((v) => { salvarMostrarGrupos(!v); return !v; });
   // Conversas ocultadas (grupos de promoção etc.): somem da lista e o servidor para de gravar
   const [ignoredPhones, setIgnoredPhones] = useState<Set<string>>(new Set());
   // Conversas fixadas (19/10/2026): cada pessoa fixa as suas; fixada vai pro topo da lista.

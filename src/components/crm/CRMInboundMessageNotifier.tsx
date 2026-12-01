@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { playNotificationSound } from "@/lib/notificationSound";
+import { ehConversaDeGrupo, lerMostrarGrupos } from "@/lib/inboxGrupos";
 import { isWithinNotifyWindow, useCrmNotificationPrefs } from "@/hooks/useCrmNotificationPrefs";
 
 interface Props {
@@ -63,6 +64,8 @@ export const CRMInboundMessageNotifier = ({ staffId, isAdmin, isMaster = false }
             .eq("id", msg.conversation_id)
             .maybeSingle();
           if (!conv) return;
+          // grupos desligados no Atendimento: também não avisam (lê na hora, vale o último clique)
+          if (!lerMostrarGrupos() && ehConversaDeGrupo(conv)) return;
           // Mesma regra de visibilidade do Atendimento: número com "Visível no
           // Atendimento" desligado não avisa ninguém (nem master), e quem não é
           // master só recebe das instâncias a que tem acesso.
