@@ -46,6 +46,14 @@ jobs:
         with:
           version: 2.22.6
 
+      # Agente de IA do CRM (WhatsApp/Instagram). Entrou no deploy automático em 01/12/2026:
+      # antes era publicado à mão e a reserva de IA (Gemini) ficou na main sem ir pro ar.
+      - name: Deploy crm-agent-respond
+        continue-on-error: true
+        run: supabase functions deploy crm-agent-respond --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
       - name: Deploy agente-unv
         continue-on-error: true
         run: supabase functions deploy agente-unv --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
