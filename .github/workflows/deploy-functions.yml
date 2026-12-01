@@ -54,6 +54,33 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
+      # Automações que agendam/mandam mensagem pelo closer (Ricardo -> Fabrício em 01/12/2026)
+      - name: Deploy palestra-lead
+        continue-on-error: true
+        run: supabase functions deploy palestra-lead --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy unv-start-diagnostico
+        continue-on-error: true
+        run: supabase functions deploy unv-start-diagnostico --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy finance-contratar
+        continue-on-error: true
+        run: supabase functions deploy finance-contratar --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy black-agenda
+        continue-on-error: true
+        run: supabase functions deploy black-agenda --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy whatsapp-vigia-conexao
+        continue-on-error: true
+        run: supabase functions deploy whatsapp-vigia-conexao --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
       - name: Deploy agente-unv
         continue-on-error: true
         run: supabase functions deploy agente-unv --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt

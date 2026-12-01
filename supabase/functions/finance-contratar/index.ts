@@ -30,8 +30,8 @@ const ETAPA = {
   perdido: "d0ca6928-6d04-4e02-823d-91d95b5af952",
 };
 const DONO_FABRICIO = "b1a918b1-8776-4962-898e-5d97c7cc80c1";
-const CLOSER_STAFF = "565dc606-c2f1-45ec-b06f-bccdc1c663e7";     // Ricardo Santos
-const INSTANCIA_CLOSER = "8e3ae8a2-ce4f-4101-879f-4902be129dd3"; // número do Ricardo
+const CLOSER_STAFF = "b1a918b1-8776-4962-898e-5d97c7cc80c1";     // Fabrício Nunes (Ricardo saiu em 01/12/2026)
+const INSTANCIA_CLOSER = "2bd0ee05-accb-4d85-b3a4-f48047ef54f5"; // instância Fabrício Nunnes (era o número do Ricardo)
 const INSTANCIA_AVISO = "fabricionunnes";
 const AVISO_FECHOU = "5531989840003"; // WhatsApp do Fabrício: cada contrato pago vira aviso
 
@@ -370,7 +370,7 @@ async function agendar(sb: SB, body: Record<string, unknown>) {
 
   const quando = `${rotulo(ymd)}, às ${hora}`;
   const nome = primeiroNome(lead.name);
-  const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Ricardo, da UNV.\n\nRecebi os dados da ${empresa} e nossa conversa pra tirar suas dúvidas sobre a UNV Finance ficou marcada pra ${quando}. É rapidinho, 30 minutos.${link ? `\n\nLink da reunião: ${link}` : ""}\n\nSe quiser adiantar alguma dúvida por aqui, pode mandar.`;
+  const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Fabrício, da UNV.\n\nRecebi os dados da ${empresa} e nossa conversa pra tirar suas dúvidas sobre a UNV Finance ficou marcada pra ${quando}. É rapidinho, 30 minutos.${link ? `\n\nLink da reunião: ${link}` : ""}\n\nSe quiser adiantar alguma dúvida por aqui, pode mandar.`;
   emSegundoPlano(mensagemDoRicardo(sb, lead, texto));
 
   return json({ ok: true, scheduled_at: ini.toISOString(), meeting_link: link, closer: cl.name, quando });

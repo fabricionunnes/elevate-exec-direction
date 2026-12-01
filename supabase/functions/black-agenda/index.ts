@@ -30,10 +30,10 @@ const ETAPA = {
 };
 const MOTIVO_FORA_ICP = "eb97a200-bd96-4e92-8489-79b417e58198";
 const MOTIVO_PRECO = "e13f527e-11a5-49fb-be64-5679cd397b9d";
-const CLOSER_STAFF = "565dc606-c2f1-45ec-b06f-bccdc1c663e7"; // Ricardo Santos
+const CLOSER_STAFF = "b1a918b1-8776-4962-898e-5d97c7cc80c1"; // Fabrício Nunes (Ricardo saiu em 01/12/2026)
 const INSTANCIA = "fabricionunnes";            // dona do grupo
 const AGENTE = "4d7f2d92-01e3-4416-8ae7-b3bad7d48ec3"; // agente "Black Friday - Ricardo Santos"
-const INSTANCIA_CLOSER = "8e3ae8a2-ce4f-4101-879f-4902be129dd3"; // número do Ricardo
+const INSTANCIA_CLOSER = "2bd0ee05-accb-4d85-b3a4-f48047ef54f5"; // instância Fabrício Nunnes (era o número do Ricardo)
 const CONTATO_APOS_MIN = 15;        // aplicou e não agendou: Ricardo chama depois disso
 const CONTATO_HORA_INI = 8, CONTATO_HORA_FIM = 21;
 const GRUPO = "120363427614204052@g.us";
@@ -291,7 +291,7 @@ async function agendar(sb: SB, body: Record<string, unknown>) {
 
   const quando = `${rotulo(ymd)}, às ${hora}`; // "quarta, 11/11, às 14:00"
   const nome = primeiroNome(lead.name);
-  const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Ricardo, da UNV.\n\nVi sua aplicação pra Black UNV e nossa conversa ficou marcada pra ${quando}. Minha agenda está bem cheia nessa semana da Black, então esse horário ficou separado pra você. Conto com você.${link ? `\n\nLink da reunião: ${link}` : ""}\n\nVocê vai entrar pelo computador ou pelo celular?`;
+  const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Fabrício, da UNV.\n\nVi sua aplicação pra Black UNV e nossa conversa ficou marcada pra ${quando}. Minha agenda está bem cheia nessa semana da Black, então esse horário ficou separado pra você. Conto com você.${link ? `\n\nLink da reunião: ${link}` : ""}\n\nVocê vai entrar pelo computador ou pelo celular?`;
   const conv = await abrirConversa(sb, lead, texto);
   await sb.from("black_contatos").upsert({ lead_id: lead.id, tipo: "agendou", enviado_em: new Date().toISOString(), erro: conv.ok ? (conv.erro || null) : conv.erro });
 
@@ -499,6 +499,31 @@ async function meetAberto(sb: SB, soVer = false) {
   return { ok: p.ok, status: p.status, config: d?.config || d };
 }
 
+async function ofertaPrivado(sb: SB, simular: boolean) {
+  const { data: membros } = await sb.from("black_grupo_membros").select("lead_id, telefone").eq("no_grupo", true).not("lead_id", "is", null);
+  const ids = [...new Set((membros || []).map((m: any) => m.lead_id))];
+  const { data: leads } = await sb.from("crm_leads").select("id, name, phone, stage_id").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  const { data: ja } = await sb.from("black_oferta_privado").select("lead_id");
+  const feitos = new Set((ja || []).map((x: any) => x.lead_id));
+  const pular = ["5531989840003", "553194622556", "5517992061688"];
+  const alvo = (leads || []).filter((l: any) => l.stage_id !== ETAPA.ganho && !feitos.has(l.id) && l.phone && !pular.includes(String(l.phone).replace(/\D/g, "")));
+  if (simular) return { ok: true, simulacao: true, total: alvo.length, nomes: alvo.map((l: any) => l.name) };
+  let enviados = 0; const erros: string[] = [];
+  for (const l of alvo as any[]) {
+    const pn = /^grupo black|@|\d/i.test(String(l.name || "")) ? "" : primeiroNome(l.name);
+    const texto = `Oi${pn ? `, ${pn}` : ""}! Aqui é o Fabrício, da UNV.\n\nVi que você está no grupo da Black Friday UNV e quis te chamar direto, porque a condição fecha hoje às 23h59 e sobraram só 3 vagas.\n\nPor R$ 2.000 por mês você tem diretor comercial na rotina do seu time, treinamento dos vendedores, processos comerciais implementados e gestão de tráfego pago, com o CRM da UNV de bônus. Separado, isso sai R$ 6.500 por mês.\n\nPra garantir a sua vaga: unvholdings.com.br/black/garantir\n\nSe tiver qualquer dúvida, me responde aqui que eu te ajudo agora.`;
+    const { error: trava } = await sb.from("black_oferta_privado").insert({ lead_id: l.id, telefone: l.phone });
+    if (trava) continue;
+    try {
+      const r = await abrirConversa(sb, { id: l.id, phone: l.phone }, texto);
+      if (!r.ok || r.erro) { erros.push(`${l.name}: ${r.erro || "falha"}`); await sb.from("black_oferta_privado").update({ erro: String(r.erro || "falha").slice(0, 200) }).eq("lead_id", l.id); }
+      else enviados++;
+    } catch (e) { erros.push(`${l.name}: ${String(e).slice(0, 80)}`); }
+    await new Promise((res) => setTimeout(res, 1800));
+  }
+  return { ok: true, enviados, erros };
+}
+
 async function limparTesteLive(sb: SB) {
   const teste = (e: string) => /^fabricio\+teste[^@]*@universidadevendas\.com\.br$/i.test(e);
   const tok = await tokenGoogleFabricio(sb);
@@ -597,7 +622,7 @@ async function convidarNoPrivado(sb: SB, lead: { id: string; phone: string }, no
   if (ja) return;
   await sb.from("black_convites").insert({ lead_id: lead.id, telefone: lead.phone });
   const pn = primeiroNome(nome);
-  const texto = `Oi${pn ? `, ${pn}` : ""}! Aqui é o Ricardo, da UNV.\n\nRecebi seu cadastro na Black Friday UNV. Esse é o link do grupo VIP, onde o Fabrício vai revelar a condição na live de quarta, 25/11, às 20h:\n${CONVITE_GRUPO}\n\nSe você já entrou, é só ignorar. Qualquer dúvida, me chama aqui.`;
+  const texto = `Oi${pn ? `, ${pn}` : ""}! Aqui é o Fabrício, da UNV.\n\nRecebi seu cadastro na Black Friday UNV. Esse é o link do grupo VIP, onde o Fabrício vai revelar a condição na live de quarta, 25/11, às 20h:\n${CONVITE_GRUPO}\n\nSe você já entrou, é só ignorar. Qualquer dúvida, me chama aqui.`;
   const r = await abrirConversa(sb, lead, texto);
   if (!r.ok || r.erro) await sb.from("black_convites").update({ erro: r.erro || "falha" }).eq("lead_id", lead.id);
 }
@@ -914,7 +939,7 @@ function textoFollowupGrupo(numero: number, nome: string, canal: "oficial" | "ri
   const oi = horaBR < 12 ? "Bom dia" : "Boa tarde";
   const comNome = nome ? `, ${nome}` : "";
   if (canal === "ricardo" && primeiraDoRicardo) {
-    return `${oi}${comNome}! Aqui é o Ricardo, do time do Fabrício Nunnes, da UNV.\n\nVocê recebeu o convite do Fabrício pro grupo da Black Friday UNV e ainda não te vi por lá. O link é este\n${CONVITE_GRUPO}\n\nA live em que ele abre a condição é quarta, 25/11, às 20h, e o link da live sai só no grupo.`;
+    return `${oi}${comNome}! Aqui é o Fabrício Nunnes, da UNV.\n\nVocê recebeu o convite do Fabrício pro grupo da Black Friday UNV e ainda não te vi por lá. O link é este\n${CONVITE_GRUPO}\n\nA live em que ele abre a condição é quarta, 25/11, às 20h, e o link da live sai só no grupo.`;
   }
   if (numero === 1) {
     return `${oi}${comNome}! Vi que você ainda não entrou no grupo da Black Friday UNV. O link é este\n${CONVITE_GRUPO}\n\nÉ só por lá que o Fabrício vai abrir a condição e as vagas.`;
@@ -1003,7 +1028,7 @@ async function followupGrupo(sb: SB, simular = false) {
     const nome = nomeDePessoa(lead.name);
     const telefone = String(cv.contact?.phone || lead.phone || f.telefone || "");
     if (simular) {
-      detalhe.push(`${lead.name}: toque ${numero} pelo ${canal === "oficial" ? "número oficial" : "número do Ricardo"} → ${textoFollowupGrupo(numero, nome, canal, f.ultimo_canal !== "ricardo", hora).replace(/\n+/g, " / ")}`);
+      detalhe.push(`${lead.name}: toque ${numero} pelo ${canal === "oficial" ? "número oficial" : "número do Fabrício"} → ${textoFollowupGrupo(numero, nome, canal, f.ultimo_canal !== "ricardo", hora).replace(/\n+/g, " / ")}`);
       enviados++;
       continue;
     }
@@ -1054,7 +1079,7 @@ async function chamarQuemNaoAgendou(sb: SB) {
     await sb.from("black_contatos").upsert({ lead_id: lead.id, tipo: "aplicou", enviado_em: new Date().toISOString() });
     const nome = primeiroNome(lead.name);
     const empresa = lead.company && !/^@/.test(lead.company) ? ` da ${lead.company}` : "";
-    const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Ricardo, da UNV.\n\nRecebi sua aplicação pra Black UNV. O próximo passo pra garantir sua vaga é a nossa conversa de 1 hora, onde eu olho o cenário${empresa} e te mostro como o projeto funcionaria aí.\n\nTenho horário nos próximos dias. Pra você fica melhor de manhã ou à tarde?`;
+    const texto = `Oi${nome ? `, ${nome}` : ""}! Aqui é o Fabrício, da UNV.\n\nRecebi sua aplicação pra Black UNV. O próximo passo pra garantir sua vaga é a nossa conversa de 1 hora, onde eu olho o cenário${empresa} e te mostro como o projeto funcionaria aí.\n\nTenho horário nos próximos dias. Pra você fica melhor de manhã ou à tarde?`;
     const r = await abrirConversa(sb, lead, texto);
     if (!r.ok || r.erro) await sb.from("black_contatos").update({ erro: r.erro || "falha" }).eq("lead_id", lead.id);
     if (r.ok) n++;
@@ -1094,6 +1119,8 @@ Deno.serve(async (req) => {
       case "descricao-live": return json(await descricaoLive(sb));
       // sala do Meet da live aberta: quem tem o link entra sem pedir (Fabrício, 25/11)
       case "meet-aberto": return json(await meetAberto(sb, body.ver === true));
+      // oferta no privado, pelo Ricardo, pra quem está no grupo (Fabrício, 25/11 noite); {"simular":true} só lista
+      case "oferta-privado": return json(await ofertaPrivado(sb, body.simular === true));
       // prévia do aviso individual das 20h: não envia nada
       case "aviso-live-previa": return json(await avisarConfirmadosLive(sb, true));
       // manda um aviso de "Pix gerado" de exemplo só pro WhatsApp do Fabrício
