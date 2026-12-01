@@ -665,6 +665,32 @@ async function reunioesDoLead(supabase, leadId) {
     texto
   };
 }
+// ===== QUALIFICAÇÃO DEPOIS DO AGENDAMENTO (Fabrício, 01/12/2026) =====
+// "O agente foi muito direto ao ponto, ok, mas eu preciso saber o nicho do lead, o faturamento, quantos
+// vendedores e a dor dele também, mesmo que pergunte após agendamento. E se tem sócio, se tiver, tem que
+// tentar levar o sócio também." Com reunião futura marcada, o agente levanta o que falta, um por mensagem.
+const ROTULO_QUALIF = {
+  segment: "o nicho/segmento da empresa",
+  estimated_revenue: "o faturamento mensal da empresa",
+  team: "quantas pessoas vendem na empresa (time comercial)",
+  main_pain: "a principal dor/desafio do comercial hoje",
+  has_partner: "se a empresa tem sócio"
+};
+async function faltasQualificacao(supabase, leadId) {
+  if (!leadId) return [];
+  const { data: ld } = await supabase.from("crm_leads").select("segment, estimated_revenue, team, main_pain, has_partner").eq("id", leadId).maybeSingle();
+  if (!ld) return [];
+  return Object.keys(ROTULO_QUALIF).filter((k)=>k === "has_partner" ? ld.has_partner == null : !String(ld[k] || "").trim());
+}
+async function qualificacaoPosAgenda(supabase, leadId, mtgCtx) {
+  const futura = (mtgCtx?.ativas || []).some((m)=>Date.parse(m.scheduled_at) > Date.now());
+  if (!leadId || !futura) return "";
+  const faltam = await faltasQualificacao(supabase, leadId);
+  const { data: ld } = await supabase.from("crm_leads").select("has_partner").eq("id", leadId).maybeSingle();
+  const socioTxt = ld?.has_partner === true ? ` O lead TEM sócio: se ainda não combinou, convide o sócio pra reunião ("o ideal é o sócio participar também, consegue chamar ele?") e registre com salvar_dados_lead (socio_vai_na_reuniao).` : "";
+  if (!faltam.length && !socioTxt) return "";
+  return `\n\nREUNIÃO JÁ MARCADA, AGORA QUALIFIQUE (regra do Fabrício, vale acima de \"ser direto\"): pra reunião render, o time precisa saber antes ${faltam.map((k)=>ROTULO_QUALIF[k]).join(", ") || "o que já sabemos"}. Responda o que o lead disse e, na mesma mensagem, faça UMA pergunta curta sobre o primeiro item que falta (nunca mais de uma pergunta por mensagem; não reabra o agendamento). Justifique em poucas palavras ("pra eu chegar preparado"). Se ele disser que tem sócio, convide o sócio pra participar da reunião. Grave cada resposta com salvar_dados_lead (nicho, faturamento, vendedores, dor, tem_socio, nome_socio, socio_vai_na_reuniao) assim que ele responder.${socioTxt}`;
+}
 // ===== TRIAGEM POR INTENÇÃO (Fabrício, 20/10/2026) =====
 // "O lead chamou falando de social media e veio o agente do comercial." Na PRIMEIRA mensagem
 // do lead, se nenhuma palavra-chave bateu e ninguém fixou agente, um classificador lê o que
@@ -1107,6 +1133,26 @@ function buildTools(agent, hasLead) {
             type: "string",
             description: "@ do Instagram da empresa (sem inventar; só o que o lead informou)"
           },
+          vendedores: {
+            type: "string",
+            description: "Quantas pessoas vendem na empresa (time comercial), nas palavras do lead (ex: \"2 vendedores e eu\", \"só eu\")"
+          },
+          dor: {
+            type: "string",
+            description: "A principal dor/desafio do comercial que o lead contou, em uma frase"
+          },
+          tem_socio: {
+            type: "boolean",
+            description: "true se o lead disse que tem sócio na empresa; false se disse que não tem"
+          },
+          nome_socio: {
+            type: "string",
+            description: "Nome do sócio, se o lead falou"
+          },
+          socio_vai_na_reuniao: {
+            type: "boolean",
+            description: "true se o lead confirmou que o sócio vai participar da reunião; false se disse que não vai"
+          },
           faturamento: {
             type: "string",
             description: "Faturamento MENSAL da empresa, nas palavras do lead (ex: \"uns 30 mil\", \"entre 50 e 60 mil\", \"200k por mês\"). Grave assim que ele disser, mesmo que a conversa não vá pra reunião. NÃO é ticket, nem verba de tráfego, nem quanto ele quer investir. Se ele só deu a meta ou o tamanho do time, escreva isso aqui em palavras (ex: \"não quis dizer; meta de 100 mil\", \"não quis dizer; 12 funcionários\")."
@@ -1473,7 +1519,7 @@ function normalizarInstagram(v) {
 }
 async function salvarDadosLead(supabase, leadId, input) {
   if (!leadId) return [];
-  const { data: ld } = await supabase.from("crm_leads").select("segment, instagram, company, estimated_revenue").eq("id", leadId).maybeSingle();
+  const { data: ld } = await supabase.from("crm_leads").select("segment, instagram, company, estimated_revenue, team, main_pain, has_partner").eq("id", leadId).maybeSingle();
   if (!ld) return [];
   const upd = {};
   const nicho = String(input?.nicho || "").trim();
@@ -1487,7 +1533,19 @@ async function salvarDadosLead(supabase, leadId, input) {
   if (empresa && empresa.length <= 160 && !String(ld.company || "").trim()) upd.company = empresa;
   if (ig && !String(ld.instagram || "").trim()) upd.instagram = ig;
   if (fat && fat.length <= 160 && !String(ld.estimated_revenue || "").trim()) upd.estimated_revenue = fat;
+  // Qualificação depois do agendamento (Fabrício, 01/12/2026): vendedores, dor e sócio.
+  // "team" guarda o time comercial (quantos vendedores) — o campo não tinha outro uso.
+  const vend = String(input?.vendedores || "").trim();
+  const dor = String(input?.dor || "").trim();
+  if (vend && vend.length <= 120 && !String(ld.team || "").trim()) upd.team = vend;
+  if (dor && dor.length <= 500 && !String(ld.main_pain || "").trim()) upd.main_pain = dor;
+  if (typeof input?.tem_socio === "boolean" && ld.has_partner == null) upd.has_partner = input.tem_socio;
   if (Object.keys(upd).length) await supabase.from("crm_leads").update(upd).eq("id", leadId);
+  const socio = String(input?.nome_socio || "").trim();
+  if (socio && socio.length <= 160) {
+    await supabase.from("crm_lead_history").insert({ lead_id: leadId, action: "note", notes: `[Agente IA] Sócio: ${socio}${input?.socio_vai_na_reuniao === true ? " (vai participar da reunião)" : input?.socio_vai_na_reuniao === false ? " (não vai participar da reunião)" : ""}` }).then(()=>{}, ()=>{});
+    upd.socio = socio;
+  }
   return Object.keys(upd);
 }
 
@@ -2110,7 +2168,7 @@ async function runTool(supabase, agent, leadId, name, input, ctx) {
         console.error("[crm-agent-respond] falha ao notificar SDR:", e);
       }
       const link = ev.event?.meetingLink ? ` Link da reunião: ${ev.event.meetingLink}` : "";
-      return `Reunião agendada com ${staff.name} em ${m[1]} às ${m[2]}:${m[3]}.${link}${emailConvite ? ` O convite do Google Agenda foi enviado pro e-mail ${emailConvite}.` : ""} AGORA, na sua mensagem: diga com todas as letras que quem vai atender é ${staff.name} (use este nome, mesmo que suas instruções citem outro); passe dia, horário e o link; diga que a agenda do ${staff.name} é cheia e que esse horário ficou separado pra ele, então conte com ele nesse horário; e pergunte se ele vai entrar pelo computador ou pelo celular. Não fale de remarcar nem de imprevisto.`;
+      return `Reunião agendada com ${staff.name} em ${m[1]} às ${m[2]}:${m[3]}.${link}${emailConvite ? ` O convite do Google Agenda foi enviado pro e-mail ${emailConvite}.` : ""} AGORA, na sua mensagem: diga com todas as letras que quem vai atender é ${staff.name} (use este nome, mesmo que suas instruções citem outro); passe dia, horário e o link; diga que a agenda do ${staff.name} é cheia e que esse horário ficou separado pra ele, então conte com ele nesse horário; e pergunte se ele vai entrar pelo computador ou pelo celular. Não fale de remarcar nem de imprevisto. Nas PRÓXIMAS mensagens (não nesta), levante um por vez o que faltar entre nicho, faturamento, quantos vendedores, a principal dor e se tem sócio (se tiver, convide o sócio pra reunião).`;
     }
     if (name === "marcar_fora_do_perfil") {
       if (!leadId) return "Erro: conversa sem negócio vinculado.";
@@ -3328,6 +3386,97 @@ Deno.serve(async (req)=>{
     // escrever de graça pra quem vai ler a conversa de manhã. O agente NÃO conversa com o robô; ele manda
     // até 2 toques curtos (90 min depois da automática e 5 h depois do primeiro), em horário comercial, só
     // nos disparos com toque_pos_automatica ligado. Respondeu uma pessoa, segue o fluxo normal do agente.
+    // ---------- Qualificação de quem já agendou (Fabrício, 01/12/2026: "os que agendou pode pedir estas
+    // informações agora"). Lead com reunião futura e cadastro incompleto (nicho, faturamento, vendedores,
+    // dor, sócio) recebe UMA mensagem curta pedindo o primeiro item que falta; as respostas seguem no fluxo
+    // normal do agente, que pergunta o resto (qualificacaoPosAgenda). Uma vez por conversa a cada 7 dias.
+    // { action: "qualificar_agendados", dry_run?, limite?, ignore_quiet_hours? }
+    if (body0.action === "qualificar_agendados") {
+      const out = [];
+      const brQ = new Date(Date.now() - 3 * 3600000);
+      const minQ = brQ.getUTCHours() * 60 + brQ.getUTCMinutes(), dowQ = brQ.getUTCDay();
+      const dentroQ = dowQ >= 1 && dowQ <= 5 ? minQ >= 8 * 60 + 30 && minQ < 19 * 60 : dowQ === 6 ? minQ >= 9 * 60 && minQ < 12 * 60 : false;
+      if (!dentroQ && !body0.ignore_quiet_hours && !body0.dry_run) return j({ ok: true, enviados: 0, skip: "fora do horário (seg a sex 8h30 às 19h, sábado 9h às 12h)" });
+      const limiteQ = Math.min(60, Number(body0.limite) || 30);
+      const { data: mts } = await supabase.from("crm_activities").select("lead_id, scheduled_at").eq("type", "meeting").eq("status", "pending")
+        .gt("scheduled_at", new Date().toISOString()).not("lead_id", "is", null).order("scheduled_at", { ascending: true }).limit(400);
+      const vistosQ = new Set();
+      let enviadosQ = 0;
+      for (const mt of mts || []){
+        if (enviadosQ >= limiteQ) break;
+        if (vistosQ.has(mt.lead_id)) continue;
+        vistosQ.add(mt.lead_id);
+        try {
+          const faltam = await faltasQualificacao(supabase, mt.lead_id);
+          if (!faltam.length) continue;
+          const { data: convs } = await supabase.from("crm_whatsapp_conversations")
+            .select("id, instance_id, official_instance_id, last_message_at, contact:crm_whatsapp_contacts(name, phone)")
+            .eq("lead_id", mt.lead_id).order("last_message_at", { ascending: false, nullsFirst: false }).limit(5);
+          let conv = null, agQ = null;
+          for (const cv of convs || []){
+            const { data: ov } = await supabase.from("crm_ai_agent_conversation_overrides").select("agent_id, enabled").eq("conversation_id", cv.id).eq("channel", "whatsapp").maybeSingle();
+            if (!ov?.enabled || !ov.agent_id) continue;
+            const { data: ag } = await supabase.from("crm_ai_agents").select("id, name, model, is_active").eq("id", ov.agent_id).maybeSingle();
+            if (!ag?.is_active) continue;
+            conv = cv; agQ = ag; break;
+          }
+          if (!conv) { out.push(`${mt.lead_id}: sem conversa com agente ligado`); continue; }
+          const ph = String(conv.contact?.phone || "").replace(/\D/g, "");
+          if (!ph || ph.startsWith("120363")) { out.push(`${conv.id}: sem telefone de pessoa`); continue; }
+          { const { data: ehCli } = await supabase.rpc("telefone_eh_cliente_ativo", { p: ph }); if (ehCli === true) { out.push(`${conv.id}: cliente ativo`); continue; } }
+          const { data: jaQ } = await supabase.from("crm_ai_agent_runs").select("id").eq("conversation_id", conv.id).eq("mode", "qualificacao")
+            .gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString()).limit(1);
+          if (jaQ?.length) { out.push(`${conv.id}: já recebeu a qualificação`); continue; }
+          const { data: hist } = await supabase.from("crm_whatsapp_messages").select("direction, content, created_at")
+            .eq("conversation_id", conv.id).order("created_at", { ascending: false }).limit(14);
+          const h = (hist || []).filter((m)=>String(m.content || "").trim()).reverse();
+          if (!h.length) { out.push(`${conv.id}: conversa vazia`); continue; }
+          if (h[h.length - 1].direction === "inbound") { out.push(`${conv.id}: lead esperando resposta (o agente responde no fluxo normal)`); continue; }
+          const oficial = !!conv.official_instance_id && !conv.instance_id;
+          if (oficial) {
+            const ultEnt = [...h].reverse().find((m)=>m.direction === "inbound");
+            if (!ultEnt || Date.now() - Date.parse(ultEnt.created_at) > 23.5 * 3600000) { out.push(`${conv.id}: janela de 24h fechada`); continue; }
+          }
+          const quandoQ = new Date(mt.scheduled_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          const agoraQ = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+          const sysQ = [
+            "Você escreve em nome do time comercial do Fabrício Nunnes (UNV), diretor comercial terceirizado de pequenas e médias empresas, numa conversa de WhatsApp que já está em andamento.",
+            `\n\nSituação: o lead já tem reunião marcada para ${quandoQ}. Pra reunião render, o time precisa saber antes: ${faltam.map((k)=>ROTULO_QUALIF[k]).join(", ")}.`,
+            `\n\nSua tarefa: escrever UMA mensagem curta (até 2 frases, no máximo 260 caracteres) que retome a conversa com naturalidade e faça UMA pergunta só, sobre ${ROTULO_QUALIF[faltam[0]]}, explicando em poucas palavras que é pra chegar preparado na reunião.`,
+            "\n\nRegras: não remarque, não ofereça horário, não repita o link, não fale de preço, não diga que é uma IA. Se for falar de sócio, pergunte se tem sócio e diga que seria ótimo ele participar também. Cumprimente conforme o horário só se a última mensagem foi em outro dia. Sem emoji, sem travessão, sem markdown. Português do Brasil, tom humano e direto. Responda só com o texto da mensagem."
+          ].join("");
+          const usrQ = `Agora é ${agoraQ} (Brasília). Contato: ${conv.contact?.name || "(sem nome)"}.\n\nÚltimas mensagens (mais antiga primeiro):\n` +
+            h.map((m)=>`${m.direction === "inbound" ? "LEAD" : "NÓS"}: ${String(m.content).replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
+          const aiQ = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+            body: JSON.stringify({ model: agQ.model || "claude-sonnet-5", system: sysQ, max_tokens: 220, messages: [{ role: "user", content: usrQ }] })
+          });
+          if (!aiQ.ok) { out.push(`${conv.id}: IA ${aiQ.status}`); continue; }
+          const aiQD = await aiQ.json();
+          const texto = humanizar((Array.isArray(aiQD?.content) ? aiQD.content : []).filter((x)=>x?.type === "text").map((x)=>String(x.text)).join("").trim()).replace(/^["“]|["”]$/g, "").trim();
+          if (!texto || texto.length > 450) { out.push(`${conv.id}: IA sem texto útil`); continue; }
+          if (body0.dry_run) { out.push(`[dry] ${conv.contact?.name || ""} | falta: ${faltam.join(",")} | ${texto}`); enviadosQ++; continue; }
+          // registra antes de enviar: se travar no meio, não manda duas vezes
+          await supabase.from("crm_ai_agent_runs").insert({ agent_id: agQ.id, channel: "whatsapp", conversation_id: conv.id, mode: "qualificacao", outcome: "sending", reply: texto });
+          const env = oficial ? await sendOfficialText(supabase, conv.official_instance_id, ph, texto) : await sendWhatsAppText(supabase, conv.instance_id, ph, texto);
+          if (!env.ok) {
+            await supabase.from("crm_ai_agent_runs").update({ outcome: "send_failed", error: String(env.error || "").slice(0, 300) }).eq("conversation_id", conv.id).eq("mode", "qualificacao").eq("outcome", "sending");
+            out.push(`${conv.id}: envio falhou (${String(env.error || "").slice(0, 80)})`);
+            continue;
+          }
+          const agoraIsoQ = new Date().toISOString();
+          if (oficial || !env.isV2) await supabase.from("crm_whatsapp_messages").insert({ conversation_id: conv.id, content: texto, type: "text", direction: "outbound", status: "sent", remote_id: env.remoteId || null, whatsapp_message_id: oficial ? env.remoteId || null : null, is_ai: true, sent_by: null });
+          await supabase.from("crm_whatsapp_conversations").update({ last_message: texto.substring(0, 255), last_message_at: agoraIsoQ, last_message_direction: "outbound" }).eq("id", conv.id);
+          await supabase.from("crm_ai_agent_runs").update({ outcome: "sent (qualificação pós-agendamento)" }).eq("conversation_id", conv.id).eq("mode", "qualificacao").eq("outcome", "sending");
+          enviadosQ++;
+          out.push(`${conv.id}: enviado (${conv.contact?.name || ""})`);
+        } catch (e) {
+          out.push(`${mt.lead_id}: erro ${String(e?.message || e).slice(0, 120)}`);
+        }
+      }
+      return j({ ok: true, enviados: enviadosQ, leads_com_reuniao: vistosQ.size, detail: out });
+    }
     if (body0.action === "toques") {
       const out = [];
       const brT = new Date(Date.now() - 3 * 3600000);
@@ -4890,6 +5039,7 @@ Deno.serve(async (req)=>{
       const leadName = conv.contact?.name || conv.contact?.username || conv.contact?.phone || "o lead";
       const nowBR = `${DIAS_PT[new Date(Date.now() - 3 * 3600000).getUTCDay()]}, ` + new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 16).replace("T", " ");
       const mtgCtxMain = await reunioesDoLead(supabase, conv.lead_id);
+      const posAgendaHint = await qualificacaoPosAgenda(supabase, conv.lead_id, mtgCtxMain);
       // Lead confirmou um horário? ("pode ser as 11", "as 10", "11h", "10:30"...)
       // Vira instrução explícita — o modelo tende a ancorar no histórico e reofertar.
       let confirmedTimeHint = "";
@@ -5137,6 +5287,7 @@ Deno.serve(async (req)=>{
         calendarioPrompt(agent),
         `\n\nData/hora atual (Brasília): ${nowBR}. A saudação (bom dia/boa tarde/boa noite) segue ESTA hora — nunca repita a saudação do lead se ela não bater com o horário.`,
         mtgCtxMain.texto,
+        posAgendaHint,
         confirmedTimeHint,
         missingNameHint,
         knownDataHint,
