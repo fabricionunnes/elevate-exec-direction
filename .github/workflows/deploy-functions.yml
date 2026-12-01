@@ -80,6 +80,11 @@ jobs:
         run: supabase functions deploy whatsapp-vigia-conexao --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Deploy meta-dezembro-respostas
+        continue-on-error: true
+        run: supabase functions deploy meta-dezembro-respostas --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
       - name: Deploy agente-unv
         continue-on-error: true

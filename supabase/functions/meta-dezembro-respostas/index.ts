@@ -60,6 +60,32 @@ async function textoIA(prompt: string): Promise<string> {
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** Sobe o áudio num link temporário e transcreve no Whisper do Cloudflare (worker unv-transcricao). "" se não der. */
+async function transcreverCloudflare(bytes: Uint8Array, mime: string, id: string): Promise<string> {
+  try {
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    let base = Deno.env.get("CF_TRANSCRIBE_URL") || "", secret = Deno.env.get("CF_TRANSCRIBE_SECRET") || "";
+    if (!base || !secret) {
+      const [u, k] = await Promise.all([sb.rpc("app_secret_get", { p_key: "cf_transcribe_url" }), sb.rpc("app_secret_get", { p_key: "cf_transcribe_secret" })]);
+      base = base || String(u.data || ""); secret = secret || String(k.data || "");
+    }
+    if (!base || !secret) { falhasAudio.push("cloudflare não configurada"); return ""; }
+    const caminho = `tmp-transcricao/${id.replace(/[^A-Za-z0-9_-]/g, "")}-${Date.now()}.ogg`;
+    const up = await sb.storage.from("whatsapp-media").upload(caminho, bytes, { contentType: mime, upsert: true });
+    if (up.error) { falhasAudio.push(`upload ${up.error.message}`); return ""; }
+    try {
+      const { data: s } = await sb.storage.from("whatsapp-media").createSignedUrl(caminho, 600);
+      if (!s?.signedUrl) { falhasAudio.push("sem link assinado"); return ""; }
+      const r = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json", "x-secret": secret }, body: JSON.stringify({ url: s.signedUrl, language: "pt" }), signal: AbortSignal.timeout(90000) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.error) { falhasAudio.push(`cloudflare ${r.status} ${String(j.error || "").slice(0, 120)}`); return ""; }
+      return String(j.text || "").trim();
+    } finally {
+      await sb.storage.from("whatsapp-media").remove([caminho]).catch(() => {});
+    }
+  } catch (e) { falhasAudio.push(`cloudflare erro ${String(e).slice(0, 120)}`); return ""; }
+}
+
 /** Baixa o áudio do grupo pela instância que mandou a pergunta (ela também está no grupo) e transcreve no OpenAI. "" se não der. */
 const falhasAudio: string[] = [];
 async function transcrever(m: any, jid: string, inst: any): Promise<string> {
@@ -67,7 +93,7 @@ async function transcrever(m: any, jid: string, inst: any): Promise<string> {
   const EK = String(inst?.api_key || "");
   const EI = String(inst?.instance_name || "");
   const OK = Deno.env.get("OPENAI_API_KEY") || "";
-  if (!EV || !EK || !OK || !m.message_id) { falhasAudio.push(`config: ev=${!!EV} ek=${!!EK} ok=${!!OK} id=${!!m.message_id}`); return ""; }
+  if (!EV || !EK || !m.message_id) { falhasAudio.push(`config: ev=${!!EV} ek=${!!EK} id=${!!m.message_id}`); return ""; }
   try {
     const r = await fetch(`${EV}/chat/getBase64FromMediaMessage/${EI}`, {
       method: "POST", headers: { apikey: EK, "Content-Type": "application/json" },
@@ -77,6 +103,11 @@ async function transcrever(m: any, jid: string, inst: any): Promise<string> {
     const d = await r.json();
     if (!d?.base64) { falhasAudio.push(`evolution sem base64 ${JSON.stringify(d).slice(0, 150)}`); return ""; }
     const bytes = Uint8Array.from(atob(d.base64), (c) => c.charCodeAt(0));
+    // 1º Whisper no Cloudflare (mesmo do agente, cobrado na fatura): a OpenAI é pré-paga e zerou em
+    // 01/12/2026, aí o áudio da meta da Trilobit ficou "conteúdo desconhecido" e a meta não entrou.
+    const cf = await transcreverCloudflare(bytes, d.mimetype || "audio/ogg", String(m.message_id));
+    if (cf) return cf;
+    if (!OK) { falhasAudio.push("sem cloudflare e sem openai"); return ""; }
     const fd = new FormData();
     fd.append("file", new Blob([bytes], { type: d.mimetype || "audio/ogg" }), "audio.ogg");
     fd.append("model", "whisper-1"); fd.append("language", "pt");
