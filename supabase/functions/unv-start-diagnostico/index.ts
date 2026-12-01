@@ -22,9 +22,9 @@ const corsHeaders = {
 
 const PIPELINE_ID = "b4f2e8bb-3c88-4ad9-b157-b4b265d39ade"; // funil UNV Start
 const STAGE_AGENDADO = "aedf63d8-cbf8-4d5a-8ee3-5c69b92fdb62"; // Reunião agendada
-const CLOSER_STAFF_ID = "565dc606-c2f1-45ec-b06f-bccdc1c663e7"; // Ricardo Santos
-const CLOSER_USER_ID = "a41403b5-32e5-4e44-aa0f-c08ae934f04d"; // conta Google do Ricardo
-const CLOSER_NAME = "Ricardo Santos";
+const CLOSER_STAFF_ID = "b1a918b1-8776-4962-898e-5d97c7cc80c1"; // Fabrício Nunes (Ricardo saiu em 01/12/2026)
+const CLOSER_USER_ID = "98f3de7f-6d6f-4f3c-b2da-b9e479ce96e3"; // conta Google do Fabrício
+const CLOSER_NAME = "Fabrício Nunnes";
 const DURATION_MIN = 45;
 const DAY_START = 8; // primeiro horário: 08:00
 const DAY_END = 18; // a reunião termina até 18:00

@@ -12,7 +12,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const FONE = "5531989840003"; // Fabrício
 const FABRICIO_STAFF = "b1a918b1-8776-4962-898e-5d97c7cc80c1";
-const ENVIO_PREFERIDO = ["marceloalmeida", "financeirounv", "ricardo-santos-2", "fabricionunnes"];
+const ENVIO_PREFERIDO = ["marceloalmeida", "financeirounv", "fabricionunnes"];
 const LEMBRETE_HORAS = 3;
 const j = (b: unknown, s = 200) => new Response(JSON.stringify(b, null, 1), { status: s, headers: { "Content-Type": "application/json" } });
 
