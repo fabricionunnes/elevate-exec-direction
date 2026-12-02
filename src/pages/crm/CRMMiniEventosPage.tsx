@@ -28,7 +28,7 @@ interface Painel {
   dias: { dia: string; vendas: number; receita: Num }[];
   fila: { lead_id: string; nome: string; telefone: string; anuncio: string | null; minutos: number }[];
   checkouts_abertos: { inscricao_id: string; lead_id: string | null; nome: string; telefone: string; valor: number; minutos: number }[];
-  inscritos: { id: string; lead_id: string | null; nome: string; telefone: string; com_socio: boolean; socio_nome: string | null; valor: number; pago_em: string; presente_em: string | null }[];
+  inscritos: { id: string; lead_id: string | null; nome: string; telefone: string; com_socio: boolean; socio_nome: string | null; pessoas?: number; acompanhantes?: string[]; valor: number; pago_em: string; presente_em: string | null }[];
   paginas?: PaginaPainel[];
   recentes: { id: number; tipo: string; em: string; nome: string | null; dados: Record<string, unknown> | null }[];
   agora: string;
@@ -398,7 +398,7 @@ const CRMMiniEventosPage = () => {
                 className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-extrabold ${i.presente_em ? "bg-green-600 text-white" : "border bg-white text-slate-600"}`}>
                 {marcando === i.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}{i.presente_em ? "Presente" : "Marcar"}
               </button>
-              <div className="min-w-0"><b className="block truncate">{i.nome}</b>{i.com_socio && <span className="text-xs text-violet-700">+ sócio: {i.socio_nome}</span>}</div>
+              <div className="min-w-0"><b className="block truncate">{i.nome}</b>{i.com_socio && <span className="text-xs text-violet-700">+ sócio: {i.socio_nome}</span>}{!!i.acompanhantes?.length && <span className="text-xs text-violet-700">+ {i.acompanhantes.join(" e ")} ({i.pessoas} pessoas)</span>}</div>
               <span className="ml-auto text-xs text-slate-400 shrink-0">{i.telefone}</span>
             </div>
           ))}

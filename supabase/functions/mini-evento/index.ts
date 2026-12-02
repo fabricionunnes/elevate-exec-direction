@@ -155,9 +155,11 @@ async function turmaPorSlug(sb: SB, slug: unknown) {
   const { data } = s ? await q.eq("slug", s).maybeSingle() : await q.order("data_evento", { ascending: true }).limit(1).maybeSingle();
   return data;
 }
-async function pagos(sb: SB, turmaId: string) {
-  const { count } = await sb.from("miniev_inscricoes").select("id", { count: "exact", head: true }).eq("turma_id", turmaId).eq("status", "pago");
-  return count || 0;
+/** Vagas ocupadas: soma as pessoas de cada ingresso pago (pacotes de 2 e 3). Erro de leitura estoura, pra nunca vender com contagem zerada. */
+async function pagos(sb: SB, turmaId: string): Promise<number> {
+  const { data, error } = await sb.from("miniev_inscricoes").select("pessoas").eq("turma_id", turmaId).eq("status", "pago").limit(1000);
+  if (error) throw new Error(`contagem de vagas: ${error.message}`);
+  return (data || []).reduce((n: number, x: any) => n + (x.pessoas || 1), 0);
 }
 /** Vagas restantes só aparecem quando sobram menos de 10 (Fabrício, 25/11/2026). Antes disso o número nem sai daqui. */
 const MOSTRA_RESTANTES_ABAIXO_DE = 10;
@@ -166,7 +168,7 @@ function publica(t: any, nPagos: number) {
   const aberta = !t.venda_ate || new Date(t.venda_ate).getTime() > Date.now();
   return {
     slug: t.slug, nome: t.nome, promessa: t.promessa, data_evento: t.data_evento, horario: t.horario, cidade: t.cidade,
-    local_nome: t.local_nome, preco_cents: t.preco_cents, preco_socio_cents: t.preco_socio_cents, vagas: t.vagas,
+    local_nome: t.local_nome, preco_cents: t.preco_cents, preco_socio_cents: t.preco_socio_cents, precos_pacote: t.precos_pacote || {}, vagas: t.vagas,
     restantes: sobra < MOSTRA_RESTANTES_ABAIXO_DE ? sobra : null, esgotado: sobra <= 0, venda_ate: t.venda_ate, aberta: aberta && nPagos < t.vagas,
   };
 }
@@ -298,6 +300,15 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
     nome: so(body.nome, 120), telefone: digitos(body.telefone), email: so(body.email, 160).toLowerCase(),
     documento: digitos(body.documento), com_socio: body.com_socio === true, socio_nome: so(body.socio_nome, 120),
   };
+  // pacote de 2 ou 3 pessoas (link ?pessoas=N): preço fechado da turma, sem somar o sócio
+  const pacote = [2, 3].includes(Number(body.pessoas)) ? Number(body.pessoas) : 0;
+  const precoPacote = pacote ? Number(t.precos_pacote?.[String(pacote)]) || 0 : 0;
+  if (pacote && !precoPacote) return json({ error: "pacote_indisponivel" }, 400);
+  if (pacote) { a.com_socio = false; a.socio_nome = ""; }
+  const acompanhantes = pacote ? (Array.isArray(body.acompanhantes) ? body.acompanhantes : []).map((x: unknown) => so(x, 120)).filter((x: string) => x.length >= 2).slice(0, pacote - 1) : [];
+  if (pacote && acompanhantes.length < pacote - 1) return json({ error: "acompanhantes" }, 400);
+  const pessoas = pacote || (a.com_socio ? 2 : 1);
+  const detalhe = a.com_socio ? ` · com sócio: ${a.socio_nome}` : pacote ? ` · ${pacote} pessoas, com: ${acompanhantes.join(" e ")}` : "";
   if (a.nome.split(/\s+/).length < 2) return json({ error: "nome_completo" }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email)) return json({ error: "email_invalido" }, 400);
   const k = chaveTel(a.telefone);
@@ -308,9 +319,10 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
   const nPagos = await pagos(sb, t.id);
   const pub = publica(t, nPagos);
   if (!pub.aberta) return json({ error: nPagos >= t.vagas ? "esgotado" : "encerrado" }, 409);
+  if (nPagos + pessoas > t.vagas) return json({ error: "vagas_insuficientes" }, 409);
 
   const phone = a.telefone.replace(/^55(?=\d{10,11}$)/, "");
-  const valor = t.preco_cents + (a.com_socio ? t.preco_socio_cents : 0);
+  const valor = precoPacote || t.preco_cents + (a.com_socio ? t.preco_socio_cents : 0);
 
   // Já pagou com este telefone? Devolve a inscrição paga (não cobra duas vezes).
   const { data: minhas } = await sb.from("miniev_inscricoes").select("*").eq("turma_id", t.id).ilike("telefone", `%${k.slice(-8)}`)
@@ -318,12 +330,13 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
   const paga = (minhas || []).find((i: any) => i.status === "pago" && chaveTel(i.telefone) === k);
   if (paga) return json({ id: paga.id, status: "pago" });
   // Checkout aberto do mesmo valor nas últimas 20 horas: reaproveita a mesma cobrança
-  const aberta = (minhas || []).find((i: any) => i.status === "checkout" && chaveTel(i.telefone) === k && i.valor_cents === valor && i.asaas_payment_id
+  const aberta = (minhas || []).find((i: any) => i.status === "checkout" && chaveTel(i.telefone) === k && i.valor_cents === valor && (i.pessoas || 1) === pessoas && i.asaas_payment_id
     && Date.now() - new Date(i.criado_em).getTime() < 20 * 3600000);
+  if (aberta && pacote) await sb.from("miniev_inscricoes").update({ acompanhantes }).eq("id", aberta.id);
   if (aberta) return json({ id: aberta.id, status: "checkout", valor_cents: valor, pix_payload: aberta.pix_payload, pix_image: aberta.pix_image, cartao_url: aberta.cartao_url });
 
   const utm = rastreio(body);
-  const nota = `CHECKOUT DO INGRESSO (${quando()}) · ${t.nome} · ${brl(valor)}${a.com_socio ? ` · com sócio: ${a.socio_nome}` : ""}`;
+  const nota = `CHECKOUT DO INGRESSO (${quando()}) · ${t.nome} · ${brl(valor)}${detalhe}`;
   let lead = await acharLead(sb, k, a.email);
   if (!lead && uuidOk(body.lead_id)) {
     const { data: conhecido } = await sb.from("crm_leads").select("id, phone, email, stage_id, notes, owner_staff_id").eq("id", body.lead_id).eq("pipeline_id", PIPELINE).maybeSingle();
@@ -349,7 +362,7 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
 
   const { data: insc, error: ie } = await sb.from("miniev_inscricoes").insert({
     turma_id: t.id, lead_id: lead.id, nome: a.nome, telefone: phone, email: a.email, documento: a.documento,
-    com_socio: a.com_socio, socio_nome: a.com_socio ? a.socio_nome : null, valor_cents: valor, utm,
+    com_socio: a.com_socio, socio_nome: a.com_socio ? a.socio_nome : null, pessoas, acompanhantes, valor_cents: valor, utm,
   }).select("id").single();
   if (ie || !insc) { console.error("[mini-evento] inscricao", ie); return json({ error: "falha_inscricao" }, 500); }
 
@@ -363,7 +376,7 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
     const venc = [ymdBR(Date.now() + 86400000), String(t.data_evento)].sort()[0];
     const pay = await asaas("/payments", "POST", {
       customer: cliente.id, billingType: "PIX", value: valor / 100, dueDate: venc,
-      description: `Ingresso · Evento presencial com Fabrício Nunnes · ${t.cidade} · ${dia}/${mes}/${ano}${a.com_socio ? " · 2 pessoas" : ""}`,
+      description: `Ingresso · Evento presencial com Fabrício Nunnes · ${t.cidade} · ${dia}/${mes}/${ano}${pessoas > 1 ? ` · ${pessoas} pessoas` : ""}`,
       externalReference: `miniev:${insc.id}`,
     });
     let qr: any = null;
@@ -374,10 +387,10 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
       try {
         const volta = `${SITE}/evento/obrigado/?i=${insc.id}&t=${encodeURIComponent(t.slug)}`;
         cartao = await mp("/checkout/preferences", "POST", {
-          items: [{ title: `Ingresso · Evento presencial com Fabrício Nunnes · ${dia}/${mes}${a.com_socio ? " · 2 pessoas" : ""}`, quantity: 1, unit_price: valor / 100, currency_id: "BRL" }],
+          items: [{ title: `Ingresso · Evento presencial com Fabrício Nunnes · ${dia}/${mes}${pessoas > 1 ? ` · ${pessoas} pessoas` : ""}`, quantity: 1, unit_price: valor / 100, currency_id: "BRL" }],
           payer: { name: a.nome, email: a.email },
           external_reference: `miniev:${insc.id}`,
-          back_urls: { success: volta, pending: volta, failure: `${SITE}/evento/checkout/?t=${encodeURIComponent(t.slug)}` },
+          back_urls: { success: volta, pending: volta, failure: `${SITE}/evento/checkout/?t=${encodeURIComponent(t.slug)}${pacote ? `&pessoas=${pacote}` : ""}` },
           auto_return: "approved",
           payment_methods: { installments: 3, excluded_payment_types: [{ id: "ticket" }, { id: "bank_transfer" }, { id: "atm" }] },
           statement_descriptor: "EVENTO UNV",
@@ -390,7 +403,7 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
       pix_payload: qr?.payload || null, pix_image: qr?.encodedImage || null,
       mp_preference_id: cartao?.id || null, cartao_url: cartaoUrl,
     }).eq("id", insc.id);
-    await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "checkout_iniciado", lead_id: lead.id, inscricao_id: insc.id, dados: { valor: valor / 100, com_socio: a.com_socio } });
+    await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "checkout_iniciado", lead_id: lead.id, inscricao_id: insc.id, dados: { valor: valor / 100, com_socio: a.com_socio, pessoas } });
     return json({ id: insc.id, status: "checkout", valor_cents: valor, pix_payload: qr?.payload || null, pix_image: qr?.encodedImage || null, cartao_url: cartaoUrl });
   } catch (e) {
     console.error("[mini-evento] asaas", e);
@@ -423,7 +436,7 @@ async function conferir(sb: SB, i: any): Promise<string> {
   await sb.from("miniev_eventos").insert({ turma_id: i.turma_id, tipo: "ingresso_pago", lead_id: i.lead_id, inscricao_id: i.id, dados: { valor: i.valor_cents / 100, forma: p.billingType } });
   if (i.lead_id) {
     const { data: l } = await sb.from("crm_leads").select("stage_id, notes").eq("id", i.lead_id).maybeSingle();
-    const nota = `INGRESSO PAGO (${quando()}) · ${brl(i.valor_cents)} · ${p.billingType === "CREDIT_CARD" ? "cartão" : "Pix"}${i.com_socio ? ` · com sócio: ${i.socio_nome}` : ""}`;
+    const nota = `INGRESSO PAGO (${quando()}) · ${brl(i.valor_cents)} · ${p.billingType === "CREDIT_CARD" ? "cartão" : "Pix"}${i.com_socio ? ` · com sócio: ${i.socio_nome}` : i.pessoas > 1 ? ` · ${i.pessoas} pessoas, com: ${(i.acompanhantes || []).join(" e ")}` : ""}`;
     const upd: Record<string, unknown> = { notes: l?.notes ? `${nota}\n\n${l.notes}` : nota };
     if (l && ANTES_DO_PAGO.has(l.stage_id)) Object.assign(upd, { stage_id: ETAPA.pago, closed_at: null, loss_reason_id: null });
     await sb.from("crm_leads").update(upd).eq("id", i.lead_id);
@@ -449,9 +462,10 @@ async function conferir(sb: SB, i: any): Promise<string> {
       const detalhes = [
         tt.grupo_whatsapp ? `Entra no grupo da turma, é por lá que saem os avisos: ${tt.grupo_whatsapp}` : "",
         local ? `Local: ${local}.${tt.mapa_url ? ` Mapa: ${tt.mapa_url}` : ""}` : "",
+        i.pessoas > 1 && tt.grupo_whatsapp ? "Encaminha o link do grupo pra quem vem com você também entrar." : "",
         faltam ? `Antes do evento eu te mando por aqui ${faltam}.` : "",
       ].filter(Boolean).join("\n\n");
-      const texto = `Vaga confirmada${nome ? `, ${nome}` : ""}. ${semana}, ${dia}/${mes}, das ${tt.horario}, ${emCidade(tt.cidade)}.\n\n${detalhes}\n\nPra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?`;
+      const texto = `${i.pessoas > 1 ? `${i.pessoas} vagas confirmadas` : "Vaga confirmada"}${nome ? `, ${nome}` : ""}. ${semana}, ${dia}/${mes}, das ${tt.horario}, ${emCidade(tt.cidade)}.\n\n${detalhes}\n\nPra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?`;
       const r = await mandarWhatsApp(sb, { leadId: i.lead_id, nome: i.nome, telefone: i.telefone, texto, soConversaNova: false });
       if (!r.ok) console.error("[mini-evento] confirmação não enviada:", r.motivo);
     }
@@ -461,7 +475,7 @@ async function conferir(sb: SB, i: any): Promise<string> {
     const n = await pagos(sb, i.turma_id);
     const { data: inst } = await sb.from("whatsapp_instances").select("instance_name, api_url, api_key").eq("instance_name", INSTANCIA_AVISO).maybeSingle();
     if (inst?.api_url) {
-      const texto = `*INGRESSO PAGO*\n\n${i.nome}${i.com_socio ? ` + sócio (${i.socio_nome})` : ""}\n${i.telefone}\n${brl(i.valor_cents)} · ${p.provider === "asaas" ? "Pix (Asaas)" : "cartão (Mercado Pago Yas)"}\n\n${t?.nome || "Mini-evento"}: ${n} de ${t?.vagas || 25} vagas`;
+      const texto = `*INGRESSO PAGO*\n\n${i.nome}${i.com_socio ? ` + sócio (${i.socio_nome})` : i.pessoas > 1 ? ` + ${(i.acompanhantes || []).join(" e ")} (${i.pessoas} pessoas)` : ""}\n${i.telefone}\n${brl(i.valor_cents)} · ${p.provider === "asaas" ? "Pix (Asaas)" : "cartão (Mercado Pago Yas)"}\n\n${t?.nome || "Mini-evento"}: ${n} de ${t?.vagas || 25} vagas`;
       await fetch(`${String(inst.api_url).replace(/\/+$/, "")}/message/sendText/${inst.instance_name}`, {
         method: "POST", headers: { apikey: inst.api_key, "Content-Type": "application/json" },
         body: JSON.stringify({ number: AVISO_PARA, text: texto }),
@@ -743,9 +757,11 @@ const semAcento = (v: unknown) => String(v || "").normalize("NFD").replace(/[\u0
 
 async function preparoAbrir(sb: SB, body: Record<string, unknown>) {
   if (!uuidOk(body.i)) return json({ error: "link_invalido" }, 400);
-  const { data: i } = await sb.from("miniev_inscricoes").select("id, nome, telefone, status").eq("id", String(body.i)).maybeSingle();
+  const { data: i } = await sb.from("miniev_inscricoes").select("id, nome, telefone, status, pessoas").eq("id", String(body.i)).maybeSingle();
   if (!i || i.status !== "pago") return json({ error: "link_invalido" }, 404);
-  const { data: r } = await sb.from("miniev_preparo").select("respostas").eq("inscricao_id", i.id).limit(1).maybeSingle();
+  let busca = sb.from("miniev_preparo").select("respostas").eq("inscricao_id", i.id);
+  if (i.pessoas > 1) busca = busca.eq("chave", chaveTel(i.telefone) || "-");
+  const { data: r } = await busca.limit(1).maybeSingle();
   return json({ nome: i.nome, telefone: i.telefone, respostas: r?.respostas || null });
 }
 
@@ -753,7 +769,7 @@ async function preparoSalvar(sb: SB, body: Record<string, unknown>) {
   if (so(body.site)) return json({ ok: true }); // campo escondido: só robô preenche
   let i: any = null, t: any = null;
   if (uuidOk(body.i)) {
-    const { data } = await sb.from("miniev_inscricoes").select("id, turma_id, lead_id, nome, telefone, status").eq("id", String(body.i)).eq("status", "pago").maybeSingle();
+    const { data } = await sb.from("miniev_inscricoes").select("id, turma_id, lead_id, nome, telefone, status, pessoas").eq("id", String(body.i)).eq("status", "pago").maybeSingle();
     i = data;
     if (i) t = (await sb.from("miniev_turmas").select("id, data_evento").eq("id", i.turma_id).maybeSingle()).data;
   }
@@ -771,13 +787,13 @@ async function preparoSalvar(sb: SB, body: Record<string, unknown>) {
   if (!respostas.empresa || !respostas.faturamento || !respostas.travas.length || !respostas.resolver) return json({ error: "faltam_respostas" }, 400);
   if (!i) {
     // link do grupo: acha a compra pelo telefone; se a pessoa usou outro número, pelo nome completo igual (só quando é um único)
-    const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, nome, telefone").eq("turma_id", t.id).eq("status", "pago").limit(500);
-    const iguais = (data || []).filter((x: any) => semAcento(x.nome) === semAcento(nome) && semAcento(nome).includes(" "));
+    const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, nome, telefone, pessoas, acompanhantes, socio_nome").eq("turma_id", t.id).eq("status", "pago").limit(500);
+    const iguais = (data || []).filter((x: any) => semAcento(nome).includes(" ") && [x.nome, x.socio_nome, ...(x.acompanhantes || [])].some((y) => semAcento(y) === semAcento(nome)));
     i = (data || []).find((x: any) => chaveTel(x.telefone) === k) || (iguais.length === 1 ? iguais[0] : null);
   }
-  // uma resposta por compra: quem responde de novo atualiza a que já existe
-  const { data: mesma } = await sb.from("miniev_preparo").select("id, inscricao_id, chave").eq("turma_id", t.id).or(i ? `inscricao_id.eq.${i.id},chave.eq.${k}` : `chave.eq.${k}`).limit(2);
-  const ja = (mesma || []).find((x: any) => i && x.inscricao_id === i.id) || (mesma || [])[0] || null;
+  // uma resposta por pessoa: no ingresso individual vale a compra; no de 2 ou 3, o telefone de cada um
+  const { data: mesma } = await sb.from("miniev_preparo").select("id, inscricao_id, chave").eq("turma_id", t.id).or(i && !(i.pessoas > 1) ? `inscricao_id.eq.${i.id},chave.eq.${k}` : `chave.eq.${k}`).limit(2);
+  const ja = (mesma || []).find((x: any) => i && !(i.pessoas > 1) && x.inscricao_id === i.id) || (mesma || [])[0] || null;
   if (!ja && !i) {
     const { count } = await sb.from("miniev_preparo").select("id", { count: "exact", head: true }).eq("turma_id", t.id).is("inscricao_id", null);
     if ((count || 0) >= 40) return json({ error: "limite" }, 429);
