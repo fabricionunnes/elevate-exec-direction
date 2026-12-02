@@ -93,17 +93,21 @@ export default function FinancialBalancoTab({ invoices, payables, formatCurrency
     const totalAtivo = ativoCirculante + ativoNaoCirculante;
 
     // ── PASSIVO CIRCULANTE ──────────────────────────────────────────────────
-    // Contas a pagar pendentes com vencimento em até 12 meses
+    // Contas a pagar em aberto com vencimento em até 12 meses. Conta parcial entra pelo saldo que
+    // falta; o que já foi pago dela entra como despesa no resultado (Fabrício, 02/12/2026).
+    const emAberto = (p: any) => p.status !== "paid" && p.status !== "cancelled";
+    const saldoCents = (p: any) => Math.max(0, Math.round(((Number(p.amount) || 0) - (Number(p.paid_amount) || 0)) * 100));
+    const pagoReais = (p: any) => p.status === "partial" ? (Number(p.paid_amount) || 0) : (Number(p.paid_amount) || Number(p.amount) || 0);
     const passivoCPCents = payables
-      .filter((p: any) => p.status === "pending" && p.due_date && new Date(p.due_date) <= in12months)
-      .reduce((s: number, p: any) => s + Math.round((p.amount || 0) * 100), 0);
+      .filter((p: any) => emAberto(p) && p.due_date && new Date(p.due_date) <= in12months)
+      .reduce((s: number, p: any) => s + saldoCents(p), 0);
     const passivoCirculante = passivoCPCents / 100;
 
     // ── PASSIVO NÃO CIRCULANTE ──────────────────────────────────────────────
     // Contas a pagar com vencimento acima de 12 meses
     const passivoNCPCents = payables
-      .filter((p: any) => p.status === "pending" && p.due_date && new Date(p.due_date) > in12months)
-      .reduce((s: number, p: any) => s + Math.round((p.amount || 0) * 100), 0);
+      .filter((p: any) => emAberto(p) && p.due_date && new Date(p.due_date) > in12months)
+      .reduce((s: number, p: any) => s + saldoCents(p), 0);
     const passivoNaoCirculante = passivoNCPCents / 100;
 
     const totalPassivo = passivoCirculante + passivoNaoCirculante;
@@ -123,8 +127,8 @@ export default function FinancialBalancoTab({ invoices, payables, formatCurrency
       .reduce((s: number, e: any) => s + (e.paid_amount_cents || e.amount_cents || 0), 0) / 100;
 
     const payablesPagos = payables
-      .filter((p: any) => p.status === "paid")
-      .reduce((s: number, p: any) => s + (p.paid_amount || p.amount || 0), 0);
+      .filter((p: any) => p.status === "paid" || p.status === "partial")
+      .reduce((s: number, p: any) => s + pagoReais(p), 0);
 
     const resultadoAcumulado = (receitaAcumulada + invoicesReceitaAcumulada) - (despesaAcumulada + payablesPagos);
 
@@ -138,8 +142,8 @@ export default function FinancialBalancoTab({ invoices, payables, formatCurrency
       .filter((i: any) => i.status === "paid" && i.paid_at?.startsWith(currentMonth))
       .reduce((s: number, i: any) => s + (i.paid_amount_cents || i.amount_cents || 0), 0) / 100;
     const payablesMes = payables
-      .filter((p: any) => p.status === "paid" && p.paid_date?.startsWith(currentMonth))
-      .reduce((s: number, p: any) => s + (p.paid_amount || p.amount || 0), 0);
+      .filter((p: any) => (p.status === "paid" || p.status === "partial") && p.paid_date?.startsWith(currentMonth))
+      .reduce((s: number, p: any) => s + pagoReais(p), 0);
     const resultadoMes = (receitaMes + invoicesMes) - (despesaMes + payablesMes);
 
     const totalPL = resultadoAcumulado;
