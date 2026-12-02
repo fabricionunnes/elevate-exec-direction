@@ -34,7 +34,7 @@ async function chamarIA(user: string) {
       if (d.stop_reason === "max_tokens") throw new Error("Transcrição grande demais para uma análise. Divida em duas partes.");
       return { texto: d.content?.map((c: any) => c.text ?? "").join("") ?? "", modelo: "claude-sonnet-4-6", entrada: d.usage?.input_tokens ?? 0, saida: d.usage?.output_tokens ?? 0 };
     }
-    erros.push(`anthropic ${r.status}`);
+    erros.push(`anthropic ${r.status} ${(await r.text()).slice(0, 90)}`);
   }
   const ok = Deno.env.get("OPENAI_API_KEY");
   if (ok) {
@@ -48,7 +48,21 @@ async function chamarIA(user: string) {
       if (d.choices?.[0]?.finish_reason === "length") throw new Error("Transcrição grande demais para uma análise. Divida em duas partes.");
       return { texto: d.choices?.[0]?.message?.content ?? "", modelo: "gpt-4o", entrada: d.usage?.prompt_tokens ?? 0, saida: d.usage?.completion_tokens ?? 0 };
     }
-    erros.push(`openai ${r.status}`);
+    erros.push(`openai ${r.status} ${(await r.text()).slice(0, 90).replace(/\s+/g, " ")}`);
+  }
+  const gk = Deno.env.get("GEMINI_API_KEY");
+  if (gk) {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", {
+      method: "POST",
+      headers: { "x-goog-api-key": gk, "content-type": "application/json" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 32000 } }),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      if (d.candidates?.[0]?.finishReason === "MAX_TOKENS") throw new Error("Transcrição grande demais para uma análise. Divida em duas partes.");
+      return { texto: d.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "", modelo: "gemini-flash-latest", entrada: d.usageMetadata?.promptTokenCount ?? 0, saida: d.usageMetadata?.candidatesTokenCount ?? 0 };
+    }
+    erros.push(`gemini ${r.status} ${(await r.text()).slice(0, 90)}`);
   }
   throw new Error(`IA indisponível (${erros.join(", ") || "sem chave"})`);
 }
