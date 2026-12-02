@@ -143,6 +143,8 @@ const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
 const OnboardingProductPage = lazy(() => import("./pages/OnboardingProductPage"));
 const OnboardingTasksPage = lazy(() => import("./pages/onboarding-tasks/OnboardingTasksPage"));
 const OnboardingProjectPage = lazy(() => import("./pages/onboarding-tasks/OnboardingProjectPage"));
+const MetaBatidaPage = lazy(() => import("./pages/MetaBatidaPage"));
+const MetaBatidaGate = lazy(() => import("./components/metabatida/MetaBatidaGate"));
 const CommercialActionsDashboardPage = lazy(() => import("./pages/onboarding-tasks/CommercialActionsDashboardPage"));
 const OnboardingCompaniesPage = lazy(() => import("./pages/onboarding-tasks/OnboardingCompaniesPage"));
 const OnboardingCompanyDetailPage = lazy(() => import("./pages/onboarding-tasks/OnboardingCompanyDetailPage"));
@@ -419,6 +421,7 @@ const AppShell = () => {
               <Suspense fallback={<PageLoader />}>
               <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/meta-batida" element={<MetaBatidaPage />} />
             <Route path="/discador" element={<CRMDialerStandalonePage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/pedido-lead" element={<LeadRequestDecisionPage />} />
@@ -595,7 +598,7 @@ const AppShell = () => {
               <Route path="/onboarding-tasks/mrr" element={<MRRDashboardPage />} />
               <Route path="/onboarding-tasks/facunicamps" element={<FacunicampsDashboardPage />} />
               <Route path="/onboarding-tasks/assinaturas" element={<SignaturesAdminPage />} />
-              <Route path="/onboarding-tasks/:projectId" element={<OnboardingProjectPage />} />
+              <Route path="/onboarding-tasks/:projectId" element={<MetaBatidaGate><OnboardingProjectPage /></MetaBatidaGate>} />
               <Route path="/onboarding-tasks/commercial-actions" element={<CommercialActionsDashboardPage />} />
               <Route path="/onboarding-tasks/:projectId/health-score" element={<HealthScorePage />} />
             </Route>
@@ -635,7 +638,7 @@ const AppShell = () => {
             {/* Hotseat Public Form */}
             <Route path="/hotseat" element={<HotseatFormPage />} />
             
-            <Route path="/onboarding-client/:projectId" element={<ClientOnboardingPage />} />
+            <Route path="/onboarding-client/:projectId" element={<MetaBatidaGate><ClientOnboardingPage /></MetaBatidaGate>} />
             <Route path="/board/entregavel/:memberId" element={<BoardDeliverablePage />} />
             <Route path="/board/tarefa/:token" element={<BoardTaskFormPage />} />
             <Route path="/disparador/:projectId" element={<ClientDisparadorPage />} />
