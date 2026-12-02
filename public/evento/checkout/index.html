@@ -40,14 +40,15 @@ body{ background:var(--bg); }
 <div class="wrap"><div class="caixa">
   <div class="card">
     <form id="passoDados" novalidate>
-      <h2>Garanta sua vaga</h2>
+      <h2 id="tit">Garanta sua vaga</h2>
       <p style="color:var(--mut)">Preencha seus dados e pague por Pix ou cartão. A confirmação chega na hora.</p>
       <div class="campo"><label for="nome">Nome completo</label><input id="nome" autocomplete="name" required></div>
       <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
       <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
       <div class="campo"><label for="documento">CPF ou CNPJ</label><input id="documento" inputmode="numeric" placeholder="Só pra emitir a cobrança" required></div>
-      <label class="socio"><input type="checkbox" id="comSocio"><div><b>Levar meu sócio por + <span data-t="precoSocio">R$ 47</span></b><span>Os dois trabalham juntos nos mesmos documentos da empresa.</span></div></label>
+      <label class="socio" id="caixaSocio"><input type="checkbox" id="comSocio"><div><b>Levar meu sócio por + <span data-t="precoSocio">R$ 47</span></b><span>Os dois trabalham juntos nos mesmos documentos da empresa.</span></div></label>
       <div class="campo" id="campoSocio" style="display:none"><label for="socioNome">Nome do sócio</label><input id="socioNome" autocomplete="off"></div>
+      <div id="campoPacote"></div>
       <button class="btn" id="btnPagar" type="submit" style="width:100%">Pagar <span id="totalBtn">R$ 97</span></button>
       <p class="erro" id="erro"></p>
     </form>
@@ -66,7 +67,7 @@ body{ background:var(--bg); }
 
   <aside class="card resumo">
     <h3>Resumo</h3>
-    <div class="linha"><span>Evento presencial com Fabrício Nunnes</span><b data-t="preco">R$ 97</b></div>
+    <div class="linha"><span id="itemNome">Evento presencial com Fabrício Nunnes</span><b id="itemPreco" data-t="preco">R$ 97</b></div>
     <div class="linha" id="linhaSocio" style="display:none"><span>Sócio</span><b data-t="precoSocio">R$ 47</b></div>
     <div class="linha"><span><span data-t="semanaCap">Quinta-feira</span>, <span data-t="dataLonga">10 de dezembro</span></span><span data-t="horario">14h às 21h</span></div>
     <div class="linha"><span data-t="local">No Alphaville, em Nova Lima, na Grande BH</span><span>coffee incluso</span></div>
@@ -82,14 +83,23 @@ body{ background:var(--bg); }
 (function(){
 "use strict";
 var M = window.MiniEvento; M.pixel();
-var u = M.utm(), T = { preco_cents:9700, preco_socio_cents:4700 }, CHAVE = "unv_miniev_checkout", timer = null;
+var u = M.utm(), T = { preco_cents:9700, preco_socio_cents:4700, precos_pacote:{ 2:12900, 3:15900 } }, CHAVE = "unv_miniev_checkout", timer = null;
 function $(id){ return document.getElementById(id); }
 $("voltar").href = M.seguir("/evento/");
+/* ?pessoas=2 ou 3: ingresso fechado pra mais de uma pessoa, com o nome de cada acompanhante */
+var PES = { "2":2, "3":3 }[M.qp("pessoas")] || 0;
+if(PES){
+  $("caixaSocio").style.display = "none"; $("tit").textContent = "Garanta " + PES + " vagas"; $("itemNome").textContent = "Evento presencial com Fabrício Nunnes, " + PES + " pessoas";
+  $("itemPreco").removeAttribute("data-t");
+  for(var n = 2, h = ""; n <= PES; n++) h += '<div class="campo"><label for="ac' + n + '">Nome completo da ' + n + 'ª pessoa</label><input id="ac' + n + '" class="ac" autocomplete="off" maxlength="120"></div>';
+  $("campoPacote").innerHTML = h;
+}
+function acompanhantes(){ return Array.prototype.map.call(document.querySelectorAll(".ac"), function(x){ return x.value.trim(); }); }
 var LEAD = M.leadSalvo(), AD = M.anuncio();
 if(LEAD){ if(LEAD.nome) $("nome").value = LEAD.nome; if(LEAD.telefone) $("telefone").value = LEAD.telefone; if(LEAD.email) $("email").value = LEAD.email; }
 
-function total(){ return T.preco_cents + ($("comSocio").checked ? T.preco_socio_cents : 0); }
-function pinta(){ var t = M.brl(total()); $("total").textContent = t; $("totalBtn").textContent = t; $("linhaSocio").style.display = $("comSocio").checked ? "flex" : "none"; $("campoSocio").style.display = $("comSocio").checked ? "flex" : "none"; }
+function total(){ if(PES) return (T.precos_pacote || {})[PES] || 0; return T.preco_cents + ($("comSocio").checked ? T.preco_socio_cents : 0); }
+function pinta(){ var t = M.brl(total()); $("total").textContent = t; $("totalBtn").textContent = t; if(PES) $("itemPreco").textContent = t; $("linhaSocio").style.display = $("comSocio").checked ? "flex" : "none"; $("campoSocio").style.display = $("comSocio").checked ? "flex" : "none"; }
 $("comSocio").addEventListener("change", pinta);
 
 function mTel(v){ var d = v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"").slice(0,11); if(d.length <= 2) return d; if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2); if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6); return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7); }
@@ -98,7 +108,7 @@ $("telefone").addEventListener("input", function(){ this.value = mTel(this.value
 $("documento").addEventListener("input", function(){ this.value = mDoc(this.value); });
 
 var ERROS = { nome_completo:"Digite seu nome completo.", email_invalido:"Confira o e-mail.", telefone_invalido:"Confira o WhatsApp com DDD.", documento_invalido:"CPF ou CNPJ inválido.",
-  socio_nome:"Digite o nome do sócio.", esgotado:"As vagas desta turma esgotaram.", encerrado:"As vendas desta turma estão encerradas.", falha_cobranca:"Não consegui gerar a cobrança. Confira o CPF ou CNPJ e tente de novo." };
+  socio_nome:"Digite o nome do sócio.", acompanhantes:"Digite o nome de quem vem com você.", vagas_insuficientes:"Não há vagas suficientes pra essa quantidade de pessoas.", pacote_indisponivel:"Este ingresso não está disponível nesta turma.", esgotado:"As vagas desta turma esgotaram.", encerrado:"As vendas desta turma estão encerradas.", falha_cobranca:"Não consegui gerar a cobrança. Confira o CPF ou CNPJ e tente de novo." };
 
 function mostraPix(d){
   $("passoDados").style.display = "none"; $("passoPix").style.display = "block";
@@ -132,7 +142,7 @@ $("passoDados").addEventListener("submit", function(ev){
   ev.preventDefault(); $("erro").textContent = "";
   var b = $("btnPagar"); b.disabled = true; var txt = b.innerHTML; b.textContent = "Gerando a cobrança...";
   var corpo = { action:"checkout", slug:M.slug(), nome:$("nome").value, telefone:$("telefone").value, email:$("email").value, documento:$("documento").value,
-    com_socio:$("comSocio").checked, socio_nome:$("socioNome").value, lead_id:LEAD && LEAD.id };
+    com_socio:$("comSocio").checked, socio_nome:$("socioNome").value, pessoas:PES || undefined, acompanhantes:acompanhantes(), lead_id:LEAD && LEAD.id };
   for(var k in u) corpo[k] = u[k];
   for(var k2 in AD) corpo[k2] = AD[k2];
   M.evento("InitiateCheckout", { value:total()/100, currency:"BRL", content_name:"Mini-evento" });
@@ -141,7 +151,7 @@ $("passoDados").addEventListener("submit", function(ev){
 });
 
 M.api({ action:"turma", slug:M.slug() }).then(function(d){
-  T = d.turma; M.preencher(T); pinta();
+  T = d.turma; M.preencher(T); pinta(); if(PES && !total()){ $("erro").textContent = ERROS.pacote_indisponivel; $("btnPagar").disabled = true; }
   if(!T.aberta){ $("erro").textContent = T.esgotado ? ERROS.esgotado : ERROS.encerrado; $("btnPagar").disabled = true; }
 }).catch(function(){});
 
