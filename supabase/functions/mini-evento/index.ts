@@ -13,6 +13,8 @@
 // action=status    confere as duas cobranças; pago → inscrição paga, lead em "Ingresso pago", etiqueta e aviso no WhatsApp
 // action=conferir  cron (mini-evento-conferir, a cada 5 min): confere os checkouts abertos dos últimos 3 dias, manda
 //                  a primeira mensagem de WhatsApp pra quem preencheu o formulário e ainda não pagou, e roda as trilhas
+// action=preparo_abrir   { i } primeiro nome e respostas já dadas por quem abriu o link individual do formulário de preparo
+// action=preparo_salvar  grava o formulário de preparo (véspera do evento, pro Fabrício montar o conteúdo)
 // action=simular_trilhas  { hoje: "AAAA-MM-DD", hora } mostra o que as trilhas mandariam, sem enviar (chave de serviço)
 //
 // WhatsApp (Fabrício, 25/11/2026: "usa a instância Fabrício Nunnes"): número comum, texto livre, sem modelo do Meta.
@@ -616,14 +618,17 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
     if (hoje > ymdMais(D, 2) || hoje < ymdMais(D, -20)) continue;
     const { data: evs } = await sb.from("miniev_eventos").select("tipo, lead_id, em, dados").eq("turma_id", t.id)
       .in("tipo", ["lead_criado", "whatsapp_abordado", "whatsapp_trilha"]).not("lead_id", "is", null).order("em").limit(4000);
-    const criado = new Map<string, number>(), abordado = new Set<string>(), feito = new Set<string>(), promessaDe = new Map<string, string>();
+    const criado = new Map<string, number>(), abordado = new Set<string>(), feito = new Set<string>(), feitoEm = new Map<string, number>(), promessaDe = new Map<string, string>();
     for (const e of evs || []) {
       if (e.tipo === "lead_criado" && !criado.has(e.lead_id)) criado.set(e.lead_id, new Date(e.em).getTime());
       if (e.tipo === "lead_criado" && /^\d{1,2}$/.test(String(e.dados?.p || ""))) promessaDe.set(e.lead_id, String(e.dados.p));
       if (e.tipo === "whatsapp_abordado") abordado.add(e.lead_id);
-      if (e.tipo === "whatsapp_trilha") feito.add(`${e.lead_id}:${e.dados?.chave}`);
+      if (e.tipo === "whatsapp_trilha") { feito.add(`${e.lead_id}:${e.dados?.chave}`); feitoEm.set(`${e.lead_id}:${e.dados?.chave}`, new Date(e.em).getTime()); }
     }
-    const { data: insc } = await sb.from("miniev_inscricoes").select("lead_id, nome, telefone, status, presente_em").eq("turma_id", t.id).not("lead_id", "is", null);
+    const { data: insc } = await sb.from("miniev_inscricoes").select("id, lead_id, nome, telefone, status, presente_em").eq("turma_id", t.id).not("lead_id", "is", null);
+    // quem já respondeu o formulário de preparo; se a leitura falhar, ninguém é cobrado nesta rodada
+    const { data: prep, error: erroPrep } = hoje === ymdMais(D, -1) ? await sb.from("miniev_preparo").select("inscricao_id").eq("turma_id", t.id).limit(500) : { data: [], error: null };
+    const preencheu = new Set<string>((prep || []).map((x: any) => x.inscricao_id).filter(Boolean));
     const pago = new Map<string, any>(), checkout = new Set<string>();
     for (const i of insc || []) { if (i.status === "pago") pago.set(i.lead_id, i); else if (i.status === "checkout") checkout.add(i.lead_id); }
     const ids = [...new Set([...criado.keys(), ...pago.keys()])];
@@ -669,6 +674,11 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
         texto: (n) => `${n}vi que você chegou a abrir o pagamento do evento e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? ${LINK_VAGA}checkout/` },
       { chave: "A6", quem: (id) => hoje === ymdMais(D, -1) && h >= 10 && h < 18 && naoComprou(id) && abordado.has(id) && !respondeu.has(id) && horasDesde(id) >= 4,
         texto: (n, l) => `${n}fecho a lista do evento hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? ${link(l)}` },
+      // formulário de preparo: cobrança no privado de quem pagou e não respondeu (P2 só 3 horas depois da P1)
+      { chave: "P1", quem: (id) => hoje === ymdMais(D, -1) && h >= 14 && pago.has(id) && !erroPrep && !preencheu.has(pago.get(id).id),
+        texto: (n, l) => `${n}falta a sua resposta no formulário do evento. É com ele que o Fabrício monta o conteúdo de amanhã em cima do caso de cada um. Leva uns 5 minutos: ${LINK_PREPARO}?i=${pago.get(l.id).id}` },
+      { chave: "P2", quem: (id) => hoje === ymdMais(D, -1) && h >= 19 && pago.has(id) && !erroPrep && !preencheu.has(pago.get(id).id) && agora - (feitoEm.get(`${id}:P1`) ?? agora) >= 3 * 3600000,
+        texto: (n, l) => `${n}o Fabrício está fechando o conteúdo de amanhã agora à noite e ainda não tem o seu caso. Se responder até as 20h, entra. É esse aqui: ${LINK_PREPARO}?i=${pago.get(l.id).id}` },
       // sem endereço cadastrado na turma a mensagem da véspera não sai (aparece em "sem_endereco" no resumo)
       { chave: "B3", quem: (id) => hoje === ymdMais(D, -1) && h >= 17 && pago.has(id) && !!t.endereco,
         texto: (n) => `${n}é amanhã. ${Semana}, ${dia}/${mes}, das ${t.horario}. Local: ${local}.${t.mapa_url ? ` Mapa: ${t.mapa_url}` : ""} O credenciamento abre 30 minutos antes. Traz notebook ou caderno e os números do seu comercial. Confirma presença com um OK?` },
@@ -682,6 +692,18 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
         texto: (n) => `${n}senti sua falta no evento. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?` },
     ];
     if (hoje === ymdMais(D, -1) && h >= 17 && !t.endereco && pago.size) resumo.sem_endereco = pago.size;
+
+    // véspera: formulário no grupo às 9h e resumo das respostas pro Fabrício às 20h
+    if (hoje === ymdMais(D, -1) && pago.size) {
+      const unicas: [string, string, string | null][] = [];
+      if (h >= 9 && h < 14 && t.grupo_jid) unicas.push(["G1", t.grupo_jid, textoGrupoPreparo(semana, hIni)]);
+      if (h >= 20) unicas.push(["R1", AVISO_PARA, await resumoPreparo(sb, t, [...pago.values()])]);
+      for (const [chave, destino, texto] of unicas) {
+        if (!texto) continue;
+        if (simular) { previa.push({ chave, nome: destino, texto }); continue; }
+        if (await mandarUnica(sb, t, chave, destino, texto) === "enviado") resumo[chave] = 1;
+      }
+    }
 
     for (const e of etapas) {
       if (e.desligada) continue;
@@ -708,6 +730,106 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
     }
   }
   return simular ? { simulacao: true, resumo, previa: previa.slice(0, 40) } : { enviados, resumo };
+}
+
+// ── Formulário de preparo (02/12/2026) ──────────────────────────────────────
+// Fabrício: "enviar 1 dia antes no grupo do evento na parte da manhã, e quem não preencher, cobrar no privado".
+// Véspera: 9h no grupo, 14h e 19h no privado de quem pagou e não respondeu (trilhas P1 e P2), 20h resumo pro Fabrício.
+const LINK_PREPARO = `${SITE}/evento/preparo/`;
+const TRAVAS = ["Gerar mais leads", "Responder o lead rápido", "Converter mais", "Fazer follow-up", "Aumentar o ticket", "Contratar e treinar vendedor", "Cobrar e gerir o time", "Depende tudo de mim", "Não meço os números"];
+const CANAIS = ["Indicação", "Tráfego pago", "Instagram orgânico", "Prospecção ativa", "Loja ou ponto físico", "Parceiros", "Outro"];
+const listaDe = (v: unknown, ok: string[], max: number) => (Array.isArray(v) ? v : []).map(String).filter((x) => ok.includes(x)).slice(0, max);
+const semAcento = (v: unknown) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+async function preparoAbrir(sb: SB, body: Record<string, unknown>) {
+  if (!uuidOk(body.i)) return json({ error: "link_invalido" }, 400);
+  const { data: i } = await sb.from("miniev_inscricoes").select("id, nome, telefone, status").eq("id", String(body.i)).maybeSingle();
+  if (!i || i.status !== "pago") return json({ error: "link_invalido" }, 404);
+  const { data: r } = await sb.from("miniev_preparo").select("respostas").eq("inscricao_id", i.id).limit(1).maybeSingle();
+  return json({ nome: i.nome, telefone: i.telefone, respostas: r?.respostas || null });
+}
+
+async function preparoSalvar(sb: SB, body: Record<string, unknown>) {
+  if (so(body.site)) return json({ ok: true }); // campo escondido: só robô preenche
+  let i: any = null, t: any = null;
+  if (uuidOk(body.i)) {
+    const { data } = await sb.from("miniev_inscricoes").select("id, turma_id, lead_id, nome, telefone, status").eq("id", String(body.i)).eq("status", "pago").maybeSingle();
+    i = data;
+    if (i) t = (await sb.from("miniev_turmas").select("id, data_evento").eq("id", i.turma_id).maybeSingle()).data;
+  }
+  if (!t) t = await turmaPorSlug(sb, body.slug);
+  if (!t) return json({ error: "turma_nao_encontrada" }, 404);
+  if (ymdBR(Date.now()) > String(t.data_evento)) return json({ error: "encerrado" }, 400);
+  const nome = so(body.nome, 120), telefone = digitos(body.telefone).slice(0, 13), k = chaveTel(telefone);
+  if (nome.length < 2) return json({ error: "nome" }, 400);
+  if (!k) return json({ error: "telefone_invalido" }, 400);
+  const respostas = {
+    empresa: so(body.empresa, 300), faturamento: so(body.faturamento, 60), meta: so(body.meta, 60), ticket: so(body.ticket, 60), leads: so(body.leads, 60), vendas: so(body.vendas, 60),
+    time: so(body.time, 300), canais: listaDe(body.canais, CANAIS, 7), travas: listaDe(body.travas, TRAVAS, 3),
+    controle: so(body.controle, 40), ia: so(body.ia, 40), resolver: so(body.resolver, 800), tentou: so(body.tentou, 800), pergunta: so(body.pergunta, 800),
+  };
+  if (!respostas.empresa || !respostas.faturamento || !respostas.travas.length || !respostas.resolver) return json({ error: "faltam_respostas" }, 400);
+  if (!i) {
+    // link do grupo: acha a compra pelo telefone; se a pessoa usou outro número, pelo nome completo igual (só quando é um único)
+    const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, nome, telefone").eq("turma_id", t.id).eq("status", "pago").limit(500);
+    const iguais = (data || []).filter((x: any) => semAcento(x.nome) === semAcento(nome) && semAcento(nome).includes(" "));
+    i = (data || []).find((x: any) => chaveTel(x.telefone) === k) || (iguais.length === 1 ? iguais[0] : null);
+  }
+  // uma resposta por compra: quem responde de novo atualiza a que já existe
+  const { data: mesma } = await sb.from("miniev_preparo").select("id, inscricao_id, chave").eq("turma_id", t.id).or(i ? `inscricao_id.eq.${i.id},chave.eq.${k}` : `chave.eq.${k}`).limit(2);
+  const ja = (mesma || []).find((x: any) => i && x.inscricao_id === i.id) || (mesma || [])[0] || null;
+  if (!ja && !i) {
+    const { count } = await sb.from("miniev_preparo").select("id", { count: "exact", head: true }).eq("turma_id", t.id).is("inscricao_id", null);
+    if ((count || 0) >= 40) return json({ error: "limite" }, 429);
+  }
+  const linha = { nome, telefone, respostas, inscricao_id: i?.id || ja?.inscricao_id || null, lead_id: i?.lead_id || null, atualizado_em: new Date().toISOString() };
+  const { error } = ja
+    ? await sb.from("miniev_preparo").update(linha).eq("id", ja.id)
+    : await sb.from("miniev_preparo").insert({ ...linha, turma_id: t.id, chave: k });
+  if (error) { console.error("[mini-evento] preparo", error); return json({ error: "nao_gravou" }, 500); }
+  if (!ja) await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "preparo_respondido", lead_id: i?.lead_id || null, inscricao_id: i?.id || null, dados: { nome } });
+  return json({ ok: true });
+}
+
+const textoGrupoPreparo = (semana: string, hIni: number) =>
+  `Bom dia, turma. Amanhã a gente se encontra às ${hIni}h.\n\nEu monto o conteúdo em cima da realidade de quem vai estar na sala, então preciso que cada um responda esse formulário hoje. Leva uns 5 minutos:\n\n${LINK_PREPARO}\n\nQuem responde tem o próprio caso considerado no que eu vou trabalhar na ${semana}. Assim que preencher, manda um OK aqui no grupo.`;
+
+/** Mensagem única por turma (grupo e resumo). Reserva no banco ANTES de enviar, pra nunca repetir; recusa clara tenta de novo até 5 vezes. */
+async function mandarUnica(sb: SB, t: any, chave: string, destino: string, texto: string): Promise<string> {
+  const { data: antes, error: e0 } = await sb.from("miniev_eventos").select("id, dados").eq("turma_id", t.id).eq("tipo", "whatsapp_unica").limit(50);
+  if (e0) return "erro_leitura";
+  const desta = (antes || []).filter((x: any) => x.dados?.chave === chave);
+  if (desta.some((x: any) => x.dados?.estado !== "recusado")) return "ja_foi";
+  if (desta.length >= 5) return "desistiu";
+  const { data: inst } = await sb.from("whatsapp_instances").select("instance_name, api_url, api_key, status").eq("instance_name", INSTANCIA_LEADS).maybeSingle();
+  if (!inst?.api_url || inst.status !== "connected") return "numero_desconectado";
+  const { data: reserva, error } = await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "whatsapp_unica", dados: { chave, estado: "enviando" } }).select("id").single();
+  if (error || !reserva) return "erro_reserva";
+  let estado = "incerto";
+  try {
+    const r = await fetch(`${String(inst.api_url).replace(/\/+$/, "")}/message/sendText/${inst.instance_name}`, {
+      method: "POST", headers: { apikey: inst.api_key, "Content-Type": "application/json" }, body: JSON.stringify({ number: destino, text: texto }), signal: AbortSignal.timeout(20000),
+    });
+    estado = r.ok ? "enviado" : "recusado";
+  } catch (e) { console.error("[mini-evento] unica", chave, e); }
+  await sb.from("miniev_eventos").update({ dados: { chave, estado } }).eq("id", reserva.id);
+  if (chave === "G1" && (estado === "incerto" || (estado === "recusado" && desta.length === 4))) {
+    await avisarFabricio(sb, `*ATENÇÃO: formulário do evento*\n\nNão consegui confirmar o envio no grupo. Confere lá e, se não saiu, cola você mesmo:\n\n${texto}`);
+  }
+  return estado;
+}
+
+async function resumoPreparo(sb: SB, t: any, pagosLista: any[]) {
+  const { data, error } = await sb.from("miniev_preparo").select("inscricao_id, nome, respostas").eq("turma_id", t.id).order("criado_em").limit(200);
+  if (error) return null;
+  const tem = new Set((data || []).map((x: any) => x.inscricao_id).filter(Boolean));
+  const faltam = pagosLista.filter((p) => !tem.has(p.id)).map((p) => p.nome);
+  const conta = new Map<string, number>();
+  for (const x of data || []) for (const v of x.respostas?.travas || []) conta.set(v, (conta.get(v) || 0) + 1);
+  const travas = [...conta.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${v}x ${k}`).join("\n");
+  const casos = (data || []).map((x: any) => `*${x.nome}* (${so(x.respostas?.empresa, 60)}): ${so(x.respostas?.resolver, 160)}`).join("\n\n");
+  return `*RESPOSTAS DO FORMULÁRIO DO EVENTO*\n\n${(data || []).length} responderam, ${faltam.length} de ${pagosLista.length} pagantes faltam${faltam.length ? `: ${faltam.join(", ")}` : ""}.`
+    + (travas ? `\n\n*Onde mais trava*\n${travas}` : "") + (casos ? `\n\n*O que cada um quer resolver*\n\n${casos}` : "") + `\n\nTudo completo no painel, aba Respostas: ${SITE}/#/crm/mini-eventos`;
 }
 
 async function status(sb: SB, body: Record<string, unknown>) {
@@ -818,6 +940,8 @@ Deno.serve(async (req) => {
       case "visita": return await visita(sb, body, req.headers.get("user-agent") || "");
       case "checkout": return await checkout(sb, body);
       case "status": return await status(sb, body);
+      case "preparo_abrir": return await preparoAbrir(sb, body);
+      case "preparo_salvar": return await preparoSalvar(sb, body);
       case "conferir": return await conferirPendentes(sb);
       case "simular_trilhas": {
         // só mostra o que sairia em tal dia e hora; não envia nada. Exige a chave de serviço do projeto.
