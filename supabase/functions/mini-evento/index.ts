@@ -413,11 +413,24 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
 }
 
 /** Confere a cobrança no Asaas. Pago: marca a inscrição (uma vez só), anda o lead, etiqueta e avisa. */
+/** Contas a Receber já baixado. A função do banco é idempotente; se falhar aqui, a próxima rodada do cron tenta de novo. */
+async function lancarFinanceiro(sb: SB, id: string): Promise<boolean> {
+  const { data, error } = await sb.rpc("miniev_lancar_financeiro", { p_inscricao: id });
+  if (error || !data?.ok) console.error("[mini-evento] financeiro", id, error || data);
+  return !error && !!data?.ok;
+}
+async function financeiroPendente(sb: SB) {
+  const { data } = await sb.from("miniev_inscricoes").select("id").eq("status", "pago").is("receivable_id", null).not("pago_ref", "is", null).limit(20);
+  let lancados = 0;
+  for (const x of data || []) if (await lancarFinanceiro(sb, x.id)) lancados++;
+  return { pendentes: (data || []).length, lancados };
+}
+
 async function conferir(sb: SB, i: any): Promise<string> {
   if (i.status === "pago") return "pago";
   if (!i.asaas_payment_id && !i.mp_preference_id) return i.status;
   // p = como foi pago: Pix (Asaas da UNV) ou cartão (Mercado Pago da Yasmim)
-  let p: { billingType: string; ref: string; provider: string } | null = null;
+  let p: { billingType: string; ref: string; provider: string; taxa?: number } | null = null;
   if (i.asaas_payment_id) {
     const a = await asaas(`/payments/${i.asaas_payment_id}`);
     if (["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"].includes(a.status)) p = { billingType: "PIX", ref: i.asaas_payment_id, provider: "asaas" };
@@ -426,11 +439,14 @@ async function conferir(sb: SB, i: any): Promise<string> {
     try {
       const b = await mp(`/v1/payments/search?external_reference=${encodeURIComponent(`miniev:${i.id}`)}&sort=date_created&criteria=desc&limit=10`);
       const ok = (b?.results || []).find((x: any) => x.status === "approved");
-      if (ok) p = { billingType: "CREDIT_CARD", ref: String(ok.id), provider: "mercadopago_yas" };
+      if (ok) {
+        const liquido = Number(ok.transaction_details?.net_received_amount) || 0;
+        p = { billingType: "CREDIT_CARD", ref: String(ok.id), provider: "mercadopago_yas", taxa: liquido > 0 ? Math.max(0, i.valor_cents - Math.round(liquido * 100)) : 0 };
+      }
     } catch (e) { console.error("[mini-evento] conferir cartão", e); }
   }
   if (!p) return "checkout";
-  const { data: trava } = await sb.from("miniev_inscricoes").update({ status: "pago", pago_em: new Date().toISOString() })
+  const { data: trava } = await sb.from("miniev_inscricoes").update({ status: "pago", pago_em: new Date().toISOString(), pago_via: p.provider, pago_ref: p.ref, taxa_cents: p.taxa || 0 })
     .eq("id", i.id).eq("status", "checkout").select("id");
   if (!trava?.length) return "pago";
   await sb.from("miniev_eventos").insert({ turma_id: i.turma_id, tipo: "ingresso_pago", lead_id: i.lead_id, inscricao_id: i.id, dados: { valor: i.valor_cents / 100, forma: p.billingType } });
@@ -449,6 +465,7 @@ async function conferir(sb: SB, i: any): Promise<string> {
       url: p.provider === "asaas" ? i.invoice_url : i.cartao_url, status: "paid", payer_email: i.email, paid_at: new Date().toISOString(), billing_type: p.billingType === "CREDIT_CARD" ? "CREDIT_CARD" : "PIX",
     }).then((r: any) => { if (r.error) console.error("[mini-evento] lead_payment", r.error); });
   }
+  await lancarFinanceiro(sb, i.id);
   // confirmação pro próprio lead, pelo mesmo número
   try {
     const { data: tt } = await sb.from("miniev_turmas").select("data_evento, horario, cidade, local_nome, endereco, mapa_url, grupo_whatsapp").eq("id", i.turma_id).maybeSingle();
@@ -935,6 +952,8 @@ async function conferirPendentes(sb: SB) {
   for (const i of data || []) {
     try { if (await conferir(sb, i) === "pago") n++; } catch (e) { console.error("[mini-evento] conferir", i.id, e); }
   }
+  let financeiro: unknown = null;
+  try { financeiro = await financeiroPendente(sb); } catch (e) { console.error("[mini-evento] financeiro", e); }
   let whatsapp: any = null, trilha: unknown = null;
   try { whatsapp = await abordarNovos(sb); } catch (e) { console.error("[mini-evento] abordar", e); whatsapp = { erro: String((e as Error).message || e).slice(0, 160) }; }
   try { trilha = await trilhas(sb, Math.max(0, MAX_POR_RODADA - (whatsapp?.enviados || 0))); } catch (e) { console.error("[mini-evento] trilhas", e); trilha = { erro: String((e as Error).message || e).slice(0, 160) }; }
@@ -942,7 +961,7 @@ async function conferirPendentes(sb: SB) {
   try { compras = await comprasNoMeta(sb); } catch (e) { console.error("[mini-evento] compras", e); compras = { erro: String((e as Error).message || e).slice(0, 160) }; }
   let meta: unknown = null;
   try { meta = await metaVivo(sb); } catch (e) { console.error("[mini-evento] meta", e); meta = { erro: String((e as Error).message || e).slice(0, 200) }; }
-  return json({ conferidos: (data || []).length, pagos: n, whatsapp, trilha, compras, meta });
+  return json({ conferidos: (data || []).length, pagos: n, financeiro, whatsapp, trilha, compras, meta });
 }
 
 Deno.serve(async (req) => {
