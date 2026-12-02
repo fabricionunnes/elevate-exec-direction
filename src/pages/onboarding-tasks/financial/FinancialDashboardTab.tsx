@@ -89,6 +89,10 @@ const Section = ({ title, icon: Icon }: { title: string; icon: React.ElementType
   </div>
 );
 
+// O que ainda falta pagar, em centavos. Conta parcial entra pelo saldo, nunca pelo valor cheio
+// (Fabrício, 02/12/2026: boleto de 953,93 com 800 pagos aparecia inteiro como vencido).
+const saldoPagavel = (p: any) => Math.max(0, Math.round(((Number(p.amount) || 0) - (Number(p.paid_amount) || 0)) * 100));
+
 export default function FinancialDashboardTab({ invoices, payables, banks, charges = [], formatCurrency, formatCurrencyCents, hasPerm }: Props) {
   const canSeePayables = !hasPerm || hasPerm("fin_payables_view");
   const canSeeBanks = !hasPerm || hasPerm("fin_bank_balances");
@@ -154,7 +158,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
     const despesaPaga = paidPayablesInMonth.reduce((s: number, p: any) => s + (p.paid_amount || p.amount || 0) * 100, 0);
     // parcial entra pelo saldo, não pelo valor cheio (ex: pró-labore de 30k com 7,3k pago)
     const despesaPendente = monthPayables.filter((p: any) => p.status !== "paid" && p.status !== "cancelled")
-      .reduce((s: number, p: any) => s + Math.max(0, ((p.amount || 0) - (p.paid_amount || 0)) * 100), 0);
+      .reduce((s: number, p: any) => s + saldoPagavel(p), 0);
     const totalBancos = banks.reduce((s: number, b: any) => s + (b.current_balance_cents || 0), 0);
     const resultado = receitaRecebida - despesaPaga;
     return { receitaRecebida, receitaPendente, despesaPaga, despesaPendente, totalBancos, resultado, paidInMonth, paidPayablesInMonth };
@@ -179,12 +183,12 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
 
   const payablesOverduePeriod = useMemo(() => {
     const overdue = monthPayables.filter((p: any) => p.status !== "paid" && p.status !== "cancelled" && p.due_date && p.due_date < todayStr);
-    return { count: overdue.length, value: overdue.reduce((s: number, p: any) => s + ((p.amount || 0) * 100), 0), list: overdue };
+    return { count: overdue.length, value: overdue.reduce((s: number, p: any) => s + saldoPagavel(p), 0), list: overdue };
   }, [monthPayables, todayStr]);
 
   const payablesOverdueGeral = useMemo(() => {
     const allOverdue = payables.filter((p: any) => p.status !== "paid" && p.status !== "cancelled" && p.due_date && p.due_date < todayStr);
-    return { count: allOverdue.length, value: allOverdue.reduce((s: number, p: any) => s + ((p.amount || 0) * 100), 0), list: allOverdue };
+    return { count: allOverdue.length, value: allOverdue.reduce((s: number, p: any) => s + saldoPagavel(p), 0), list: allOverdue };
   }, [payables, todayStr]);
 
   // Só contratos recorrentes de verdade (avulsas de 1 fatura fora)
@@ -416,7 +420,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
   };
 
   const sumCents = (items: any[]) => items.reduce((s: number, i: any) => s + (i.amount_cents || 0), 0);
-  const sumPayable = (items: any[]) => items.reduce((s: number, p: any) => s + ((p.amount || 0) * 100), 0);
+  const sumPayable = (items: any[]) => items.reduce((s: number, p: any) => s + saldoPagavel(p), 0);
 
   const inadColor = (pct: number) => pct > 10 ? "text-destructive" : pct > 5 ? "text-amber-500" : "text-emerald-600";
 
@@ -872,6 +876,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
         title={detailDialog.title}
         items={detailDialog.items}
         type={detailDialog.type}
+        emAberto={!/^(Receita Recebida|Despesas Pagas|Vendas Novas)/.test(detailDialog.title)}
         formatCurrencyCents={formatCurrencyCents}
         formatCurrency={formatCurrency}
       />
