@@ -3774,6 +3774,18 @@ Deno.serve(async (req)=>{
           const nomeLead = (()=>{ const n = String(cv.contact?.name || "").trim(); return n && !/^@?[\d\s()+-]+$/.test(n) && !n.startsWith("@") ? n.split(" ")[0] : ""; })();
           const oi = nomeLead ? `${nomeLead}, ` : "";
           const salvarConf = (patch)=>supabase.from("crm_activities").update({ automation_config: { ...cfgAtual, confirmacao_ia: { ...conf, ...patch } } }).eq("id", ru.id);
+          // 02/12/2026: o número oficial só entrega texto livre até 24 h depois da última mensagem do lead. Fora disso a Meta
+          // aceita o envio e descarta depois, sem erro aqui. Resultado: o agente cancelava a reunião de quem nunca recebeu a pergunta.
+          const oficialC = !isBIG && !cv.instance_id && !!cv.official_instance_id;
+          const falouNas24hAntes = async (convId, quandoMs)=>{
+            const { count, error } = await supabase.from("crm_whatsapp_messages").select("id", { count: "exact", head: true }).eq("conversation_id", convId).eq("direction", "inbound").gte("created_at", new Date(quandoMs - 24 * 3600000 + 120000).toISOString()).lte("created_at", new Date(quandoMs).toISOString());
+            return !error && (count || 0) > 0;
+          };
+          if (oficialC && !(await falouNas24hAntes(cv.id, agoraC))) {
+            silencio.push(`confirmação ${etapa} ${ru.id}: janela de 24 h da Meta fechada, não enviada`);
+            if (!body0.dry_run) await salvarConf({ [`${etapa}_erro`]: new Date().toISOString(), [`${etapa}_motivo`]: "janela de 24 h da Meta fechada" });
+            continue;
+          }
           let liberar = false;
           let texto;
           if (etapa === "vespera") {
@@ -3783,6 +3795,16 @@ Deno.serve(async (req)=>{
             if (conf.vespera_at && agoraC - Date.parse(conf.vespera_at) >= 3 * 3600000) {
               const { count: respostas } = await supabase.from(msgTable).select("id", { count: "exact", head: true }).eq("conversation_id", cv.id).eq("direction", "inbound").gte(tsCol, conf.vespera_at);
               if (!(respostas || 0)) liberar = true;
+              // só libera se a pergunta da véspera chegou e o lead não respondeu em NENHUMA conversa dele
+              if (liberar && !isBIG) {
+                const { data: convsL, error: errL } = await supabase.from("crm_whatsapp_conversations").select("id, official_instance_id").eq("lead_id", ru.lead_id).limit(20);
+                const idsL = (convsL || []).map((c)=>c.id);
+                const { data: msgsL, error: errM } = idsL.length ? await supabase.from("crm_whatsapp_messages").select("conversation_id, direction, status, content, created_at").in("conversation_id", idsL).gte("created_at", new Date(Date.parse(conf.vespera_at) - 60000).toISOString()).order("created_at").limit(200) : { data: [], error: null };
+                const pergunta = (msgsL || []).find((m)=>m.direction === "outbound" && String(m.content || "").includes("passando pra confirmar nossa reunião"));
+                const respondeuOutra = (msgsL || []).some((m)=>m.direction === "inbound" && Date.parse(m.created_at) >= Date.parse(conf.vespera_at));
+                const perguntaOficial = !!pergunta && !!(convsL || []).find((c)=>c.id === pergunta.conversation_id)?.official_instance_id;
+                if (errL || errM || !pergunta || pergunta.status === "failed" || respondeuOutra || perguntaOficial && !(await falouNas24hAntes(pergunta.conversation_id, Date.parse(pergunta.created_at)))) liberar = false;
+              }
             }
             texto = liberar ? `${oi}como não tive seu retorno, liberei o horário das ${hhmm} com ${closer} pra outra pessoa. Quando quiser retomar, me chama por aqui que eu vejo o próximo horário livre.` : `${oi}sua reunião com ${closer} é daqui a 1 hora, às ${hhmm}.${ru.meeting_link ? ` Link: ${ru.meeting_link}` : ""} Entra uns minutinhos antes que ele já vai estar te esperando.`;
           }
