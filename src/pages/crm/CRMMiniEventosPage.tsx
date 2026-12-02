@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCRMContext } from "./CRMLayout";
 import FunilDesenho from "./miniEventos/FunilDesenho";
 import Playbook from "./miniEventos/Playbook";
+import Respostas from "./miniEventos/Respostas";
 import Campeoes, { type PaginaPainel } from "./miniEventos/Campeoes";
 
 // As tabelas e funções miniev_* ainda não estão nos tipos gerados
@@ -42,6 +43,7 @@ const DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const TIPO: Record<string, string> = {
   captura_vista: "abriu a página de captura", lead_criado: "deixou o contato na captura", form_completo: "completou o formulário", whatsapp_trilha: "recebeu mensagem no WhatsApp",
   pagina_vista: "abriu a página de venda", checkout_iniciado: "abriu o checkout", ingresso_pago: "pagou o ingresso",
+  preparo_respondido: "respondeu o formulário do evento", whatsapp_unica: "mensagem automática da turma",
   presenca: "chegou no evento", presenca_desfeita: "presença desmarcada",
 };
 const tempo = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}` : `${Math.floor(min / 1440)} d`);
@@ -76,7 +78,7 @@ const CRMMiniEventosPage = () => {
   const [erro, setErro] = useState<string | null>(null);
   const [pisca, setPisca] = useState(false);
   const [marcando, setMarcando] = useState<string | null>(null);
-  const [aba, setAba] = useState<"desenho" | "painel" | "playbook">("desenho");
+  const [aba, setAba] = useState<"desenho" | "painel" | "respostas" | "playbook">("desenho");
   const rodando = useRef(false);
 
   useEffect(() => {
@@ -212,7 +214,7 @@ const CRMMiniEventosPage = () => {
       )}
 
       <div className="flex flex-wrap gap-1.5">
-        {([["desenho", "Desenho do funil"], ["painel", "Painel ao vivo"], ["playbook", "Playbook completo"]] as const).map(([k, r]) => (
+        {([["desenho", "Desenho do funil"], ["painel", "Painel ao vivo"], ["respostas", "Respostas"], ["playbook", "Playbook completo"]] as const).map(([k, r]) => (
           <button key={k} onClick={() => setAba(k)} className={`rounded-lg px-4 py-2 text-sm font-extrabold uppercase tracking-wide transition-colors ${aba === k ? "bg-[#E91D2D] text-white" : "border bg-white text-[#082B48] hover:bg-slate-100"}`}>{r}</button>
         ))}
       </div>
@@ -227,6 +229,7 @@ const CRMMiniEventosPage = () => {
           conjuntos: c.promessas.length, anuncios: p.anuncios.length, dias: c.dias, maxDia: c.maxDia,
         }} />
       )}
+      {aba === "respostas" && <Respostas turmaId={p.turma.id} inscritos={p.inscritos} />}
       {aba === "playbook" && <Playbook />}
 
       {aba === "painel" && (<>

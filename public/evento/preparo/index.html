@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formulário do evento · Fabrício Nunnes</title>
+<meta name="description" content="Responda em 5 minutos. O conteúdo do dia 10/12 é montado em cima do seu caso.">
+<meta property="og:title" content="Formulário do evento · Fabrício Nunnes">
+<meta property="og:description" content="Responda em 5 minutos. O conteúdo do dia é montado em cima do seu caso.">
+<meta property="og:image" content="https://unvholdings.com.br/evento/og.jpg">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#082B48">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="/evento/evento.css?v=20261202a">
+<style>
+body{ background:#082B48; color:var(--ink); }
+.topo{ background:#fff; } .topo .wrap{ padding-top:8px; padding-bottom:8px; } .topo img{ height:46px; width:auto; }
+.abre{ color:#fff; max-width:720px; margin:0 auto; padding:34px 20px 22px; }
+.abre h1{ font-size:clamp(38px,8vw,60px); margin:0 0 12px; color:#fff; } .abre p{ margin:0; color:#cfdae6; font-size:17px; }
+.folha{ background:#fff; max-width:720px; margin:0 auto 46px; padding:30px 28px; border-radius:16px; }
+@media (max-width:760px){ .folha{ border-radius:0; margin-bottom:0; padding:26px 18px 34px; } }
+.folha h2{ font-size:30px; color:var(--navy); margin:34px 0 14px; padding-top:26px; border-top:1px solid #dfe6ee; } .folha h2.um{ margin-top:0; padding-top:0; border:0; }
+.q{ margin:0 0 20px; padding:0; border:0; min-width:0; } .q > label, .q legend{ display:block; font-size:15.5px; font-weight:700; color:var(--navy); margin-bottom:7px; padding:0; }
+.q small{ display:block; font-weight:400; color:var(--mut); font-size:13.5px; margin-top:2px; }
+.q input[type=text], .q input[type=tel], textarea{ font:inherit; font-size:16px; width:100%; box-sizing:border-box; padding:13px 14px; border:1.5px solid #c7d1dc; border-radius:10px; outline:none; background:#fff; color:var(--ink); }
+textarea{ resize:vertical; min-height:92px; } .q input:focus, textarea:focus{ border-color:var(--navy); box-shadow:0 0 0 3px rgba(8,43,72,.12); }
+.dois{ display:grid; grid-template-columns:1fr 1fr; gap:0 14px; } @media (max-width:520px){ .dois{ grid-template-columns:1fr; } }
+.chips{ display:flex; flex-wrap:wrap; gap:8px; } .chips label{ position:relative; border:1.5px solid #c7d1dc; border-radius:10px; padding:11px 14px; font-weight:700; font-size:15px; cursor:pointer; color:var(--navy); }
+.chips input{ position:absolute; opacity:0; } .chips label:has(input:checked){ background:var(--navy); border-color:var(--navy); color:#fff; } .chips label:has(input:focus-visible){ box-shadow:0 0 0 3px rgba(8,43,72,.25); }
+.folha .btn{ width:100%; margin-top:8px; } .mel{ position:absolute; left:-9999px; } #ok{ display:none; outline:none; } #ok h2{ margin:0 0 10px; padding:0; border:0; font-size:40px; }
+</style>
+</head>
+<body>
+<header class="topo"><div class="wrap">
+  <img src="/evento/logo-unv-holdings.webp" alt="UNV Holdings" width="165" height="125">
+  <div class="info"><span data-t="semanaCap">Quinta-feira</span>, <span data-t="data">10/12</span> · <span data-t="horario">14h às 21h</span><br><span data-t="cidade">Alphaville, Nova Lima</span></div>
+</div></header>
+<div class="abre"><h1>O conteúdo do dia sai das suas respostas</h1><p id="intro">Leva uns 5 minutos. Se não souber um número exato, coloque o aproximado. Só o Fabrício e a equipe dele veem o que você escrever aqui.</p></div>
+
+<main class="folha">
+<form id="f" novalidate>
+  <h2 class="um">Você e a empresa</h2>
+  <div class="dois">
+    <div class="q"><label for="nome">Seu nome completo *</label><input type="text" id="nome" autocomplete="name" maxlength="120"></div>
+    <div class="q"><label for="telefone">WhatsApp usado na compra *</label><input type="tel" id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999"></div>
+  </div>
+  <div class="q"><label for="empresa">Qual é a sua empresa e o que ela vende? *</label><input type="text" id="empresa" maxlength="300"></div>
+
+  <h2>Os números de hoje</h2>
+  <div class="dois">
+    <div class="q"><label for="faturamento">Faturamento médio por mês *</label><input type="text" id="faturamento" maxlength="60" placeholder="Ex.: R$ 120 mil"></div>
+    <div class="q"><label for="meta">Quanto quer faturar por mês em 2027?</label><input type="text" id="meta" maxlength="60" placeholder="Ex.: R$ 200 mil"></div>
+    <div class="q"><label for="ticket">Ticket médio</label><input type="text" id="ticket" maxlength="60" placeholder="Ex.: R$ 1.500"></div>
+    <div class="q"><label for="leads">Contatos novos por mês</label><input type="text" id="leads" maxlength="60" placeholder="Ex.: 80, ou não sei"></div>
+    <div class="q"><label for="vendas">Vendas por mês</label><input type="text" id="vendas" maxlength="60" placeholder="Ex.: 25"></div>
+    <div class="q"><label for="time">Quem vende hoje?</label><input type="text" id="time" maxlength="300" placeholder="Ex.: eu e 2 vendedores"></div>
+  </div>
+
+  <h2>Como funciona o comercial</h2>
+  <fieldset class="q"><legend>De onde vêm seus clientes? <small>Marque quantos quiser</small></legend><div class="chips" id="canais"></div></fieldset>
+  <fieldset class="q"><legend>Onde você controla os clientes?</legend><div class="chips" id="controle"></div></fieldset>
+  <fieldset class="q"><legend>Você usa IA no comercial?</legend><div class="chips" id="ia"></div></fieldset>
+  <fieldset class="q"><legend>Onde mais trava? * <small>Escolha até 3</small></legend><div class="chips" id="travas"></div></fieldset>
+
+  <h2>O que você quer levar</h2>
+  <div class="q"><label for="resolver">Se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria? *</label><textarea id="resolver" maxlength="800"></textarea></div>
+  <div class="q"><label for="tentou">O que você já tentou e não funcionou?</label><textarea id="tentou" maxlength="800"></textarea></div>
+  <div class="q"><label for="pergunta">Que pergunta você quer que o Fabrício responda ao vivo?</label><textarea id="pergunta" maxlength="800"></textarea></div>
+  <div class="mel" aria-hidden="true"><input id="site" tabindex="-1" autocomplete="off"></div>
+  <button class="btn" id="b" type="submit">Enviar respostas</button>
+  <p class="erro" id="e" role="alert"></p>
+</form>
+<div id="ok" tabindex="-1"><h2>Respostas recebidas</h2><p>Valeu. O Fabrício vai usar isso pra montar o dia. Agora manda um OK no grupo da turma.</p><p>Se lembrar de mais alguma coisa, é só abrir este link e enviar de novo: vale a última resposta.</p></div>
+</main>
+
+<script src="/evento/evento.js?v=20261202a"></script>
+<script>
+(function(){
+"use strict";
+var M = window.MiniEvento, I = M.qp("i") || "", CAMPOS = ["empresa","faturamento","meta","ticket","leads","vendas","time","resolver","tentou","pergunta"];
+function $(id){ return document.getElementById(id); }
+/* opções iguais às da função mini-evento (TRAVAS e CANAIS): mudar nos dois lugares */
+var OPC = {
+  canais:["checkbox",["Indicação","Tráfego pago","Instagram orgânico","Prospecção ativa","Loja ou ponto físico","Parceiros","Outro"]],
+  controle:["radio",["Em lugar nenhum","No WhatsApp","Em planilha","Em um CRM"]],
+  ia:["radio",["Ainda não","Testando","Uso todo dia"]],
+  travas:["checkbox",["Gerar mais leads","Responder o lead rápido","Converter mais","Fazer follow-up","Aumentar o ticket","Contratar e treinar vendedor","Cobrar e gerir o time","Depende tudo de mim","Não meço os números"]]
+};
+Object.keys(OPC).forEach(function(k){ $(k).innerHTML = OPC[k][1].map(function(o){ return '<label><input type="' + OPC[k][0] + '" name="' + k + '" value="' + M.esc(o) + '"><span>' + M.esc(o) + "</span></label>"; }).join(""); });
+function marcados(k){ return Array.prototype.map.call(document.querySelectorAll('input[name="' + k + '"]:checked'), function(x){ return x.value; }); }
+$("travas").addEventListener("change", function(ev){ if(marcados("travas").length > 3){ ev.target.checked = false; $("e").textContent = ""; ev.target.blur(); } });
+function mTel(v){ var d = v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"").slice(0,11); if(d.length <= 2) return d; if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2); if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6); return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7); }
+$("telefone").addEventListener("input", function(){ this.value = mTel(this.value); });
+
+/* rascunho no aparelho, pra não perder nada se a pessoa sair no meio */
+var RASC = "unv_miniev_preparo" + (I ? "_" + I : "");
+function junta(){ var o = { nome:$("nome").value, telefone:$("telefone").value }; CAMPOS.forEach(function(c){ o[c] = $(c).value; }); o.canais = marcados("canais"); o.travas = marcados("travas"); o.controle = marcados("controle")[0] || ""; o.ia = marcados("ia")[0] || ""; return o; }
+function poe(o){ if(!o) return; ["nome","telefone"].concat(CAMPOS).forEach(function(c){ if(o[c]) $(c).value = c === "telefone" ? mTel(o[c]) : o[c]; });
+  Object.keys(OPC).forEach(function(k){ var v = [].concat(o[k] || []); if(v.length) Array.prototype.forEach.call(document.querySelectorAll('input[name="' + k + '"]'), function(x){ x.checked = v.indexOf(x.value) >= 0; }); }); }
+var rasc = null; try { rasc = JSON.parse(localStorage.getItem(RASC) || "null"); } catch(e){}
+var L = M.leadSalvo(); if(L) poe({ nome:L.nome, telefone:L.telefone }); poe(rasc);
+$("f").addEventListener("input", function(){ try { localStorage.setItem(RASC, JSON.stringify(junta())); } catch(e){} });
+
+M.api({ action:"turma", slug:M.slug() }).then(function(d){ M.preencher(d.turma); }).catch(function(){});
+if(I) M.api({ action:"preparo_abrir", i:I }).then(function(d){
+  if(!rasc) { poe({ nome:d.nome, telefone:d.telefone }); poe(d.respostas); }
+  if(d.respostas) $("intro").textContent = "Você já respondeu. Se quiser, ajuste e envie de novo: vale a última resposta.";
+}).catch(function(){ I = ""; });
+
+var ERROS = { nome:"Digite seu nome.", telefone_invalido:"Confira o WhatsApp com DDD.", faltam_respostas:"Faltam respostas marcadas com *.", encerrado:"O evento já aconteceu, o formulário está fechado." };
+$("f").addEventListener("submit", function(ev){
+  ev.preventDefault(); $("e").textContent = "";
+  var o = junta();
+  var falta = [["nome","Digite seu nome."],["telefone","Confira o WhatsApp com DDD."],["empresa","Conte qual é a empresa e o que ela vende."],["faturamento","Coloque o faturamento médio, mesmo aproximado."],["travas","Marque onde mais trava."],["resolver","Conte o que você quer resolver nesse dia."]].filter(function(x){ var v = o[x[0]]; return x[0] === "telefone" ? v.replace(/\D/g,"").length < 10 : !(v.length && String(v).trim()); })[0];
+  if(falta){ $("e").textContent = falta[1]; var el = $(falta[0]); el.scrollIntoView({ block:"center" }); if(el.focus) el.focus({ preventScroll:true }); return; }
+  var b = $("b"); b.disabled = true; b.textContent = "Enviando...";
+  o.action = "preparo_salvar"; o.slug = M.slug(); o.i = I; o.site = $("site").value;
+  M.api(o).then(function(){ try { localStorage.removeItem(RASC); } catch(e){} $("f").style.display = "none"; $("ok").style.display = "block"; $("ok").focus(); window.scrollTo(0,0); })
+    .catch(function(e){ $("e").textContent = ERROS[e.code] || "Não enviou agora. Suas respostas estão salvas neste aparelho, tente de novo em instantes."; b.disabled = false; b.textContent = "Enviar respostas"; });
+});
+})();
+</script>
+</body>
+</html>
