@@ -78,6 +78,28 @@ interface LinhaComissao {
   peso: number | null;
   percentual_venda: number | null;
   percentual_venda_unica: number | null;
+  taxa_cents?: number | null;
+  taxas?: number | null;
+}
+
+// Extra que o cliente paga quando bate a meta da regra dele
+interface TaxaSucesso {
+  run_id: string;
+  consultant_id: string;
+  consultant_name: string;
+  company_name: string;
+  competencia: string;
+  meta: number | null;
+  realizado: number | null;
+  pct: number | null;
+  faixa: number | null;
+  valor_cents: number;
+  vencimento: string;
+  pago_em: string | null;
+  situacao: string;
+  percentual: number;
+  comissao_cents: number;
+  conta_no_mes: boolean;
 }
 
 interface Config {
@@ -171,6 +193,7 @@ export default function CarteiraConsultorPage() {
   const [linhasTroca, setLinhasTroca] = useState<LinhaCarteira[]>([]);
   const [historico, setHistorico] = useState<LinhaHistorico[]>([]);
   const [comissao, setComissao] = useState<LinhaComissao[]>([]);
+  const [taxas, setTaxas] = useState<TaxaSucesso[]>([]);
   const [erroComissao, setErroComissao] = useState<string | null>(null);
   const [configs, setConfigs] = useState<Record<string, Config>>({});
   const [editando, setEditando] = useState<string | null>(null);
@@ -216,14 +239,17 @@ export default function CarteiraConsultorPage() {
     (async () => {
       setCarregando(true);
       const alvo = consultor || null;
-      const [carteira, hist, com, ana] = await Promise.all([
+      const [carteira, hist, com, ana, tax] = await Promise.all([
         supabase.rpc("carteira_consultores", { p_consultant_id: alvo }),
         supabase.rpc("carteira_consultores_historico", { p_consultant_id: alvo, p_meses: 12 }),
         supabase.rpc("carteira_comissao_resumo", { p_consultant_id: alvo }),
         (supabase as any).rpc("carteira_analise", { p_consultant_id: alvo }),
+        (supabase as any).rpc("carteira_taxa_sucesso", { p_consultant_id: alvo }),
       ]);
       if (cancelado) return;
       if (ana.error) console.error("carteira_analise", ana.error);
+      if (tax.error) console.error("carteira_taxa_sucesso", tax.error);
+      setTaxas((tax.data || []) as TaxaSucesso[]);
       setAnalise((ana.data || []) as LinhaAnalise[]);
       setFocoEmpresa(null);
       if (carteira.error) console.error("carteira_consultores", carteira.error);
@@ -935,6 +961,7 @@ export default function CarteiraConsultorPage() {
                     "Piso",
                     "Entrega",
                     "Venda",
+                    "Meta batida",
                     "Comissão do mês",
                     "Peso",
                     ...(isMaster ? [""] : []),
@@ -974,6 +1001,14 @@ export default function CarteiraConsultorPage() {
                     ) : (
                       <Nd />
                     ),
+                    Number(c.taxa_cents) > 0 ? (
+                      <span>
+                        {brlFull(Number(c.taxa_cents) / 100)}
+                        <i className="tag pos"> {plural(Number(c.taxas), "cliente", "clientes")}</i>
+                      </span>
+                    ) : (
+                      <Nd />
+                    ),
                     <b className="pos">{brlFull(Number(c.total_cents) / 100)}</b>,
                     c.peso == null ? <Nd /> : `${(Number(c.peso) * 100).toFixed(1)}%`,
                     ...(isMaster
@@ -986,6 +1021,43 @@ export default function CarteiraConsultorPage() {
                   ])}
                   vazio="Sem comissão calculada."
                 />
+                {taxas.length > 0 && (
+                  <div style={{ marginTop: 14 }}>
+                    <div className="nd" style={{ fontSize: 11, marginBottom: 6 }}>
+                      <b>Clientes que bateram a meta</b>
+                    </div>
+                    <Tabela
+                      cols={[
+                        { h: "Cliente", tl: true },
+                        "Consultor",
+                        "Mês da meta",
+                        "Atingiu",
+                        "Faixa do contrato",
+                        "Extra",
+                        "Situação",
+                        "Comissão",
+                      ]}
+                      rows={taxas.map((t) => [
+                        t.company_name,
+                        t.consultant_name,
+                        `${t.competencia.slice(5)}/${t.competencia.slice(0, 4)}`,
+                        t.pct == null ? <Nd /> : `${Number(t.pct).toFixed(0)}%`,
+                        t.faixa == null ? <Nd /> : `${Number(t.faixa).toFixed(0)}%`,
+                        brlFull(Number(t.valor_cents) / 100),
+                        <span className={t.situacao === "paga" ? "pos" : t.situacao === "vencida" ? "neg" : ""}>
+                          {t.situacao}{" "}
+                          {(t.pago_em || t.vencimento).slice(0, 10).split("-").reverse().slice(0, 2).join("/")}
+                        </span>,
+                        t.conta_no_mes ? (
+                          <b className="pos">{brlFull(Number(t.comissao_cents) / 100)}</b>
+                        ) : (
+                          <span className="nd">{brlFull(Number(t.comissao_cents) / 100)} quando pagar</span>
+                        ),
+                      ])}
+                      vazio="Nenhum cliente bateu a meta."
+                    />
+                  </div>
+                )}
                 <div className="nd" style={{ fontSize: 11, marginTop: 10, lineHeight: 1.6 }}>
                   <b>Entrega:</b> piso {brlFull(params?.piso ?? 0)} mais {params?.pct ?? 0}% da base
                   de quem é responsável pelo cliente.
@@ -1000,6 +1072,11 @@ export default function CarteiraConsultorPage() {
                   o cliente de saída não tiver cobrança no mês, não conta. Contrato com prazo
                   (trimestral, semestral, anual) para no fim do prazo e só volta quando a renovação
                   for lançada. Cliente que pediu e foi retido volta a valer cheio.
+                  <br />
+                  <b>Meta batida:</b> só nos clientes com taxa cadastrada. Quando o cliente atinge a
+                  faixa do contrato dele, que pode ser acima de 100%, e paga o extra, o mesmo
+                  percentual da entrega incide sobre o extra. Conta no mês do pagamento; pago no
+                  último dia do mês, entra no seguinte. Extra em atraso não desconta a base.
                   <br />
                   <b>Venda:</b> {params?.pctVenda ?? 0}% pra quem vendeu o serviço, por cima do
                   mesmo projeto e enquanto o cliente ficar. Não tira nada de quem entrega, os dois
