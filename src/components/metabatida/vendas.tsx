@@ -196,7 +196,7 @@ export function PainelDono({ meses, vendas, meta: metaPadrao, hoje, leadsNecessa
     ["Leads", m.leads ? String(m.leads) : "-", leadsNecessarios ? `Necessários: ${leadsNecessarios}` : "Lance os leads em Número"],
     ["Conversão", pc(m.vendas, m.leads), m.leads ? "Vendas sobre leads" : "Depende dos leads do mês"],
     ["Contra o mês anterior", variacao === null ? "-" : `${variacao > 0 ? "+" : ""}${variacao.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`, anterior?.faturamento ? `${nomeMes(anterior.mes)}: ${inteiro(anterior.faturamento)}${mes === mesHoje ? " (mês cheio)" : ""}` : "Sem resultado no mês anterior"],
-    ["Acumulado do ano", inteiro(acumulado), `${doAno.filter((x) => x.faturamento).length} meses com resultado`],
+    ["Acumulado do ano", inteiro(acumulado), `${doAno.filter((x) => x.faturamento).length} ${doAno.filter((x) => x.faturamento).length === 1 ? "mês" : "meses"} com resultado`],
     ["Meses com meta batida", String(batidos), `Em ${mes.slice(0, 4)}`],
   ];
 
@@ -222,7 +222,7 @@ export function PainelDono({ meses, vendas, meta: metaPadrao, hoje, leadsNecessa
           {meta > 0 && <div className="absolute left-0 right-0 border-t border-dashed border-[#F40505]" style={{ bottom: `${(meta / teto) * 124 + 20}px` }} />}
           {serie.map((s) => (
             <div key={s.mes} className="flex-1 min-w-0 flex flex-col items-center justify-end gap-1" title={`${nomeMes(s.mes)}: ${inteiro(s.valor)}`}>
-              <span className="text-[11px] text-slate-600 tabular-nums">{s.valor ? `${(s.valor / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}k` : "-"}</span>
+              <span className="text-[11px] text-slate-600 tabular-nums">{s.valor ? `${(s.valor / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}k` : "-"}</span>
               <div className="w-full max-w-[48px] bg-[#082B48] rounded-t" style={{ height: `${(s.valor / teto) * 124}px` }} />
               <span className="text-[11px] text-slate-500 h-4">{nomeMes(s.mes)}</span>
             </div>
