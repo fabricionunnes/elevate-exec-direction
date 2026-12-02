@@ -163,18 +163,18 @@ section.on{display:block}
   <!-- 2: ainda tem dúvida? -->
   <section id="vDuvida">
     <h1>Antes de fechar: <span class="r">ficou alguma dúvida?</span></h1>
-    <p class="sub">Se ficou, você marca agora uma conversa rápida com o Ricardo, do nosso time. Se está tudo claro, você já fecha e garante a condição de hoje.</p>
+    <p class="sub">Se ficou, você marca agora uma conversa rápida com o Fabrício, fundador da UNV. Se está tudo claro, você já fecha e garante a condição de hoje.</p>
     <div class="escolha">
       <button type="button" class="opcao forte" id="opFechar"><b>Não, quero fechar agora</b><span>Pix de R$ 2.000 da 1ª mensalidade, com débito automático nos meses seguintes.</span></button>
-      <button type="button" class="opcao" id="opDuvida"><b>Sim, quero tirar uma dúvida</b><span>Escolho um horário livre na agenda do Ricardo. São 30 minutos.</span></button>
+      <button type="button" class="opcao" id="opDuvida"><b>Sim, quero tirar uma dúvida</b><span>Escolho um horário livre na agenda do Fabrício. São 30 minutos.</span></button>
     </div>
   </section>
 
-  <!-- 3a: agenda do Ricardo -->
+  <!-- 3a: agenda do Fabrício -->
   <section id="vAgenda">
     <button type="button" class="voltar" id="voltarAgenda">← Voltar</button>
     <h1>Escolhe o <span class="r">melhor horário.</span></h1>
-    <p class="sub">Só aparecem horários livres de verdade na agenda do Ricardo. A reunião é online, pelo Google Meet, e dura 30 minutos.</p>
+    <p class="sub">Só aparecem horários livres de verdade na agenda do Fabrício. A reunião é online, pelo Google Meet, e dura 30 minutos.</p>
     <div class="card">
       <div class="carregando" id="agCarregando"><span class="spin"></span><span>Buscando os horários livres…</span></div>
       <div id="agConteudo" hidden>
@@ -192,7 +192,7 @@ section.on{display:block}
     <h1>Reunião <span class="r">marcada.</span></h1>
     <p class="sub" id="agTexto"></p>
     <a class="btn navy" id="agMeet" href="#" target="_blank" rel="noopener" hidden>Abrir o link da reunião</a>
-    <p class="hint">O Ricardo também te mandou a confirmação no WhatsApp.</p>
+    <p class="hint">O Fabrício também te mandou a confirmação no WhatsApp.</p>
   </section>
 
   <!-- 3b: Pix Automático -->
@@ -300,8 +300,8 @@ api({ action:"vagas" }).then(function(v){
   if(!ABERTO){
     $("encerrado").hidden = false;
     $("encerrado").textContent = v.no_prazo
-      ? "As 5 vagas da condição de hoje já foram preenchidas. Preenche os dados e marca uma conversa com o Ricardo, que ele te mostra o que dá pra fazer."
-      : "A condição do evento encerrou. Preenche os dados e marca uma conversa com o Ricardo.";
+      ? "As 5 vagas da condição de hoje já foram preenchidas. Preenche os dados e marca uma conversa com o Fabrício, que ele te mostra o que dá pra fazer."
+      : "A condição do evento encerrou. Preenche os dados e marca uma conversa com o Fabrício.";
     $("goDados").textContent = "Continuar e marcar conversa";
   }
 }).catch(function(){});
@@ -374,7 +374,7 @@ function abrirAgenda(aviso){
   api({ action:"horarios", id: ID }).then(function(d){
     $("agCarregando").hidden = true;
     AG.dias = d.dias || [];
-    if(!AG.dias.length){ $("errAgenda").textContent = "A agenda do Ricardo está cheia nos próximos dias. Ele te chama no WhatsApp pra combinar um horário."; return; }
+    if(!AG.dias.length){ $("errAgenda").textContent = "A agenda do Fabrício está cheia nos próximos dias. Ele te chama no WhatsApp pra combinar um horário."; return; }
     $("agConteudo").hidden = false;
     desenharDias(); escolherDia(0);
   }).catch(function(){
@@ -412,7 +412,7 @@ $("goAgendar").addEventListener("click", function(){
     guardar({ etapa: "agendado" });
     var q = d.quando || (AG.dia.rotulo + ", às " + AG.hora);
     if(d.ja_tinha){ try { q = new Date(d.scheduled_at).toLocaleString("pt-BR", { weekday:"long", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", timeZone:"America/Sao_Paulo" }); } catch(e){} }
-    $("agTexto").innerHTML = "Sua conversa com o Ricardo ficou pra <b>" + esc(q) + "</b>. Ele tira suas dúvidas e, se fizer sentido, você fecha ali mesmo.";
+    $("agTexto").innerHTML = "Sua conversa com o Fabrício ficou pra <b>" + esc(q) + "</b>. Ele tira suas dúvidas e, se fizer sentido, você fecha ali mesmo.";
     if(d.meeting_link){ $("agMeet").href = d.meeting_link; $("agMeet").hidden = false; }
     view("vAgendado");
   }).catch(function(e){
@@ -449,8 +449,8 @@ function gerarPix(retomando){
     if(retomando){ $("pixAntes").hidden = false; $("pixQr").hidden = true; }
     if(e.code === "vagas_esgotadas" || e.code === "prazo_encerrado"){
       ABERTO = false;
-      $("errPix").textContent = e.code === "vagas_esgotadas" ? "As 5 vagas de hoje acabaram de ser preenchidas. Marca uma conversa com o Ricardo." : "A condição do evento encerrou. Marca uma conversa com o Ricardo.";
-      $("goPix").textContent = "Marcar conversa com o Ricardo"; $("goPix").disabled = false;
+      $("errPix").textContent = e.code === "vagas_esgotadas" ? "As 5 vagas de hoje acabaram de ser preenchidas. Marca uma conversa com o Fabrício." : "A condição do evento encerrou. Marca uma conversa com o Fabrício.";
+      $("goPix").textContent = "Marcar conversa com o Fabrício"; $("goPix").disabled = false;
       SO_AGENDA = true;
       return;
     }
