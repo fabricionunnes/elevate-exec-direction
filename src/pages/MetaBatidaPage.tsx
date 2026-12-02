@@ -52,6 +52,9 @@ const MENU: { id: Tela; nome: string; Icone: typeof Target }[] = [
   { id: "plano", nome: "Plano", Icone: ListChecks },
 ];
 
+// Marca UNV: texto em Helvetica (o app usa serifa por padrão) e títulos em Bebas Neue.
+const FONTE = ".mb, .mb p, .mb span, .mb li, .mb button, .mb input, .mb textarea, .mb label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; } .mb h1, .mb h2 { font-family: 'Bebas Neue', sans-serif; letter-spacing: .01em; }";
+
 const titulo = { fontFamily: "'Bebas Neue', sans-serif" } as const;
 const num = (v: unknown) => {
   const s = String(v ?? "").trim().replace(/[^\d,.-]/g, "");
@@ -185,7 +188,8 @@ export default function MetaBatidaPage() {
   }
   if (!empresa) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
+      <div className="mb min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
+        <style>{FONTE}</style>
         <div className="space-y-3 max-w-sm">
           <h1 className="text-3xl uppercase text-[#082B48]" style={titulo}>Sem acesso à Meta Batida</h1>
           <p className="text-sm text-slate-600">O cérebro comercial fica disponível para empresas com a mentoria ativa.</p>
@@ -200,7 +204,8 @@ export default function MetaBatidaPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 md:flex">
+    <div className="mb min-h-screen bg-slate-50 md:flex">
+      <style>{FONTE}</style>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" />
       <aside className="bg-white border-b md:border-b-0 md:border-r border-slate-200 md:w-64 md:min-h-screen p-4 space-y-4 shrink-0">
         <img src="/images/meta-batida.png" alt="Mentoria Meta Batida" className="w-40 mx-auto md:w-full" />
