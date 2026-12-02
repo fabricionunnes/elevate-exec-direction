@@ -144,6 +144,7 @@ const OnboardingProductPage = lazy(() => import("./pages/OnboardingProductPage")
 const OnboardingTasksPage = lazy(() => import("./pages/onboarding-tasks/OnboardingTasksPage"));
 const OnboardingProjectPage = lazy(() => import("./pages/onboarding-tasks/OnboardingProjectPage"));
 const MetaBatidaPage = lazy(() => import("./pages/MetaBatidaPage"));
+const MetaBatidaHotseatPage = lazy(() => import("./pages/MetaBatidaHotseatPage"));
 const MetaBatidaGate = lazy(() => import("./components/metabatida/MetaBatidaGate"));
 const CommercialActionsDashboardPage = lazy(() => import("./pages/onboarding-tasks/CommercialActionsDashboardPage"));
 const OnboardingCompaniesPage = lazy(() => import("./pages/onboarding-tasks/OnboardingCompaniesPage"));
@@ -422,6 +423,7 @@ const AppShell = () => {
               <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/meta-batida" element={<MetaBatidaPage />} />
+            <Route path="/meta-batida/hotseat" element={<MetaBatidaHotseatPage />} />
             <Route path="/discador" element={<CRMDialerStandalonePage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/pedido-lead" element={<LeadRequestDecisionPage />} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { GraduationCap, LayoutDashboard, Building2, Target, BookOpen, ListChecks, Plus, Trash2, LogOut } from "lucide-react";
+import { GraduationCap, Mic, ClipboardList, LayoutDashboard, Building2, Target, BookOpen, ListChecks, Plus, Trash2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 const db = supabase as any;
 
 type Secao = "empresa" | "numero" | "playbook" | "plano";
-type Tela = "visao" | Secao;
+type Tela = "visao" | "hotseat" | Secao;
 type Mes = { mes: string; leads: string; vendas: string; faturamento: string };
 type Vendedor = { nome: string; vendas: string; faturamento: string };
 type Objecao = { objecao: string; resposta: string };
@@ -33,7 +33,7 @@ const CAMPOS_EMPRESA: [string, string, string][] = [
   ["concorrentes", "Concorrentes", "Quem disputa e como se posiciona"],
 ];
 
-const MODULOS = ["Cenário e resultado ideal", "Estrutura", "Captação", "Conversão", "Escala", "Revisão"];
+const MODULOS = ["Cenário e resultado ideal", "Estrutura", "Captação", "Conversão", "Escala", "Revisão", "Hotseat"];
 
 const PLANO_BASE: [number, string][] = [
   [0, "Levantar leads, conversão e ticket dos últimos 90 dias"], [0, "Calcular a meta do mês"], [0, "Chamar a lista de quem não fechou"],
@@ -50,6 +50,7 @@ const MENU: { id: Tela; nome: string; Icone: typeof Target }[] = [
   { id: "numero", nome: "Número", Icone: Target },
   { id: "playbook", nome: "Playbook", Icone: BookOpen },
   { id: "plano", nome: "Plano", Icone: ListChecks },
+  { id: "hotseat", nome: "Hotseat", Icone: Mic },
 ];
 
 // Marca UNV: texto em Helvetica (o app usa serifa por padrão) e títulos em Bebas Neue.
@@ -107,6 +108,8 @@ export default function MetaBatidaPage() {
   const [tela, setTela] = useState<Tela>("visao");
   const [versoes, setVersoes] = useState<{ id: string; dados: any; salvo_em: string }[] | null>(null);
 
+  const [equipe, setEquipe] = useState(false);
+  const [historico, setHistorico] = useState<any[]>([]);
   const pedida = params.get("empresa");
   const empresa = empresas?.find((e) => e.company_id === pedida) ?? empresas?.[0] ?? null;
   const id = empresa?.company_id ?? null;
@@ -121,6 +124,8 @@ export default function MetaBatidaPage() {
       const { data, error } = await db.rpc("mb_contexto");
       if (error) toast.error("Não foi possível abrir o cérebro comercial");
       setEmpresas(data ?? []);
+      const { data: daEquipe } = await db.rpc("mb_equipe");
+      setEquipe(!!daEquipe);
     })();
   }, [navigate]);
 
@@ -139,6 +144,17 @@ export default function MetaBatidaPage() {
     })();
     return () => { vivo = false; };
   }, [id]);
+
+  useEffect(() => {
+    setHistorico([]);
+    if (!id || !edita) return;
+    let vivo = true;
+    // Filtra pela empresa: a equipe enxerga todos os blocos no banco.
+    db.from("mb_hotseat_blocos").select("id, data, problema, numeros, orientacao, decisoes, passos").eq("company_id", id)
+      .not("publicado_em", "is", null).order("data", { ascending: false })
+      .then(({ data, error }: any) => { if (!vivo) return; if (error) toast.error("Erro ao carregar o histórico"); else setHistorico(data ?? []); });
+    return () => { vivo = false; };
+  }, [id, edita]);
 
   useEffect(() => {
     const avisa = (e: BeforeUnloadEvent) => { if (sujas.length) { e.preventDefault(); e.returnValue = ""; } };
@@ -219,6 +235,12 @@ export default function MetaBatidaPage() {
               <Icone className="h-4 w-4" />{nome}
             </button>
           ))}
+          {equipe && (
+            <button onClick={() => { if (sujas.length && !window.confirm("Há alterações sem salvar. Sair mesmo assim?")) return; navigate("/meta-batida/hotseat"); }}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-left text-slate-700 hover:bg-slate-100">
+              <ClipboardList className="h-4 w-4" />Registrar hotseat
+            </button>
+          )}
           <button onClick={() => navigate("/academy/tracks")} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-left text-slate-700 hover:bg-slate-100">
             <GraduationCap className="h-4 w-4" />Aulas
           </button>
@@ -355,6 +377,20 @@ export default function MetaBatidaPage() {
                     ))}
                   </Caixa>
                 )}
+              </>
+            )}
+
+            {atual === "hotseat" && (
+              <>
+                {historico.length === 0 && <p className="text-sm text-slate-500">Nenhum hotseat registrado para esta empresa ainda.</p>}
+                {historico.map((h) => (
+                  <Caixa key={h.id} nome={`Hotseat de ${h.data.split("-").reverse().join("/")}`}>
+                    {[["Problema levado", h.problema], ["Números", h.numeros], ["Orientação", h.orientacao], ["Decisões", h.decisoes]].filter(([, v]) => v).map(([r, v]) => (
+                      <div key={r}><p className="text-xs text-slate-500">{r}</p><p className="text-sm whitespace-pre-wrap">{v}</p></div>
+                    ))}
+                    {h.passos?.length > 0 && <ul className="text-sm list-disc pl-5">{h.passos.map((p: any, i: number) => <li key={i}>{p.acao}{p.prazo ? ` (até ${p.prazo.split("-").reverse().join("/")})` : ""}</li>)}</ul>}
+                  </Caixa>
+                ))}
               </>
             )}
 
