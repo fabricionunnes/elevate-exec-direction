@@ -176,12 +176,37 @@ async function reservaOpenAI(body) {
   return await reservaCompativel(body, "OpenAI", "https://api.openai.com/v1/chat/completions", OPENAI_RESERVA_KEY, OPENAI_MODELO, OPENAI_MODELO_LEVE)
     || await reservaCompativel(body, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", GEMINI_RESERVA_KEY, GEMINI_MODELO, GEMINI_MODELO_LEVE);
 }
+// CONSUMO (Fabrício, 02/12/2026: "ontem teve um gasto muito alto de tokens"): só a resposta principal entrava no
+// ai_usage_log; follow-up, toque e classificação ficavam de fora. Agora toda chamada é registrada (a principal
+// manda o cabeçalho x-unv-principal e se registra sozinha, com o nome do agente).
+// iaForaAte: todas as IAs recusaram. Follow-up e toque param a rodada; a resposta ao lead continua tentando.
+let iaForaAte = 0;
 globalThis.fetch = async (input, init)=>{
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
+  if (!String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
+  const resp = await chamarIA(input, init);
+  try {
+    if (!resp.ok) {
+      const t = await resp.clone().text();
+      if (reservaDeveAssumir(resp.status, t)) iaForaAte = Date.now() + 2 * 60_000;
+    } else {
+      iaForaAte = 0;
+      if (!init?.headers?.["x-unv-principal"]) {
+        const d = await resp.clone().json();
+        logUsoIA("crm-agent-respond (apoio)", d?.model || "?", d?.usage, { apoio: true });
+      }
+    }
+  } catch (_e) { /* medição nunca atrapalha a resposta */ }
+  return resp;
+};
+async function chamarIA(input, init) {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
   if ((!OPENAI_RESERVA_KEY && !GEMINI_RESERVA_KEY) || !String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
   let body = null;
   try { body = JSON.parse(String(init?.body ?? "")); } catch { return _fetchOriginal(input, init); }
+  let reservaTentada = false; // sem isto a reserva era chamada duas vezes na mesma pergunta e queimava a cota do Gemini
   if (Date.now() < anthropicForaAte) {
+    reservaTentada = true;
     const alt = await reservaOpenAI(body);
     if (alt) return alt;
   }
@@ -191,7 +216,7 @@ globalThis.fetch = async (input, init)=>{
   } catch (e) {
     console.error("[reserva-ia] Anthropic fora do ar", String(e?.message || e));
     anthropicForaAte = Date.now() + 60_000;
-    const alt = await reservaOpenAI(body);
+    const alt = reservaTentada ? null : await reservaOpenAI(body);
     if (alt) return alt;
     throw e;
   }
@@ -204,11 +229,11 @@ globalThis.fetch = async (input, init)=>{
     const semCredito = r.status === 400 || r.status === 402 || r.status === 401 || r.status === 403;
     anthropicForaAte = Date.now() + (semCredito ? 10 * 60_000 : 60_000);
     console.error("[reserva-ia] Anthropic recusou, indo para a reserva (OpenAI, depois Gemini)", r.status, txt.slice(0, 200));
-    const alt = await reservaOpenAI(body);
+    const alt = reservaTentada ? null : await reservaOpenAI(body);
     if (alt) return alt;
   }
   return new Response(txt, { status: r.status, statusText: r.statusText, headers: r.headers });
-};
+}
 const j = (b, s = 200)=>new Response(JSON.stringify(b), {
     status: s,
     headers: {
@@ -3534,6 +3559,7 @@ Deno.serve(async (req)=>{
       if (candErr) return j({ ok: false, error: candErr.message }, 500);
       const agentesT = new Map();
       for (const c of cands || []){
+        if (Date.now() < iaForaAte) { out.push("rodada interrompida: todas as IAs fora"); break; }
         const n = (Number(c.toques) || 0) + 1;
         // quem não pode receber fica registrado com o motivo, pra não voltar a cada rodada
         const pular = async (motivo)=>{
@@ -3946,6 +3972,7 @@ Deno.serve(async (req)=>{
             ascending: false
           }).limit(b.idsFixas ? 80 : 40);
           for (const cv of convs || []){
+            if (Date.now() < iaForaAte) break; // todas as IAs fora: não adianta insistir nesta rodada
             if (results.length >= (body0.dry_run && body0.previa ? 30 : 10)) break; // no máx 10 follow-ups por rodada
             // WhatsApp: nunca em grupo
             if (!isBIG) {
@@ -4071,7 +4098,23 @@ Deno.serve(async (req)=>{
               const { data: escF } = await supabase.from("crm_ai_agent_runs").select("id").eq("conversation_id", cv.id).eq("outcome", "sent_escuta").gt("created_at", String(lastInbound[tsCol] || "")).limit(1);
               if (escF?.length) continue;
             }
-            if (lastInbound && await leadRecusou(hm.slice(-8), leadNmFor(cv))) continue;
+            {
+              const ultimaTs = String(hm[hm.length - 1]?.[tsCol] || "");
+              if (ultimaTs) {
+                const { data: jaPulou } = await supabase.from("crm_ai_agent_runs").select("id")
+                  .eq("conversation_id", cv.id).eq("mode", "followup").like("outcome", "skip%")
+                  .gt("created_at", ultimaTs).limit(1);
+                if (jaPulou?.length) continue;
+              }
+            }
+            if (lastInbound && await leadRecusou(hm.slice(-8), leadNmFor(cv))) {
+              // fica registrado: antes a mesma pergunta ia pra IA de novo a cada 15 minutos, por dias
+              if (!body0.dry_run) await supabase.from("crm_ai_agent_runs").insert({
+                agent_id: agent.id, channel: b.channel, conversation_id: cv.id, mode: "followup",
+                outcome: "skip: lead recusou", reply: null,
+              }).then(()=>{}, ()=>{});
+              continue;
+            }
             // Lead calado há mais de um dia só recebe follow-up entre 11h e 16h (Brasília).
             // Medição 31/10/2026: o lote das 8h (fila da madrugada) com lead calado >1 dia
             // respondeu 6%; entre 11h e 16h, 32 a 35%. O passo não se perde, sai na janela.
@@ -4085,15 +4128,7 @@ Deno.serve(async (req)=>{
             // Conversa encerrada (09/11/2026, Fabrício: lead já estava no grupo da Black e levou follow-up
             // propondo conversa "amanhã de manhã ou à tarde"). Se a IA já decidiu SEM_FOLLOWUP depois da
             // última mensagem, não pergunta de novo a cada rodada.
-            {
-              const ultimaTs = String(hm[hm.length - 1]?.[tsCol] || "");
-              if (ultimaTs) {
-                const { data: jaPulou } = await supabase.from("crm_ai_agent_runs").select("id")
-                  .eq("conversation_id", cv.id).eq("mode", "followup").like("outcome", "skip%")
-                  .gt("created_at", ultimaTs).limit(1);
-                if (jaPulou?.length) continue;
-              }
-            }
+            // (a conferência do "skip" agora roda lá em cima, antes de qualquer chamada de IA)
             // monta prompt de reativação — tentativa N de M, com os follow-ups já
             // enviados listados pra IA NÃO repetir (o lead recebia a mesma pergunta
             // reescrita 5 vezes).
@@ -4965,7 +5000,9 @@ Deno.serve(async (req)=>{
       // resposta automática de ausência do WhatsApp Business não é o lead falando (caso Spaço Uniformes, 19/09)
       const RESPOSTA_AUTOMATICA_RE = /agradece(mos)?\s+(a\s+)?(sua|seu)\s+(mensagem|contato)|n[aã]o\s+estamos\s+dispon[ií]ve|retornaremos|responderemos\s+(assim|em breve|o mais)|hor[aá]rio\s+de\s+atendimento|mensagem\s+autom[aá]tica|fora\s+do\s+(nosso\s+)?hor[aá]rio/i;
       const negativaDeAgenda = !recusou && (PERGUNTA_DE_AGENDA_RE.test(ultimaNossa) || RESPOSTA_AUTOMATICA_RE.test(ultimaFala));
-      if (!recusou && !negativaDeAgenda && ultimaFala.length > 0 && ultimaFala.length <= 500 && NEGATIVA_SOLTA_RE.test(ultimaFala)) {
+      // quem veio de disparo passa pelo momentoDoLead logo abaixo, que já pega a recusa (uma chamada só)
+      const respondeuDisparo = !isIG && await veioDeDisparoRecente(supabase, conversation_id);
+      if (!recusou && !respondeuDisparo && !negativaDeAgenda && ultimaFala.length > 0 && ultimaFala.length <= 500 && NEGATIVA_SOLTA_RE.test(ultimaFala)) {
         recusou = await leadRecusou(msgs.slice(-8), leadNmFor(conv));
       }
       // CONTORNO DE OBJEÇÃO (Fabrício, 01/12/2026: "cliente disse que não quer e ele insistiu em agendar,
@@ -4989,7 +5026,6 @@ Deno.serve(async (req)=>{
       const RESTRICAO_DATA_RE = /(ess[ae]|est[ae]|ness[ae]|nest[ae])\s+semana\s+(n[aã]o|t[aá]\s+(dif[ií]cil|complicad)|fica\s+dif[ií]cil)|semana\s+que\s+vem|pr[oó]xima\s+semana|m[eê]s\s+que\s+vem|pr[oó]ximo\s+m[eê]s|(s[oó]|somente|apenas)\s+(a\s+partir|depois|na|no|em|semana|m[eê]s)|n[aã]o\s+(posso|consigo|d[aá]|vou\s+poder)\s+(hoje|amanh[aã]|ess[ae]|est[ae]|agora|ainda)|hoje\s+n[aã]o|amanh[aã]\s+n[aã]o|depois\s+d[oea]s?\s+(dia|feriado|natal|ano\s+novo|f[eé]rias|\d)|ap[oó]s\s+(o\s+)?(dia|feriado|natal|\d)|janeiro|fevereiro|ano\s+que\s+vem/i;
       let restricaoData = falasLead.some((fala)=>RESTRICAO_DATA_RE.test(fala));
       // ENTENDER ANTES DE OFERECER (02/12/2026): ver momentoDoLead
-      const respondeuDisparo = !isIG && await veioDeDisparoRecente(supabase, conversation_id);
       const pareceAutomatica = RESPOSTA_AUTOMATICA_RE.test(ultimaFala) || ehMensagemAutomatica(ultimaFala);
       let momento = null;
       if (!recusou && ultimaFala && (respondeuDisparo || PAUSA_RE.test(ultimaFala) || negativaDeAgenda && NEGATIVA_SOLTA_RE.test(ultimaFala))) {
@@ -5510,7 +5546,8 @@ Deno.serve(async (req)=>{
           headers: {
             "x-api-key": ANTHROPIC_API_KEY,
             "anthropic-version": "2023-06-01",
-            "content-type": "application/json"
+            "content-type": "application/json",
+            "x-unv-principal": "1"
           },
           body: JSON.stringify(body)
         });
@@ -5533,7 +5570,7 @@ Deno.serve(async (req)=>{
         }
         const aiData = await aiResp.json();
         usosIA.push({ entrada: aiData?.usage?.input_tokens ?? 0, saida: aiData?.usage?.output_tokens ?? 0, cache_lido: aiData?.usage?.cache_read_input_tokens ?? 0, cache_gravado: aiData?.usage?.cache_creation_input_tokens ?? 0 });
-        logUsoIA("crm-agent-respond", aiData?._provedor === "openai" ? aiData.model : body.model, aiData?.usage, {
+        logUsoIA("crm-agent-respond", aiData?._provedor ? aiData.model : body.model, aiData?.usage, {
           agente: agent?.name,
           canal: channel
         });
