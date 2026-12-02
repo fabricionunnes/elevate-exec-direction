@@ -436,12 +436,20 @@ async function conferir(sb: SB, i: any): Promise<string> {
   }
   // confirmação pro próprio lead, pelo mesmo número
   try {
-    const { data: tt } = await sb.from("miniev_turmas").select("data_evento, horario, cidade").eq("id", i.turma_id).maybeSingle();
+    const { data: tt } = await sb.from("miniev_turmas").select("data_evento, horario, cidade, local_nome, endereco, mapa_url, grupo_whatsapp").eq("id", i.turma_id).maybeSingle();
     if (tt) {
       const [, mes, dia] = String(tt.data_evento).split("-");
       const semana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"][new Date(`${tt.data_evento}T12:00:00-03:00`).getDay()];
       const nome = primeiroNome(i.nome);
-      const texto = `Vaga confirmada${nome ? `, ${nome}` : ""}. ${semana}, ${dia}/${mes}, das ${tt.horario}, ${emCidade(tt.cidade)}. O endereço, o mapa e o grupo da turma chegam por aqui antes do evento. Pra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?`;
+      // com grupo e endereço cadastrados na turma, vão já na confirmação; o que faltar segue prometido pra depois
+      const local = [tt.local_nome, tt.endereco].filter(Boolean).join(", ");
+      const faltam = [!local && "o endereço", !tt.grupo_whatsapp && "o link do grupo da turma"].filter(Boolean).join(" e ");
+      const detalhes = [
+        tt.grupo_whatsapp ? `Entra no grupo da turma, é por lá que saem os avisos: ${tt.grupo_whatsapp}` : "",
+        local ? `Local: ${local}.${tt.mapa_url ? ` Mapa: ${tt.mapa_url}` : ""}` : "",
+        faltam ? `Antes do evento eu te mando por aqui ${faltam}.` : "",
+      ].filter(Boolean).join("\n\n");
+      const texto = `Vaga confirmada${nome ? `, ${nome}` : ""}. ${semana}, ${dia}/${mes}, das ${tt.horario}, ${emCidade(tt.cidade)}.\n\n${detalhes}\n\nPra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?`;
       const r = await mandarWhatsApp(sb, { leadId: i.lead_id, nome: i.nome, telefone: i.telefone, texto, soConversaNova: false });
       if (!r.ok) console.error("[mini-evento] confirmação não enviada:", r.motivo);
     }
