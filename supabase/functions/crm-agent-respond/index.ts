@@ -799,6 +799,47 @@ const NOTA_PERGUNTA_IA = [
   "Na MESMA resposta, siga a conversa normalmente de onde parou: retome a pergunta pendente ou o próximo passo.",
   "NÃO chame transferir_para_humano por causa dessa pergunta: o time já foi avisado e você continua na conversa.",
 ].join(" ");
+// ENTENDER ANTES DE OFERECER AGENDA (Fabrício, 02/12/2026, caso Layanne: "lead claramente não quer agendar
+// e ao invés de tentar entender ele fica insistindo em agendar"). Ela disse "Estamos afastados, não estamos em
+// atendimento" e "Não estamos trabalhando por enquanto" e recebeu horário nas duas vezes: a nossa mensagem
+// falava de horário, então o "não" era lido como negativa de agenda, e a regra de disparo obrigava a terminar
+// oferecendo horário. No mesmo dia: "Seria sobre?", "Pra que?", "Não é comigo" e "volto na quinta" também.
+const MOMENTOS = ["RECUSA", "PAUSA", "INDICACAO", "DUVIDA", "PRECO", "DATA", "HORARIO", "ABERTURA", "OUTRO"];
+const PAUSA_RE = /\b(estamos|estou|t[oô]|tamos)\s+(temporariamente\s+)?(afastad|parad[oa]|de\s+f[eé]rias|de\s+licen|doente|internad|sem\s+(atender|trabalhar))|n[aã]o\s+(estamos|estou|t[oô]|tamos)\s+(mais\s+)?(trabalhando|atendendo|em\s+atendimento|funcionando)|(fechei|fechamos|encerrei|encerramos|fechando|fechar)\s+(a|o|as|os|minha|meu|nossa|nosso)\s+(empresa|loja|neg[oó]cio|sal[aã]o|studio|est[uú]dio|atividades|portas)|\bde\s+luto\b|faleceu|falecimento/i;
+/** O que a última fala do lead significa. null = não deu pra classificar (segue o fluxo antigo). */
+async function momentoDoLead(hist, leadNm) {
+  try {
+    const txt = hist.map((m)=>`${m.direction === "inbound" ? leadNm : "Atendente"}: ${m.content}`).join("\n");
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-haiku-4-5-20251001",
+        max_tokens: 10,
+        system: [
+          "Você classifica o que o lead quis dizer nas ÚLTIMAS mensagens dele (depois da última fala do Atendente). Responda com UMA palavra da lista, sem mais nada.",
+          "RECUSA: não quer o serviço ou a conversa, não tem interesse, já tem outra solução, pede pra não insistir.",
+          "PAUSA: a empresa ou a pessoa está parada ou em momento difícil, sem data certa de volta (afastados, não estão trabalhando ou atendendo, fecharam ou vão fechar, férias, doença, luto, crise).",
+          "INDICACAO: não é com ele, pessoa ou número errado, ou passou o nome ou o contato de outra pessoa.",
+          "DUVIDA: não lembra, não entendeu, pergunta do que se trata, pra que é, quem é ou como funciona.",
+          "PRECO: pergunta valor ou proposta.",
+          "DATA: só pode em outro período e disse quando (volto na quinta, semana que vem, depois do dia 10).",
+          "HORARIO: aceita, escolhe, recusa ou sugere horário. Um 'não' curto depois de o Atendente oferecer horários é HORARIO.",
+          "ABERTURA: topa conversar, diz que é ele mesmo o responsável, cumprimenta e está disponível.",
+          "OUTRO: qualquer outra coisa, inclusive mensagem automática.",
+          "Se couber mais de uma, vale a que vem primeiro na lista."
+        ].join("\n"),
+        messages: [{ role: "user", content: txt }]
+      })
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const out = (Array.isArray(d?.content) ? d.content : []).filter((x)=>x?.type === "text").map((x)=>String(x.text)).join("").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return MOMENTOS.find((k)=>out.startsWith(k)) || null;
+  } catch  {
+    return null;
+  }
+}
 async function leadRecusou(hist, leadNm) {
   try {
     const txt = hist.map((m)=>`${m.direction === "inbound" ? leadNm : "Atendente"}: ${m.content}`).join("\n");
@@ -4022,6 +4063,14 @@ Deno.serve(async (req)=>{
             if (janela24 && (!ultLeadMs0 || Date.now() - ultLeadMs0 > 23.5 * 3600000)) continue;
             // número comum: o fluxo vai até o 7º dia de silêncio do lead
             if (!janela24 && ultLeadMs0 && Date.now() - ultLeadMs0 > 7 * 86400000) continue;
+            // Lead em pausa (02/12/2026, caso Layanne): silêncio depois de "não estamos trabalhando" não vira cobrança.
+            if (lastInbound) {
+              const idxN = hm.map((m)=>m.direction).lastIndexOf("inbound");
+              const bloco = hm.slice(Math.max(0, idxN - 5), idxN + 1).filter((m)=>m.direction === "inbound" && !ehMensagemAutomatica(m.content));
+              if (bloco.some((m)=>PAUSA_RE.test(String(m.content || "")))) continue;
+              const { data: escF } = await supabase.from("crm_ai_agent_runs").select("id").eq("conversation_id", cv.id).eq("outcome", "sent_escuta").gt("created_at", String(lastInbound[tsCol] || "")).limit(1);
+              if (escF?.length) continue;
+            }
             if (lastInbound && await leadRecusou(hm.slice(-8), leadNmFor(cv))) continue;
             // Lead calado há mais de um dia só recebe follow-up entre 11h e 16h (Brasília).
             // Medição 31/10/2026: o lote das 8h (fila da madrugada) com lead calado >1 dia
@@ -4938,7 +4987,31 @@ Deno.serve(async (req)=>{
       // terminar oferecendo. Quando o lead limita o período, os horários de hoje não vão pro prompt
       // e o agente consulta a agenda a partir do período que ele indicou.
       const RESTRICAO_DATA_RE = /(ess[ae]|est[ae]|ness[ae]|nest[ae])\s+semana\s+(n[aã]o|t[aá]\s+(dif[ií]cil|complicad)|fica\s+dif[ií]cil)|semana\s+que\s+vem|pr[oó]xima\s+semana|m[eê]s\s+que\s+vem|pr[oó]ximo\s+m[eê]s|(s[oó]|somente|apenas)\s+(a\s+partir|depois|na|no|em|semana|m[eê]s)|n[aã]o\s+(posso|consigo|d[aá]|vou\s+poder)\s+(hoje|amanh[aã]|ess[ae]|est[ae]|agora|ainda)|hoje\s+n[aã]o|amanh[aã]\s+n[aã]o|depois\s+d[oea]s?\s+(dia|feriado|natal|ano\s+novo|f[eé]rias|\d)|ap[oó]s\s+(o\s+)?(dia|feriado|natal|\d)|janeiro|fevereiro|ano\s+que\s+vem/i;
-      const restricaoData = falasLead.some((fala)=>RESTRICAO_DATA_RE.test(fala));
+      let restricaoData = falasLead.some((fala)=>RESTRICAO_DATA_RE.test(fala));
+      // ENTENDER ANTES DE OFERECER (02/12/2026): ver momentoDoLead
+      const respondeuDisparo = !isIG && await veioDeDisparoRecente(supabase, conversation_id);
+      const pareceAutomatica = RESPOSTA_AUTOMATICA_RE.test(ultimaFala) || ehMensagemAutomatica(ultimaFala);
+      let momento = null;
+      if (!recusou && ultimaFala && (respondeuDisparo || PAUSA_RE.test(ultimaFala) || negativaDeAgenda && NEGATIVA_SOLTA_RE.test(ultimaFala))) {
+        momento = await momentoDoLead(msgs.slice(-10), leadNmFor(conv));
+        if (!momento && !pareceAutomatica && PAUSA_RE.test(ultimaFala)) momento = "PAUSA";
+        if (pareceAutomatica && (momento === "RECUSA" || momento === "PAUSA")) momento = "OUTRO";
+        // "Não" seco depois de horário oferecido é só "esse não dá" (caso Ana Luísa, 21/09/2026)
+        if (momento === "RECUSA" && negativaDeAgenda && ultimaFala.length <= 12) momento = "HORARIO";
+        if (momento === "RECUSA") recusou = true;
+        if (momento === "DATA") restricaoData = true;
+      }
+      const emPausa = momento === "PAUSA";
+      let jaEscutou = false;
+      if (emPausa) {
+        const { data: esc } = await supabase.from("crm_ai_agent_runs").select("id")
+          .eq("conversation_id", conversation_id).eq("outcome", "sent_escuta")
+          .gte("created_at", new Date(Date.now() - 15 * 86400000).toISOString()).limit(1);
+        jaEscutou = !!esc?.length;
+      }
+      const jaOfereceuHorario = msgs.filter((mm)=>mm.direction === "outbound").slice(-3).some((mm)=>/\b\d{1,2}(:\d{2}|h\d{0,2})\b/i.test(String(mm.content || "")));
+      // Horário pronto e obrigatório só quando a fala do lead abre espaço pra isso.
+      const cabeOferecer = momento === null || ["ABERTURA", "PRECO", "HORARIO"].includes(momento) || momento === "DUVIDA" && !jaOfereceuHorario;
       if (recusou) {
         const { data: jaContornou } = await supabase.from("crm_ai_agent_runs").select("id")
           .eq("conversation_id", conversation_id).eq("outcome", "sent_contorno_recusa")
@@ -5196,7 +5269,7 @@ Deno.serve(async (req)=>{
             console.error("perfil por telefone", e);
           }
         }
-        doDisparo = !isIG && !clienteAtivoUNV && await veioDeDisparoRecente(supabase, conversation_id);
+        doDisparo = !clienteAtivoUNV && respondeuDisparo;
         if (!ehClienteUNV && !doDisparo) {
           const faltaQ = [];
           if (!lSegment) faltaQ.push("o NICHO/segmento da empresa (o que a empresa vende e pra quem)");
@@ -5235,7 +5308,7 @@ Deno.serve(async (req)=>{
       // Caso Rafael Lousa (01/12/2026): cliente ativo do Sales Acceleration respondeu o disparo de
       // reengajamento e o agente marcou diagnóstico com o Fabrício. Cliente ativo não recebe
       // agendamento comercial: tira as ferramentas de agenda e o prompt manda passar pro humano.
-      if (clienteAtivoUNV) {
+      if (clienteAtivoUNV || emPausa) {
         for (let i = tools.length - 1; i >= 0; i--) {
           if (tools[i].name === "agendar_reuniao" || tools[i].name === "consultar_horarios") tools.splice(i, 1);
         }
@@ -5243,7 +5316,7 @@ Deno.serve(async (req)=>{
       // Veio de disparo: os horários livres já vão prontos no prompt (o modelo reserva da OpenAI
       // insistia em qualificar em vez de chamar consultar_horarios). Só se ainda não tem reunião marcada.
       let disparoHorarios = "";
-      if (doDisparo && !contornoRecusa && !restricaoData && tools.some((t)=>t.name === "consultar_horarios") && conv.lead_id) {
+      if (doDisparo && cabeOferecer && !contornoRecusa && !restricaoData && tools.some((t)=>t.name === "consultar_horarios") && conv.lead_id) {
         try {
           const { count: jaTem } = await supabase.from("crm_activities").select("id", { count: "exact", head: true })
             .eq("lead_id", conv.lead_id).eq("type", "meeting").eq("status", "pending").gte("scheduled_at", new Date().toISOString());
@@ -5310,7 +5383,11 @@ Deno.serve(async (req)=>{
         tools.some((t)=>t.name === "agendar_reuniao") ? missingQualHint : "",
         contornoRecusa ? `\n\nO LEAD ACABOU DE RECUSAR (vale ACIMA de qualquer outra instrução, inclusive a de terminar oferecendo horário): ele disse: "${ultimaFala.slice(0, 400)}". NÃO ofereça horário, NÃO chame consultar_horarios nem agendar_reuniao nesta resposta e NÃO se despeça ainda. Contorne a objeção como um diretor comercial experiente, em uma mensagem curta: (1) reconheça o que ele disse com empatia, sem ironia e sem repetir a oferta; (2) traga UM argumento ligado ao motivo que ele deu (ex.: empresa em dificuldade ou pensando em fechar: muitas empresas que fecham têm problema de vendas e não de produto, e é exatamente isso que o diagnóstico mostra; já tem solução: o que falta nela; sem tempo: a reunião é curta e objetiva; caro: o custo de continuar vendendo abaixo do potencial); (3) termine com UMA pergunta aberta sobre o motivo dele (ex.: "o que está levando vocês a pensar em fechar?"). Se ele recusar de novo depois disso, a conversa é encerrada automaticamente.` : "",
         restricaoData && !contornoRecusa ? `\n\nO LEAD LIMITOU A DATA (vale ACIMA de qualquer instrução de oferecer horário de hoje): ele disse "${ultimaFala.slice(0, 300)}". NÃO ofereça horário dentro do período que ele recusou. Antes de responder, chame consultar_horarios com a PRIMEIRA data que respeita o que ele disse (ex.: "essa semana não" = a próxima segunda-feira útil; "mês que vem" = o primeiro dia útil do mês seguinte; "depois do dia X" = o dia útil seguinte a X) e ofereça 2 ou 3 horários desse dia, dizendo o dia da semana e a data. Se não der pra saber o período, pergunte em uma frase qual dia fica bom pra ele. Não volte a falar de hoje.` : "",
-        doDisparo && !contornoRecusa && !restricaoData && tools.some((t)=>t.name === "agendar_reuniao") ? `\n\nVEIO DE DISPARO (regra do Fabrício, 01/12/2026, vale ACIMA de qualquer instrução sua de qualificação, ICP ou descoberta): esta pessoa respondeu uma mensagem nossa que convidou pra retomar a conversa e pediu o melhor horário. Se ela mostrou qualquer abertura ("vamos retomar", "pode ser", "bom dia", perguntou proposta, preço ou do que se trata), chame consultar_horarios e ofereça 2 ou 3 horários JÁ NESTA resposta, com no máximo uma frase curta de contexto antes. NÃO pergunte nicho, Instagram, dor, desafio, sócio, faturamento nem como está o comercial antes de agendar: isso é assunto da reunião. Se ela já recebeu perguntas suas e ainda não viu horário, peça desculpa pela demora em uma frase e ofereça os horários. Se perguntar o preço: diga que começa a partir de R$ 2 mil por mês e que o diagnóstico define o formato, e ofereça os horários na mesma mensagem. Se disser que não tem interesse, despeça-se como você já faz.${disparoHorarios ? ` HORÁRIOS JÁ CONSULTADOS NA AGENDA (use estes, não precisa chamar consultar_horarios de novo): ${disparoHorarios} SUA RESPOSTA DESTA VEZ TEM QUE TERMINAR oferecendo 2 ou 3 desses horários, por exemplo "tenho amanhã às 10h ou às 11h, qual fica melhor?", a não ser que ela tenha dito que não tem interesse.` : ""}` : "",
+        emPausa && !contornoRecusa ? `\n\nO LEAD ESTÁ EM PAUSA OU EM MOMENTO DIFÍCIL (vale ACIMA de qualquer outra instrução, inclusive objetivo de agendar e fecho com horário): ele disse: "${ultimaFala.slice(0, 400)}". NÃO ofereça reunião, dia nem horário e não faça pitch. ${jaEscutou ? "Você já perguntou o que aconteceu. Agora respeite: uma mensagem curta e humana, sem insistir. Se ele disse quando volta, chame agendar_retorno com essa data e confirme em uma frase. Se não disse, deseje bom retorno e encerre sem pergunta." : "Mostre em meia frase que entendeu o que ele contou e faça UMA pergunta curta e sincera pra entender a situação (o que aconteceu, se é pausa planejada ou se pretendem voltar). Nada além disso."}` : "",
+        momento === "INDICACAO" && !contornoRecusa ? `\n\nNÃO É COM ESTA PESSOA (vale ACIMA da regra de oferecer horário): ela disse: "${ultimaFala.slice(0, 300)}". NÃO ofereça horário e não a chame pelo nome de quem ela indicou. Se ela passou um contato, agradeça em uma frase, diga que vamos falar com essa pessoa e chame transferir_para_humano com o nome e o número. Se não passou, peça desculpa pelo incômodo e pergunte uma única vez quem cuida das vendas. Se for número errado, agradeça e encerre.` : "",
+        momento === "DUVIDA" && !contornoRecusa ? `\n\nO LEAD FEZ UMA PERGUNTA (vale ACIMA da regra de oferecer horário): ele disse: "${ultimaFala.slice(0, 300)}". Responda PRIMEIRO exatamente o que ele perguntou, em uma ou duas frases simples (o Fabrício assume a direção comercial da empresa, organiza processo, meta e rotina do time, e o diagnóstico gratuito mostra onde a venda está travando).${jaOfereceuHorario ? " Você já ofereceu horário e ele não entendeu o motivo: NÃO ofereça horário de novo nesta resposta. Termine perguntando se isso faz sentido pra ele hoje." : ""}` : "",
+        `\n\nOUÇA ANTES DE OFERECER (regra do Fabrício, 02/12/2026): responda sempre ao que a pessoa acabou de dizer. Nunca mande horários duas vezes seguidas se ela não falou de horário entre uma e outra. Se ela mostrou resistência, dificuldade ou dúvida, primeiro entenda, depois agende.`,
+        doDisparo && !emPausa && momento !== "INDICACAO" && !(momento === "DUVIDA" && jaOfereceuHorario) && momento !== "OUTRO" && !contornoRecusa && !restricaoData && tools.some((t)=>t.name === "agendar_reuniao") ? `\n\nVEIO DE DISPARO (regra do Fabrício, 01/12/2026, vale ACIMA de qualquer instrução sua de qualificação, ICP ou descoberta): esta pessoa respondeu uma mensagem nossa que convidou pra retomar a conversa e pediu o melhor horário. Se ela mostrou qualquer abertura ("vamos retomar", "pode ser", "bom dia", perguntou proposta, preço ou do que se trata), chame consultar_horarios e ofereça 2 ou 3 horários JÁ NESTA resposta, com no máximo uma frase curta de contexto antes. NÃO pergunte nicho, Instagram, dor, desafio, sócio, faturamento nem como está o comercial antes de agendar: isso é assunto da reunião. Se ela já recebeu perguntas suas e ainda não viu horário, peça desculpa pela demora em uma frase e ofereça os horários. Se perguntar o preço: diga que começa a partir de R$ 2 mil por mês e que o diagnóstico define o formato, e ofereça os horários na mesma mensagem. Se disser que não tem interesse, despeça-se como você já faz.${disparoHorarios ? ` HORÁRIOS JÁ CONSULTADOS NA AGENDA (use estes, não precisa chamar consultar_horarios de novo): ${disparoHorarios} SUA RESPOSTA DESTA VEZ TEM QUE TERMINAR oferecendo 2 ou 3 desses horários, por exemplo "tenho amanhã às 10h ou às 11h, qual fica melhor?", a não ser que ela tenha dito que não tem interesse.` : ""}` : "",
         igPersonalization,
         `\n\nVocê está respondendo uma conversa de ${channelLabel} com ${leadName}. Responda como mensagem: curta, humana, sem markdown, sem títulos, uma ideia por mensagem. NUNCA repita uma pergunta que o lead já respondeu — antes de perguntar, confira o histórico. Escreva a resposta UMA única vez, sem repetir o texto. Não diga por conta própria que é assistente virtual ou IA, e também NUNCA afirme que é humano ou que é "a própria pessoa" falando. Se o lead pedir pra falar com uma pessoa ou perguntar se está falando com robô, não negue: chame transferir_para_humano (o sistema já trata esse caso antes de você, isto é só garantia). Se não souber algo, seja honesto e ofereça encaminhar para uma pessoa. TUDO que você escrever é enviado ao lead exatamente como está — jamais inclua raciocínio, plano, anotação interna ou comentário sobre ferramentas no texto.`
       ].join("");
@@ -5837,7 +5914,7 @@ Deno.serve(async (req)=>{
             onConflict: "conversation_id,channel"
           });
         }
-        await logRun(encerrarConversa ? "sent_lost_closed" : transferidoHumano ? "sent_handoff" : contornoRecusa ? "sent_contorno_recusa" : "sent");
+        await logRun(encerrarConversa ? "sent_lost_closed" : transferidoHumano ? "sent_handoff" : contornoRecusa ? "sent_contorno_recusa" : emPausa ? "sent_escuta" : "sent");
         return {
           ok: true,
           mode: "auto",
