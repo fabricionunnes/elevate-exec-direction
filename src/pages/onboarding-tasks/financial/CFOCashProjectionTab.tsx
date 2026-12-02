@@ -57,7 +57,7 @@ export default function CFOCashProjectionTab({ invoices, payables, banks, filter
     const entradasPrevistas = invoices.filter(i => i.due_date?.startsWith(monthStr) && (i.status === "pending" || i.status === "overdue"))
       .reduce((s: number, i: any) => s + (i.amount_cents || 0), 0);
     const saidasPrevistas = payables.filter((p: any) => (p.due_date?.startsWith(monthStr) || p.reference_month === monthStr) && p.status !== "paid" && p.status !== "cancelled")
-      .reduce((s: number, p: any) => s + (p.amount || 0) * 100, 0);
+      .reduce((s: number, p: any) => s + Math.max(0, (p.amount || 0) - (p.paid_amount || 0)) * 100, 0);
 
     const burnRate = avgSaidas;
     const runway = burnRate > 0 ? caixaAtual / burnRate : 999;
