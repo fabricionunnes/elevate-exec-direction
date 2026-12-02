@@ -278,7 +278,12 @@ export const CRMInboxPage = () => {
   // Mostrar grupos (Fabrício, 01/12/2026): botão liga/desliga. Desligado, conversa de grupo some
   // da lista E dos contadores (Não lidas, Esperando, Ocultas). Cada pessoa escolhe; fica lembrado.
   const [showGroups, setShowGroups] = useState<boolean>(lerMostrarGrupos);
-  const toggleGroups = () => setShowGroups((v) => { salvarMostrarGrupos(!v); return !v; });
+  const toggleGroups = () => {
+    const novo = !showGroups;
+    salvarMostrarGrupos(novo);
+    setShowGroups(novo);
+    window.dispatchEvent(new Event("crm-inbox-filter")); // o pontinho do menu reconta com ou sem grupos
+  };
   // Conversas ocultadas (grupos de promoção etc.): somem da lista e o servidor para de gravar
   const [ignoredPhones, setIgnoredPhones] = useState<Set<string>>(new Set());
   // Conversas fixadas (19/10/2026): cada pessoa fixa as suas; fixada vai pro topo da lista.
