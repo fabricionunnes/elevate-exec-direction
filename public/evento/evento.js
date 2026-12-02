@@ -32,8 +32,8 @@ function rastro(){ return { fbp: cookie("_fbp"), fbc: cookie("_fbc"), url: locat
 function comTurma(href){ var s = slug(); return s ? href + (href.indexOf("?") < 0 ? "?" : "&") + "t=" + encodeURIComponent(s) : href; }
 function brl(cents){ return (cents/100).toLocaleString("pt-BR", { style:"currency", currency:"BRL" }).replace(",00",""); }
 function dataExtenso(ymd){ var p = String(ymd).split("-"); var d = new Date(+p[0], +p[1]-1, +p[2]); return { dia: p[2], mes: p[1], semana: DIAS[d.getDay()], mesNome: MESES[d.getMonth()], curto: p[2] + "/" + p[1] }; }
-/* "em Belo Horizonte", mas "na Grande BH" */
-function emCidade(c){ return (/^grande\s/i.test(String(c || "")) ? "na " : "em ") + c; }
+/* "em Belo Horizonte", "na Grande BH", "no Alphaville, em Nova Lima, na Grande BH" */
+function emCidade(c){ c = String(c || ""); var m = c.match(/^alphaville,\s*(.+)$/i); if (m) return "no Alphaville, em " + m[1] + ", na Grande BH"; return (/^grande\s/i.test(c) ? "na " : "em ") + c; }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
 
 /* Pixel do Meta */

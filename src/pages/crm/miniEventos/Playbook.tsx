@@ -160,7 +160,7 @@ export default function Playbook() {
 
       {s === "cronograma" && (
         <div>
-          <Titulo n="03 · Cronograma" sub="Calendário da turma 1 como ficou montado: evento na quinta 10/12, das 14h às 21h, na Grande BH.">Do primeiro anúncio à primeira call</Titulo>
+          <Titulo n="03 · Cronograma" sub="Calendário da turma 1 como ficou montado: evento na quinta 10/12, das 14h às 21h, no Alphaville, em Nova Lima, na Grande BH.">Do primeiro anúncio à primeira call</Titulo>
           <Tabela destaque={6} cab={["Quando", "Fase", "O que acontece", "Dono"]} linhas={[
             ["Até seg 30/11", "Preparação", "Fechar a sala. Recarregar a conta de anúncios. Páginas, checkout de R$ 97 e automação de WhatsApp já estão no ar. 30 anúncios prontos e pausados.", "Fabrício + operação"],
             ["Ter 01 e qua 02/12", "Teste de promessa", "11 conjuntos, R$ 20 por dia cada. Olha só cliques. Na quarta à noite escolhe a vencedora.", "Tráfego"],
@@ -227,7 +227,7 @@ export default function Playbook() {
         <div>
           <Titulo n="05 · Criativos" sub="Mesmo esqueleto em todos: promessa, data, cidade, preço e botão. Só a promessa muda. São 33 anúncios: 3 por promessa, em 11 conjuntos.">Os criativos do teste</Titulo>
           <div className="grid gap-4 md:grid-cols-3">
-            <Cartao titulo="1 · Vídeo do evento"><p className="text-sm text-slate-700">10 segundos da Imersão Crescer: quatro cortes rápidos da palestra, repetidos três vezes, sem o áudio original e com música de fundo. Na metade de baixo, uma pilha de quatro caixas: "Evento para empresários na Grande BH", a promessa na faixa azul, "Quinta 10/12 · Ingresso R$ 97" e "Só 25 vagas".</p></Cartao>
+            <Cartao titulo="1 · Vídeo do evento"><p className="text-sm text-slate-700">10 segundos da Imersão Crescer: quatro cortes rápidos da palestra, repetidos três vezes, sem o áudio original e com música de fundo. Na metade de baixo, uma pilha de quatro caixas: "Evento para empresários no Alphaville, em Nova Lima, na Grande BH", a promessa na faixa azul, "Quinta 10/12 · Ingresso R$ 97" e "Só 25 vagas".</p></Cartao>
             <Cartao titulo="2 · Imagem da palestra"><p className="text-sm text-slate-700">Fundo azul da marca com a foto palestrando. Feed e stories.</p></Cartao>
             <Cartao titulo="3 · Imagem clara"><p className="text-sm text-slate-700">Fundo claro, outra foto. Feed e stories.</p></Cartao>
           </div>
@@ -235,7 +235,7 @@ export default function Playbook() {
           <Nota titulo="A exceção é o vídeo da promessa 11.">Ele mostra a frase curta "Descubra como lotar seu time comercial de leads qualificados e bater meta todos os meses!", e não a headline completa. Os outros dez mostram a headline da promessa na faixa azul.</Nota>
           <H3>Texto de cada anúncio</H3>
           <Tabela cab={["#", "Gancho (primeira linha do texto)", "Título do anúncio"]} linhas={ANUNCIOS.map(([g, t], i) => [String(i + 1), g, t])} />
-          <p className="mt-2 text-xs text-slate-500">Todos fecham com: quinta 10/12, presencial na Grande BH, 25 vagas, R$ 97. Descrição: "Quinta 10/12 · Grande BH · 25 vagas · R$ 97". Botão: Inscreva-se.</p>
+          <p className="mt-2 text-xs text-slate-500">Todos fecham com: quinta 10/12, presencial no Alphaville, em Nova Lima, na Grande BH, 25 vagas, R$ 97. Descrição: "Quinta 10/12 · Alphaville, Nova Lima · 25 vagas · R$ 97". Botão: Inscreva-se.</p>
           <Nota titulo="Regras fixas em todo criativo.">Data e cidade aparecem nos 3 primeiros segundos. Preço aparece em todos, inclusive no vídeo, porque R$ 97 é argumento e não objeção. Botão único: "Inscreva-se". Nos depoimentos e números, usar só case real e autorizado.</Nota>
           <Nota titulo="Na fase de escala.">A promessa vencedora ganha uma versão em vídeo selfie de 30 segundos, câmera parada, sem música. Os roteiros das promessas 1, 3 e 5 já estão escritos.</Nota>
         </div>
@@ -246,7 +246,7 @@ export default function Playbook() {
           <Titulo n="06 · Páginas" sub="A captura vem antes da página de venda de propósito: o lead fica registrado mesmo que não compre. É isso que transforma o risco em risco calculado.">Captura, página de venda, checkout e obrigado</Titulo>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Blocos titulo="1 · Captura" link="/evento/inscricao/?p=1" itens={[
-              ["Abertura", "Promessa do anúncio clicado. Quinta 10/12 · Grande BH · 25 vagas"], ["Passo 1", "Nome · WhatsApp · E-mail"],
+              ["Abertura", "Promessa do anúncio clicado. Quinta 10/12 · Alphaville, Nova Lima · 25 vagas"], ["Passo 1", "Nome · WhatsApp · E-mail"],
               ["Passo 2 · pergunta 1", "Faturamento mensal: até 50 mil · 50 a 150 mil · 150 a 500 mil · acima de 500 mil"], ["Pergunta 2", "Quantos vendedores: só eu · 1 a 3 · 4 a 10 · mais de 10"],
               ["Pergunta 3", "Maior desafio comercial hoje (aberta curta)"], ["Final", "\"Falta um passo: garanta sua vaga.\" Leva pra página de venda"],
             ]} />
@@ -285,17 +285,17 @@ export default function Playbook() {
           <div className="mt-4 grid gap-4 lg:grid-cols-3">
             <Cartao titulo="Trilha A · Preencheu e não comprou">
               <div className="space-y-2">
-                <Msg quando="3 a 5 minutos depois · automática, sem link" texto="Oi, Fulano, tudo bem? Aqui é do time do Fabrício Nunnes. Vi sua inscrição no evento de quinta, dia 10/12, na Grande BH. Você colocou que o maior desafio hoje é [resposta do formulário]. Isso vem travando a empresa há quanto tempo? (Sem a resposta do formulário: Antes de te passar os detalhes, fiquei curioso: o que te fez se inscrever agora?)" />
+                <Msg quando="3 a 5 minutos depois · automática, sem link" texto="Oi, Fulano, tudo bem? Aqui é do time do Fabrício Nunnes. Vi sua inscrição no evento de quinta, dia 10/12, no Alphaville, em Nova Lima, na Grande BH. Você colocou que o maior desafio hoje é [resposta do formulário]. Isso vem travando a empresa há quanto tempo? (Sem a resposta do formulário: Antes de te passar os detalhes, fiquei curioso: o que te fez se inscrever agora?)" />
                 <Msg quando="Daí em diante · agente de IA" texto="Quem responde conversa com o agente do mini-evento, no método NEPQ: aprofunda a dor, mostra o custo de entrar em 2027 igual, liga o evento ao que a pessoa disse e só então manda o link. Quebra objeções de preço, tempo, sócio e data." />
                 <Msg quando="Quem some · follow-up do agente" texto="2 horas depois, retoma a dor que a pessoa citou. 6 horas depois, a consequência. Depois, um toque por dia, cada um com uma alavanca diferente (o documento que ela leva pronto, o prazo de quarta 18h, a porta aberta). Sem link, a não ser que a pessoa tenha mostrado interesse." />
-                <Msg quando="Seg 07/12, 8h · toda a base" texto="Fulano, abrimos hoje as últimas vagas do evento de quinta, dia 10/12, na Grande BH. Quem entra hoje ainda pega lugar na mesa. Garante a sua: [link]" />
+                <Msg quando="Seg 07/12, 8h · toda a base" texto="Fulano, abrimos hoje as últimas vagas do evento de quinta, dia 10/12, no Alphaville, em Nova Lima, na Grande BH. Quem entra hoje ainda pega lugar na mesa. Garante a sua: [link]" />
                 <Msg quando="Ter 08/12, 10h · só checkout aberto" texto="Fulano, vi que você chegou a abrir o pagamento do evento e não concluiu. Consigo segurar sua vaga até hoje às 18h. Quer fechar no Pix? [link do checkout]" />
                 <Msg quando="Qua 09/12, 10h às 18h · última chamada" texto="Fulano, fecho a lista do evento hoje às 18h pra imprimir o material. Depois disso não consigo incluir. Ainda quer ir? [link]" />
               </div>
             </Cartao>
             <Cartao titulo="Trilha B · Comprou">
               <div className="space-y-2">
-                <Msg quando="Na hora do pagamento" texto="Vaga confirmada, Fulano. Quinta, 10/12, das 14h às 21h, na Grande BH. O endereço, o mapa e o grupo da turma chegam por aqui antes do evento. Pra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?" />
+                <Msg quando="Na hora do pagamento" texto="Vaga confirmada, Fulano. Quinta, 10/12, das 14h às 21h, no Alphaville, em Nova Lima, na Grande BH. O endereço, o mapa e o grupo da turma chegam por aqui antes do evento. Pra eu preparar seu material: se você pudesse resolver uma coisa só no seu comercial nesse dia, qual seria?" />
                 <Msg quando="Qua 09/12, 17h · véspera" texto="Fulano, é amanhã. Quinta, 10/12, das 14h às 21h. Local: [local, endereço]. Mapa: [link]. O credenciamento abre 30 minutos antes. Traz notebook ou caderno e os números do seu comercial. Confirma presença com um OK?" />
                 <Msg quando="Qui 10/12, 9h · no dia" texto="Bom dia, Fulano. É hoje. O credenciamento abre às 13h30 e a gente começa às 14h em ponto. Te espero lá." />
               </div>

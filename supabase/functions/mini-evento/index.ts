@@ -110,8 +110,13 @@ async function mp(path: string, method = "GET", body?: unknown) {
   return d;
 }
 const SITE = "https://unvholdings.com.br";
-/** "em Belo Horizonte", mas "na Grande BH". */
-const emCidade = (c: unknown) => `${/^grande\s/i.test(String(c || "")) ? "na" : "em"} ${c}`;
+/** "em Belo Horizonte", "na Grande BH", "no Alphaville, em Nova Lima, na Grande BH". */
+const emCidade = (c: unknown) => {
+  const s = String(c || "");
+  const m = s.match(/^alphaville,\s*(.+)$/i);
+  if (m) return `no Alphaville, em ${m[1]}, na Grande BH`;
+  return `${/^grande\s/i.test(s) ? "na" : "em"} ${s}`;
+};
 const uuidOk = (v: unknown) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(String(v || ""));
 
 const FAIXAS: Record<string, { rotulo: string; min: number }> = {
@@ -750,6 +755,33 @@ async function metaVivo(sb: SB) {
   return { lidas };
 }
 
+/** Compra no Meta pelo servidor (02/12/2026): a 1ª compra real (Pix) não chegou ao Meta, porque o Purchase só saía
+ *  do pixel na página de obrigado e quem paga no app do banco nem sempre volta pra ela. A cada rodada, toda inscrição paga
+ *  nos últimos 7 dias sem Purchase aceito no meta_capi_log vai pela meta-capi com o MESMO código do pixel
+ *  ("miniev-<inscrição>"), então se o navegador também mandou o Meta junta os dois e conta uma compra só. */
+async function comprasNoMeta(sb: SB) {
+  const segredo = Deno.env.get("CAPI_HOOK_SECRET");
+  if (!segredo) return { erro: "sem CAPI_HOOK_SECRET" };
+  const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, valor_cents, pago_em").eq("status", "pago")
+    .not("lead_id", "is", null).gte("pago_em", new Date(Date.now() - 7 * 86400000).toISOString()).limit(50);
+  let enviadas = 0;
+  for (const i of data || []) {
+    const event_id = `miniev-${i.id}`;
+    const { data: ja } = await sb.from("meta_capi_log").select("id").eq("event_id", event_id).eq("status_code", 200).limit(1);
+    if (ja?.length) continue;
+    try {
+      await fetch(`${SUPABASE_URL}/functions/v1/meta-capi`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-capi-secret": segredo },
+        body: JSON.stringify({ lead_id: i.lead_id, event_name: "Purchase", value: i.valor_cents / 100, currency: "BRL", event_id,
+          event_time: Math.floor(new Date(i.pago_em).getTime() / 1000) }),
+        signal: AbortSignal.timeout(8000),
+      });
+      enviadas++;
+    } catch (e) { console.error("[mini-evento] compra no meta", i.id, e); }
+  }
+  return { enviadas };
+}
+
 async function conferirPendentes(sb: SB) {
   const { data } = await sb.from("miniev_inscricoes").select("*").eq("status", "checkout")
     .gte("criado_em", new Date(Date.now() - 3 * 86400000).toISOString()).order("criado_em", { ascending: false }).limit(60);
@@ -760,9 +792,11 @@ async function conferirPendentes(sb: SB) {
   let whatsapp: any = null, trilha: unknown = null;
   try { whatsapp = await abordarNovos(sb); } catch (e) { console.error("[mini-evento] abordar", e); whatsapp = { erro: String((e as Error).message || e).slice(0, 160) }; }
   try { trilha = await trilhas(sb, Math.max(0, MAX_POR_RODADA - (whatsapp?.enviados || 0))); } catch (e) { console.error("[mini-evento] trilhas", e); trilha = { erro: String((e as Error).message || e).slice(0, 160) }; }
+  let compras: unknown = null;
+  try { compras = await comprasNoMeta(sb); } catch (e) { console.error("[mini-evento] compras", e); compras = { erro: String((e as Error).message || e).slice(0, 160) }; }
   let meta: unknown = null;
   try { meta = await metaVivo(sb); } catch (e) { console.error("[mini-evento] meta", e); meta = { erro: String((e as Error).message || e).slice(0, 200) }; }
-  return json({ conferidos: (data || []).length, pagos: n, whatsapp, trilha, meta });
+  return json({ conferidos: (data || []).length, pagos: n, whatsapp, trilha, compras, meta });
 }
 
 Deno.serve(async (req) => {
