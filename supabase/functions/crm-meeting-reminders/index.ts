@@ -117,6 +117,12 @@ async function escolherInstancia(regra: Regra, lead: any): Promise<{ instance_id
   return { erro: "lead sem conversa no WhatsApp pra saber por qual número mandar" };
 }
 
+async function janelaAberta(leadId: string, officialId: string) {
+  const { data } = await supabase.from("crm_whatsapp_conversations").select("last_inbound_at").eq("lead_id", leadId).eq("official_instance_id", officialId)
+    .not("last_inbound_at", "is", null).order("last_inbound_at", { ascending: false }).limit(1).maybeSingle();
+  return !!data?.last_inbound_at && Date.now() - Date.parse(data.last_inbound_at) < 24 * 3600000 - 120000;
+}
+
 async function enviar(inst: { instance_id?: string | null; official_instance_id?: string | null }, phone: string, texto: string) {
   return inst.instance_id ? sendEvolution(inst.instance_id, phone, texto) : sendOfficial(inst.official_instance_id!, phone, texto);
 }
@@ -128,11 +134,14 @@ async function rodar(dry: boolean) {
   for (const regra of (regras || []) as Regra[]) {
     const limite = new Date(agora.getTime() + regra.minutes_before * 60000).toISOString();
     const { data: acts } = await supabase.from("crm_activities")
-      .select("id, lead_id, title, scheduled_at, meeting_link, created_at, responsible_staff_id, lead:crm_leads(id, name, company, phone, pipeline_id, owner_staff_id, closer_staff_id)")
+      .select("id, lead_id, title, scheduled_at, meeting_link, created_at, responsible_staff_id, ai_agent_id, lead:crm_leads(id, tenant_id, name, company, phone, pipeline_id, owner_staff_id, closer_staff_id)")
       .eq("type", "meeting").eq("status", "pending").gt("scheduled_at", agora.toISOString()).lte("scheduled_at", limite).not("lead_id", "is", null).limit(200);
     for (const act of (acts || []) as any[]) {
       const lead = act.lead; if (!lead) continue;
+      if (lead.tenant_id) continue; // regras são da UNV: não mexe em reunião de white-label
       if (regra.pipeline_ids?.length && !regra.pipeline_ids.includes(lead.pipeline_id)) continue;
+      // reunião marcada pelo agente já recebe dele a confirmação da véspera e o aviso de 1 h (crm-agent-respond)
+      if (act.ai_agent_id && regra.minutes_before > 30) continue;
       const { data: ja } = await supabase.from("crm_meeting_reminder_runs").select("id").eq("reminder_id", regra.id).eq("activity_id", act.id).maybeSingle();
       if (ja) continue;
       const reuniao = new Date(act.scheduled_at);
@@ -146,7 +155,13 @@ async function rodar(dry: boolean) {
       // reunião marcada DEPOIS do momento do lembrete (ex.: regra "1 dia antes" e reunião marcada há 2h): não faz sentido mandar
       if (new Date(act.created_at).getTime() > reuniao.getTime() - regra.minutes_before * 60000) { await registrar("skipped", { error: "reunião marcada depois do horário do lembrete" }); continue; }
       if (!dentroDaJanela(regra, agora, reuniao)) continue; // espera a janela abrir
+      const { data: ehCliente } = await supabase.rpc("telefone_eh_cliente_ativo", { p: phone });
+      if (ehCliente === true) { await registrar("skipped", { error: "cliente ativo da UNV: não recebe lembrete automático", phone }); continue; }
       const inst = await escolherInstancia(regra, lead);
+      // número oficial só entrega texto livre até 24 h depois da última mensagem do lead (a Meta aceita o envio e recusa depois, sem erro aqui)
+      if (!inst.erro && inst.official_instance_id && !(await janelaAberta(lead.id, inst.official_instance_id))) {
+        await registrar("skipped", { error: "janela de 24 h da Meta fechada: lead sem escrever há mais de 24 h", phone }); continue;
+      }
       if (inst.erro) { await registrar("skipped", { error: inst.erro, phone }); continue; }
       const resp = act.responsible_staff_id || lead.closer_staff_id || lead.owner_staff_id
         ? (await supabase.from("onboarding_staff").select("name").eq("id", act.responsible_staff_id || lead.closer_staff_id || lead.owner_staff_id).maybeSingle()).data : null;
