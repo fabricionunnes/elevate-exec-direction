@@ -56,6 +56,7 @@ import { ThemeToggle } from "@/components/settings/ThemeToggle";
 import { CallDockProvider } from "@/components/crm/call/CallDockProvider";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CRMSupportWidget } from "@/components/crm/support/CRMSupportWidget";
+import { lerMostrarGrupos } from "@/lib/inboxGrupos";
 
 const CRM_ROLES = ["master", "admin", "head_comercial", "closer", "sdr", "social_setter", "bdr"];
 
@@ -146,10 +147,10 @@ export const CRMLayout = () => {
   useEffect(() => {
     let vivo = true;
     // Mesmo filtro de número/canal que o Atendimento deixou salvo (20/10/2026): o pontinho
-    // mostra o que a lista mostra, não contagem global.
+    // mostra o que a lista mostra, não contagem global. Grupos desligados não acendem (02/12/2026).
     const filtroSalvo = () => { try { return localStorage.getItem("crm_inbox_instance_filter") || "all"; } catch { return "all"; } };
     const ler = async () => {
-      const { data } = await (supabase as any).rpc("crm_inbox_nao_lidas", { p_filtro: filtroSalvo() });
+      const { data } = await (supabase as any).rpc("crm_inbox_nao_lidas", { p_filtro: filtroSalvo(), p_grupos: lerMostrarGrupos() });
       if (vivo) setInboxNaoLidas(Number(data || 0));
     };
     ler();
