@@ -55,7 +55,7 @@ const MENU: { id: Tela; nome: string; Icone: typeof Target }[] = [
 ];
 
 // Marca UNV: texto em Helvetica (o app usa serifa por padrão) e títulos em Bebas Neue.
-const FONTE = ".mb, .mb p, .mb span, .mb li, .mb button, .mb input, .mb textarea, .mb label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; } .mb h1, .mb h2 { font-family: 'Bebas Neue', sans-serif; letter-spacing: .01em; }";
+const FONTE = ".mb, .mb p, .mb span, .mb li, .mb button, .mb input, .mb textarea, .mb label, [cmdk-root], [cmdk-root] * { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; } .mb h1, .mb h2 { font-family: 'Bebas Neue', sans-serif; letter-spacing: .01em; }";
 
 const titulo = { fontFamily: "'Bebas Neue', sans-serif" } as const;
 const num = (v: unknown) => {
