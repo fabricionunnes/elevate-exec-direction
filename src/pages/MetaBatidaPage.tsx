@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { GraduationCap, Mic, ClipboardList, LayoutDashboard, Building2, Target, BookOpen, ListChecks, Plus, Trash2, LogOut } from "lucide-react";
+import { GraduationCap, Mic, ClipboardList, LayoutDashboard, Building2, Target, BookOpen, ListChecks, DollarSign, Plus, Trash2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { LancarVendas, PainelDono, soma, useVendas } from "@/components/metabatida/vendas";
 
 // Cérebro comercial da Mentoria Meta Batida. O acesso é travado no banco (RLS):
 // sem projeto Meta Batida ativo, a empresa não lê nem grava nada.
 const db = supabase as any;
 
 type Secao = "empresa" | "numero" | "playbook" | "plano";
-type Tela = "visao" | "hotseat" | Secao;
-type Mes = { mes: string; leads: string; vendas: string; faturamento: string };
-type Vendedor = { nome: string; vendas: string; faturamento: string };
+type Tela = "visao" | "vendas" | "hotseat" | Secao;
+type Mes = { mes: string; leads: string; vendas: string; faturamento: string; meta?: string };
 type Objecao = { objecao: string; resposta: string };
 type Passo = { quando: string; acao: string };
 type Acao = { acao: string; modulo: string; responsavel: string; prazo: string; feito: boolean };
@@ -45,7 +45,8 @@ const PLANO_BASE: [number, string][] = [
 ];
 
 const MENU: { id: Tela; nome: string; Icone: typeof Target }[] = [
-  { id: "visao", nome: "Visão geral", Icone: LayoutDashboard },
+  { id: "visao", nome: "Painel do dono", Icone: LayoutDashboard },
+  { id: "vendas", nome: "Vendas", Icone: DollarSign },
   { id: "empresa", nome: "Minha empresa", Icone: Building2 },
   { id: "numero", nome: "Número", Icone: Target },
   { id: "playbook", nome: "Playbook", Icone: BookOpen },
@@ -145,6 +146,8 @@ export default function MetaBatidaPage() {
     return () => { vivo = false; };
   }, [id]);
 
+  const { vendas, pronto: vendasProntas, carregar: carregarVendas } = useVendas(id, edita);
+
   useEffect(() => {
     setHistorico([]);
     if (!id || !edita) return;
@@ -192,7 +195,16 @@ export default function MetaBatidaPage() {
   const emp = dados.empresa, nro = dados.numero, pb = dados.playbook, pl = dados.plano;
   const meses: Mes[] = nro.meses ?? [];
   const acoes: Acao[] = pl.acoes ?? [];
-  const mesAtual = useMemo(() => meses.find((m) => m.mes === hoje().slice(0, 7)), [meses]);
+  // Mês com venda lançada usa a soma das vendas; sem venda, vale o total digitado em Número.
+  const doMes = (mes: string) => vendas.filter((v) => v.data.startsWith(mes));
+  const mesesCalc = [...new Set([...meses.map((m) => m.mes), ...vendas.map((v) => v.data.slice(0, 7))])].map((mes) => {
+    const digitado = meses.find((m) => m.mes === mes), lancadas = doMes(mes);
+    return {
+      mes, leads: num(digitado?.leads), meta: num(digitado?.meta) || num(nro.meta),
+      vendas: lancadas.length || num(digitado?.vendas),
+      faturamento: lancadas.length ? soma(lancadas) : num(digitado?.faturamento),
+    };
+  });
   const meta = num(nro.meta), ticket = num(nro.ticket), conversao = num(nro.conversao);
   const vendasNec = ticket > 0 ? Math.ceil(meta / ticket) : 0;
   const leadsNec = conversao > 0 ? Math.ceil(vendasNec / (conversao / 100)) : 0;
@@ -251,10 +263,10 @@ export default function MetaBatidaPage() {
         </nav>
       </aside>
 
-      <main className="flex-1 min-w-0 p-4 md:p-8 space-y-4 max-w-4xl">
+      <main className={`flex-1 min-w-0 p-4 md:p-8 space-y-4 ${["visao", "vendas"].includes(atual) ? "max-w-6xl" : "max-w-4xl"}`}>
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-4xl uppercase text-[#082B48]" style={titulo}>{MENU.find((m) => m.id === atual)?.nome}</h1>
-          {edita && (
+          {edita && (sujas.length > 0 || !["visao", "vendas", "hotseat"].includes(atual)) && (
             <Button onClick={salvar} disabled={!sujas.length || salvando} className="bg-[#F40505] hover:bg-[#c90404] text-white">
               {salvando ? "Salvando..." : sujas.length ? "Salvar alterações" : "Tudo salvo"}
             </Button>
@@ -265,10 +277,11 @@ export default function MetaBatidaPage() {
           <>
             {atual === "visao" && (
               <>
+                {!vendasProntas ? <p className="text-sm text-slate-500">Carregando as vendas...</p> : (
+                  <PainelDono key={id} meses={mesesCalc} vendas={vendas} meta={meta} hoje={hoje()} leadsNecessarios={leadsNec} acoes={acoes} hotseat={historico[0] ?? null} />
+                )}
                 <div className="grid sm:grid-cols-2 gap-3">
                   {[
-                    ["Meta do mês", meta ? reais(meta) : "-"],
-                    ["Realizado no mês", mesAtual ? `${reais(num(mesAtual.faturamento))} (${pct(num(mesAtual.faturamento), meta)})` : "Sem lançamento"],
                     ["Ações concluídas", `${acoes.filter((a) => a.feito).length} de ${acoes.length}`],
                     ["Ações atrasadas", String(atrasadas.length)],
                   ].map(([r, v]) => (
@@ -281,7 +294,7 @@ export default function MetaBatidaPage() {
                 <Caixa nome="O que já está no cérebro">
                   <ul className="text-sm text-slate-700 space-y-1">
                     <li>Minha empresa: {preenchidos} de {CAMPOS_EMPRESA.length} campos</li>
-                    <li>Número: {meses.length} {meses.length === 1 ? "mês lançado" : "meses lançados"}</li>
+                    <li>Número: {mesesCalc.length} {mesesCalc.length === 1 ? "mês com resultado" : "meses com resultado"}</li>
                     <li>Playbook: {String(pb.script ?? "").trim() ? "script escrito" : "sem script"}, {(pb.objecoes ?? []).length} objeções, {(pb.cadencia ?? []).length} passos de follow-up</li>
                   </ul>
                 </Caixa>
@@ -291,6 +304,10 @@ export default function MetaBatidaPage() {
                   </Caixa>
                 )}
               </>
+            )}
+
+            {atual === "vendas" && id && (
+              <LancarVendas key={id} companyId={id} vendas={vendas} pronto={vendasProntas} carregar={carregarVendas} hoje={hoje()} lerValor={num} />
             )}
 
             {atual === "empresa" && (
@@ -314,28 +331,22 @@ export default function MetaBatidaPage() {
                 <Caixa nome="Mês a mês">
                   <Lista<Mes> itens={meses} travado={false} botao="Lançar mês" novo={{ mes: hoje().slice(0, 7), leads: "", vendas: "", faturamento: "" }}
                     onChange={(v) => muda("numero", { meses: v })}
-                    render={(m, set) => (
-                      <div className="space-y-1">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {campo("Mês", <Input type="month" value={m.mes} onChange={(e) => set({ mes: e.target.value })} />)}
-                          {campo("Leads", <Input inputMode="numeric" value={m.leads} onChange={(e) => set({ leads: e.target.value })} />)}
-                          {campo("Vendas", <Input inputMode="numeric" value={m.vendas} onChange={(e) => set({ vendas: e.target.value })} />)}
-                          {campo("Faturamento (R$)", <Input inputMode="decimal" value={m.faturamento} onChange={(e) => set({ faturamento: e.target.value })} />)}
+                    render={(m, set) => {
+                      const lancadas = doMes(m.mes), auto = lancadas.length > 0;
+                      const qtd = auto ? lancadas.length : num(m.vendas), fat = auto ? soma(lancadas) : num(m.faturamento);
+                      return (
+                        <div className="space-y-1">
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            {campo("Mês", <Input type="month" value={m.mes} onChange={(e) => set({ mes: e.target.value })} />)}
+                            {campo("Leads", <Input inputMode="numeric" value={m.leads} onChange={(e) => set({ leads: e.target.value })} />)}
+                            {campo("Vendas", <Input inputMode="numeric" disabled={auto} value={auto ? String(qtd) : m.vendas} onChange={(e) => set({ vendas: e.target.value })} />)}
+                            {campo("Faturamento (R$)", <Input inputMode="decimal" disabled={auto} value={auto ? fat.toLocaleString("pt-BR") : m.faturamento} onChange={(e) => set({ faturamento: e.target.value })} />)}
+                            {campo("Meta do mês (R$)", <Input inputMode="decimal" placeholder={nro.meta ?? ""} value={m.meta ?? ""} onChange={(e) => set({ meta: e.target.value })} />)}
+                          </div>
+                          <p className="text-xs text-slate-500">Conversão {pct(qtd, num(m.leads))} · Ticket {qtd ? reais(fat / qtd) : "-"} · Meta {pct(fat, num(m.meta) || meta)}{auto ? " · Somado do menu Vendas" : ""}</p>
                         </div>
-                        <p className="text-xs text-slate-500">Conversão {pct(num(m.vendas), num(m.leads))} · Ticket {num(m.vendas) ? reais(num(m.faturamento) / num(m.vendas)) : "-"} · Meta {pct(num(m.faturamento), meta)}</p>
-                      </div>
-                    )} />
-                </Caixa>
-                <Caixa nome="Vendedores no mês">
-                  <Lista<Vendedor> itens={nro.vendedores ?? []} travado={false} botao="Adicionar vendedor" novo={{ nome: "", vendas: "", faturamento: "" }}
-                    onChange={(v) => muda("numero", { vendedores: v })}
-                    render={(v, set) => (
-                      <div className="grid sm:grid-cols-3 gap-2">
-                        {campo("Nome", <Input value={v.nome} onChange={(e) => set({ nome: e.target.value })} />)}
-                        {campo("Vendas", <Input inputMode="numeric" value={v.vendas} onChange={(e) => set({ vendas: e.target.value })} />)}
-                        {campo("Faturamento (R$)", <Input inputMode="decimal" value={v.faturamento} onChange={(e) => set({ faturamento: e.target.value })} />)}
-                      </div>
-                    )} />
+                      );
+                    }} />
                 </Caixa>
               </>
             )}
