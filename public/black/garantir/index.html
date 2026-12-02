@@ -91,7 +91,7 @@ section.on{display:block}
       <button type="submit" class="btn" id="go">Gerar o Pix de R$ 2.000</button>
       <p class="hint">Pagamento por Pix, confirmado na hora. Seus dados vão só pra UNV.</p>
     </form>
-    <p class="hint" style="margin-top:18px">Prefere falar com alguém antes? <a id="waAntes" href="#" style="color:#9FC0FF">Chama o Ricardo no WhatsApp</a>.</p>
+    <p class="hint" style="margin-top:18px">Prefere falar com alguém antes? <a id="waAntes" href="#" style="color:#9FC0FF">Chama o Fabrício no WhatsApp</a>.</p>
   </section>
 
   <!-- 2: pix -->
@@ -109,8 +109,8 @@ section.on{display:block}
   <section id="vPago" class="card">
     <div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#18B26B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
     <h2 id="pTitle">Vaga garantida.</h2>
-    <p class="sub" style="margin-bottom:6px">Você está na primeira turma da Black UNV. O Ricardo, do nosso time, te chama no WhatsApp pra marcar o diagnóstico da primeira semana de dezembro.</p>
-    <a class="btn wa" id="waDepois" href="#" rel="noopener">Falar com o Ricardo agora</a>
+    <p class="sub" style="margin-bottom:6px">Você está na primeira turma da Black UNV. O Fabrício te chama no WhatsApp pra marcar o diagnóstico da primeira semana de dezembro.</p>
+    <a class="btn wa" id="waDepois" href="#" rel="noopener">Falar com o Fabrício agora</a>
   </section>
 
   <p class="ftr">UNV Holdings · Universidade Nacional de Vendas · CNPJ 51.356.237/0001-40</p>
@@ -122,7 +122,7 @@ section.on{display:block}
 var SUPA = "https://xrncvhzxjmddqluxoosu.supabase.co";
 var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhybmN2aHp4am1kZHFsdXhvb3N1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NjY3NjQsImV4cCI6MjA5NDQ0Mjc2NH0.9j-4JHscbdL4gcf0wbgcSBkxjuxg6TKjocAD2FJVHFk";
 var PIXEL = "2043723569621789"; // pixel da conta UNV Holdings, o mesmo da CAPI do CRM
-var WA = "5517992061688"; // número do Ricardo (agente da Black)
+var WA = "5531994622556"; // instância Fabrício Nunnes
 var FN = SUPA + "/functions/v1/black-agenda";
 
 function $(id){ return document.getElementById(id); }
@@ -169,7 +169,7 @@ var t0 = String(qp("tel") || salvo.tel || "").replace(/\D/g,""); if(t0.length >=
 if(qp("email") || salvo.email) $("email").value = qp("email") || salvo.email;
 if(salvo.empresa && !/^@/.test(salvo.empresa)) $("empresa").value = salvo.empresa;
 
-$("waAntes").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Oi, Ricardo! Quero garantir minha vaga na Black UNV, mas antes queria tirar uma dúvida.");
+$("waAntes").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Oi, Fabrício! Quero garantir minha vaga na Black UNV, mas antes queria tirar uma dúvida.");
 
 function err(msg, el){
   $("err").textContent = msg || "";
@@ -189,7 +189,7 @@ function acompanhar(){
 function pago(){
   fb("track","Purchase",{ value:2000, currency:"BRL", content_name:"Black UNV 1º mês" }, LID ? { eventID: LID + ":Purchase" } : undefined); // casa com o Purchase que o CRM manda pela CAPI ao marcar Ganho
   $("pTitle").textContent = "Vaga garantida" + (nomeEmpresa ? ", " + nomeEmpresa : "") + ".";
-  $("waDepois").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Oi, Ricardo! Acabei de garantir a vaga da " + (nomeEmpresa || "minha empresa") + " na Black UNV. Bora marcar o diagnóstico?");
+  $("waDepois").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Oi, Fabrício! Acabei de garantir a vaga da " + (nomeEmpresa || "minha empresa") + " na Black UNV. Bora marcar o diagnóstico?");
   view("vPago");
 }
 
@@ -219,7 +219,7 @@ $("gf").addEventListener("submit", function(ev){
   }).catch(function(e){
     $("go").disabled = false; $("go").textContent = "Gerar o Pix de R$ 2.000";
     err(e.code === "documento_invalido" ? "Confere o CNPJ ou CPF." :
-        "Não consegui gerar o Pix agora. Tenta de novo, ou chama o Ricardo no WhatsApp que ele te manda o link.");
+        "Não consegui gerar o Pix agora. Tenta de novo, ou chama o Fabrício no WhatsApp que ele te manda o link.");
   });
 });
 

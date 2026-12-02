@@ -116,7 +116,7 @@ function LazyYouTube({ videoId, title }: { videoId: string; title: string }) {
   );
 }
 
-const WHATSAPP_URL = `https://wa.me/5531984935274?text=${encodeURIComponent("Olá, vi o anúncio e quero o Fabricio Nunnes como meu Diretor Comercial para fazer meu time bater meta")}`;
+const WHATSAPP_URL = `https://wa.me/5531994622556?text=${encodeURIComponent("Olá, vi o anúncio e quero o Fabricio Nunnes como meu Diretor Comercial para fazer meu time bater meta")}`;
 
 const SessaoEstrategicaPage = () => {
   const [searchParams] = useSearchParams();
