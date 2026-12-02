@@ -146,7 +146,7 @@ export default function MetaBatidaPage() {
     return () => { vivo = false; };
   }, [id]);
 
-  const { vendas, pronto: vendasProntas, carregar: carregarVendas } = useVendas(id, edita);
+  const { vendas, vendedores, pronto: vendasProntas, carregar: carregarVendas } = useVendas(id, edita);
 
   useEffect(() => {
     setHistorico([]);
@@ -307,7 +307,7 @@ export default function MetaBatidaPage() {
             )}
 
             {atual === "vendas" && id && (
-              <LancarVendas key={id} companyId={id} vendas={vendas} pronto={vendasProntas} carregar={carregarVendas} hoje={hoje()} lerValor={num} />
+              <LancarVendas key={id} companyId={id} vendas={vendas} vendedores={vendedores} pronto={vendasProntas} carregar={carregarVendas} hoje={hoje()} lerValor={num} />
             )}
 
             {atual === "empresa" && (
