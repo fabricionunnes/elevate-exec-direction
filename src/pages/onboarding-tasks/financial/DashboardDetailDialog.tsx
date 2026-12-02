@@ -13,6 +13,8 @@ interface Props {
   title: string;
   items: any[];
   type: "receivable" | "payable";
+  /** Lista do que falta pagar ou receber: o parcial aparece pelo saldo, não pelo que já foi pago. */
+  emAberto?: boolean;
   formatCurrencyCents: (v: number) => string;
   formatCurrency: (v: number) => string;
 }
@@ -28,14 +30,14 @@ const statusLabels: Record<string, { label: string; variant: "default" | "destru
 const cents = (v: any) => Math.round((Number(v) || 0) * 100);
 
 // Recebível guarda centavos; pagável guarda reais. Em item já pago (inteiro ou parcial)
-// o número que vale é o que entrou/saiu de fato; no que está em aberto, o saldo.
-function valores(item: any, isReceivable: boolean) {
+// o número que vale é o que entrou/saiu de fato; no que está em aberto, o saldo. Em lista do que falta (emAberto), o parcial também vale o saldo.
+function valores(item: any, isReceivable: boolean, emAberto: boolean) {
   const status = item.status || "pending";
   const total = isReceivable ? (item.amount_cents || 0) : cents(item.amount);
   const pago = isReceivable ? (item.paid_amount_cents || 0) : cents(item.paid_amount);
   const quitado = status === "paid";
   const parcial = status === "partial";
-  const principal = quitado || parcial ? (pago || total) : Math.max(0, total - pago);
+  const principal = quitado || (parcial && !emAberto) ? (pago || total) : Math.max(0, total - pago);
   return { status, total, pago, principal, quitado, parcial };
 }
 
@@ -45,10 +47,11 @@ export function DashboardDetailDialog({
   title,
   items,
   type,
+  emAberto = false,
   formatCurrencyCents,
 }: Props) {
   const isReceivable = type === "receivable";
-  const totalValue = items.reduce((s, item) => s + valores(item, isReceivable).principal, 0);
+  const totalValue = items.reduce((s, item) => s + valores(item, isReceivable, emAberto).principal, 0);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,10 +82,10 @@ export function DashboardDetailDialog({
                 const sub = isReceivable
                   ? (item.description || "")
                   : (item.supplier_name ? (item.description || "") : "");
-                const { status, total, pago, principal, quitado, parcial } = valores(item, isReceivable);
+                const { status, total, pago, principal, quitado, parcial } = valores(item, isReceivable, emAberto);
                 const sl = statusLabels[status] || { label: status, variant: "secondary" as const };
                 const pagoEm = item.paid_date || item.paid_at;
-                const dataTexto = (quitado || parcial) && pagoEm
+                const dataTexto = (quitado || (parcial && !emAberto)) && pagoEm
                   ? `Pago em ${format(parseISO(String(pagoEm).slice(0, 10)), "dd/MM/yyyy")}`
                   : item.due_date
                     ? `Venc: ${format(parseISO(item.due_date), "dd/MM/yyyy")}`
@@ -109,7 +112,9 @@ export function DashboardDetailDialog({
                       <p className="text-sm font-bold">{formatCurrencyCents(principal)}</p>
                       {parcial && pago > 0 && total > pago && (
                         <p className="text-[10px] text-muted-foreground">
-                          de {formatCurrencyCents(total)}, falta {formatCurrencyCents(total - pago)}
+                          {emAberto
+                            ? `de ${formatCurrencyCents(total)}, já pago ${formatCurrencyCents(pago)}`
+                            : `de ${formatCurrencyCents(total)}, falta ${formatCurrencyCents(total - pago)}`}
                         </p>
                       )}
                       {quitado && pago > 0 && total > pago && (
