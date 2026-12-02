@@ -27,6 +27,15 @@ const RETENCOES = [
   { v: "3", t: "Retido pelo intermediário" },
 ];
 
+const TOMADOR_VAZIO = {
+  nome: "", documento: "", email: "", cep: "", municipio: "", logradouro: "", numero: "", complemento: "", bairro: "",
+};
+const soDigitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+const mascaraCep = (v: unknown) => {
+  const d = soDigitos(v).slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+};
+
 export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
   aberto: boolean; onOpenChange: (v: boolean) => void; onEmitida?: () => void;
 }) {
@@ -44,9 +53,34 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
   const [descricao, setDescricao] = useState("");
   const [servNota, setServNota] = useState({ codigo: "", nbs: "" });   // vazio = usa o padrão
   const [valor, setValor] = useState("");
-  const [tomador, setTomador] = useState({
-    nome: "", documento: "", email: "", cep: "", municipio: "", logradouro: "", numero: "", bairro: "",
-  });
+  const [tomador, setTomador] = useState(TOMADOR_VAZIO);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [cidade, setCidade] = useState({ ibge: "", nome: "" });   // só pra mostrar ao lado do código
+
+  // CEP preenche o endereço (Fabrício, 02/12/2026). O código IBGE é obrigatório pro endereço ir na nota.
+  // digitado = troca o endereço todo; vindo do cadastro do cliente = completa só o que está vazio.
+  const buscarCep = useCallback(async (valorCep: string, digitado: boolean) => {
+    const cep = soDigitos(valorCep);
+    if (cep.length !== 8) return;
+    setBuscandoCep(true);
+    let r: any = null;
+    let falhou = false;
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+      if (!res.ok) throw new Error(String(res.status));
+      r = await res.json();
+    } catch { falhou = true; }
+    setBuscandoCep(false);
+    const achou = !falhou && !r?.erro && !!r?.ibge;
+    if (!achou) toast.error(falhou ? "Não consegui consultar o CEP agora. Preencha o endereço na mão." : "CEP não encontrado");
+    else setCidade({ ibge: r.ibge, nome: `${r.localidade}/${r.uf}` });
+    setTomador((t) => {
+      if (soDigitos(t.cep) !== cep) return t;   // o CEP mudou enquanto a consulta rodava
+      if (!achou) return digitado ? { ...t, municipio: "" } : t;   // código do CEP anterior não pode ir na nota
+      if (digitado) return { ...t, logradouro: r.logradouro || "", bairro: r.bairro || "", municipio: r.ibge };
+      return { ...t, logradouro: t.logradouro || r.logradouro || "", bairro: t.bairro || r.bairro || "", municipio: t.municipio || r.ibge };
+    });
+  }, []);
 
   const carregar = useCallback(async () => {
     const { data } = await (supabase as any).from("nfse_emitter_config").select("*").limit(1).maybeSingle();
@@ -95,13 +129,15 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
       nome: emp.name || "",
       documento: emp.cnpj || "",
       email: emp.email || "",
-      cep: emp.address_zipcode || "",
+      cep: mascaraCep(emp.address_zipcode),
       municipio: "",
       logradouro: emp.address || "",
       numero: emp.address_number || "",
+      complemento: "",
       bairro: emp.address_neighborhood || "",
     });
-  }, [parcelaId, parcelas, empresaId, empresas]);
+    buscarCep(emp.address_zipcode || "", false);
+  }, [parcelaId, parcelas, empresaId, empresas, buscarCep]);
 
   const salvarConfig = async () => {
     if (!cfg.cnpj || !cfg.razao_social) { toast.error("Informe CNPJ e razão social"); return; }
@@ -161,7 +197,7 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
       }
       onOpenChange(false); onEmitida?.();
       setDescricao(""); setValor(""); setServNota({ codigo: "", nbs: "" });
-      setTomador({ nome: "", documento: "", email: "", cep: "", municipio: "", logradouro: "", numero: "", bairro: "" });
+      setTomador(TOMADOR_VAZIO);
     } catch (e: any) {
       toast.error(e?.message || "Não consegui emitir", { duration: 12000 });
     } finally { setEmitindo(false); }
@@ -306,7 +342,40 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
               </div>
               <div>
                 <Label className="text-xs">CEP</Label>
-                <Input value={tomador.cep} onChange={(e) => setTomador({ ...tomador, cep: e.target.value })} />
+                <div className="relative">
+                  <Input value={tomador.cep} inputMode="numeric" placeholder="00000-000"
+                    onChange={(e) => {
+                      const cep = mascaraCep(e.target.value);
+                      const mudou = soDigitos(cep) !== soDigitos(tomador.cep);
+                      setTomador({ ...tomador, cep });
+                      if (mudou) buscarCep(cep, true);
+                    }} />
+                  {buscandoCep && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
+                </div>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="sm:col-span-2">
+                <Label className="text-xs">Endereço</Label>
+                <Input value={tomador.logradouro} onChange={(e) => setTomador({ ...tomador, logradouro: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs">Número</Label>
+                <Input value={tomador.numero} onChange={(e) => setTomador({ ...tomador, numero: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs">Complemento</Label>
+                <Input value={tomador.complemento} onChange={(e) => setTomador({ ...tomador, complemento: e.target.value })} />
+              </div>
+              <div className="sm:col-span-2">
+                <Label className="text-xs">Bairro</Label>
+                <Input value={tomador.bairro} onChange={(e) => setTomador({ ...tomador, bairro: e.target.value })} />
+              </div>
+              <div className="sm:col-span-2">
+                <Label className="text-xs">
+                  Cód. município{cidade.ibge && cidade.ibge === tomador.municipio ? ` · ${cidade.nome}` : ""}
+                </Label>
+                <Input value={tomador.municipio} onChange={(e) => setTomador({ ...tomador, municipio: e.target.value })} placeholder="IBGE" />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -324,21 +393,6 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
             <p className="text-xs text-muted-foreground -mt-1">
               Em branco usa o padrão dos dados fiscais. Preencha só quando esta nota for de outro serviço.
             </p>
-
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="sm:col-span-2">
-                <Label className="text-xs">Endereço</Label>
-                <Input value={tomador.logradouro} onChange={(e) => setTomador({ ...tomador, logradouro: e.target.value })} />
-              </div>
-              <div>
-                <Label className="text-xs">Número</Label>
-                <Input value={tomador.numero} onChange={(e) => setTomador({ ...tomador, numero: e.target.value })} />
-              </div>
-              <div>
-                <Label className="text-xs">Cód. município</Label>
-                <Input value={tomador.municipio} onChange={(e) => setTomador({ ...tomador, municipio: e.target.value })} placeholder="IBGE" />
-              </div>
-            </div>
           </div>
         )}
 
