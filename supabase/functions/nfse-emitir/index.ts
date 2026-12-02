@@ -151,10 +151,11 @@ function blocoPessoa(tag: string, p: any) {
     (p.email ? `<email>${esc(p.email)}</email>` : "") + `</${tag}>`;
 }
 
-function montarDps(cfg: any, dados: any, numero: number, semIM = false) {
+function montarDps(cfg: any, dados: any, numero: number, semIM = false, recuoSeg = 60) {
   const idDps = montarIdDps(cfg.codigo_municipio, cfg.cnpj, cfg.serie, numero);
   // o layout exige data-hora com fuso (-03:00); "Z" é recusado pelo schema
-  const br = new Date(Date.now() - 3 * 3600000).toISOString();
+  // recuoSeg: o gov recusa (E0008) se a hora da DPS estiver 1 segundo à frente do relógio dele (02/12/2026)
+  const br = new Date(Date.now() - 3 * 3600000 - recuoSeg * 1000).toISOString();
   const agora = `${br.slice(0, 19)}-03:00`;
   const compet = br.slice(0, 10);
 
@@ -995,8 +996,8 @@ Deno.serve(async (req: Request) => {
     cfg.ambiente = ambiente;
     const numero = body.numero || cfg.proximo_numero;
 
-    const montarEnviar = async (semIM: boolean) => {
-      const { idDps, infDps } = montarDps(cfg, body, numero, semIM);
+    const montarEnviar = async (semIM: boolean, recuoSeg = 60) => {
+      const { idDps, infDps } = montarDps(cfg, body, numero, semIM, recuoSeg);
       const assinatura = assinar(infDps, idDps, certObj, key);
       const xml = `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00">${infDps}${assinatura}</DPS>`;
       if (body.dry_run) return { dry: { idDps, xml } };
@@ -1015,9 +1016,16 @@ Deno.serve(async (req: Request) => {
     // E0120: o município não usa inscrição municipal no cadastro nacional —
     // reenvia sem o campo em vez de devolver o erro pro usuário
     let { resp, retorno, idDps } = r as any;
-    const codigos = (retorno?.erros || []).map((e: any) => e.Codigo || e.codigo);
-    if (resp.status >= 400 && codigos.includes("E0120")) {
-      ({ resp, retorno, idDps } = await montarEnviar(true) as any);
+    // E0008: relógio do gov atrasado em relação ao nosso: reenvia com a hora 5 minutos antes.
+    // Nos dois casos a DPS foi recusada (não existe nota) e o número é o mesmo, então não duplica.
+    const recusou = (cod: string) => resp.status >= 400 &&
+      (Array.isArray(retorno?.erros) ? retorno.erros : []).some((e: any) => (e.Codigo || e.codigo) === cod);
+    let semIM = false, recuo = 60;
+    for (let i = 0; i < 2; i++) {
+      if (!semIM && recusou("E0120")) semIM = true;
+      else if (recuo === 60 && recusou("E0008")) recuo = 300;
+      else break;
+      ({ resp, retorno, idDps } = await montarEnviar(semIM, recuo) as any);
     }
 
     if (resp.status < 200 || resp.status >= 300) {
