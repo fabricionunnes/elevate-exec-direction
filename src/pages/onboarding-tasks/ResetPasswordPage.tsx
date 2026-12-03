@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import logoNexus from "@/assets/logo-unv-nexus.png";
+import { logoUnvNexus as logoNexus } from "@/lib/logoDoMomento";
 
 const ResetPasswordPage = () => {
   const navigate = useNavigate();
