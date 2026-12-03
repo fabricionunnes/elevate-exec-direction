@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import {
   Dialog,
   DialogContent,
@@ -225,6 +226,8 @@ export function MeetingActionsDialog({
         new_scheduled_at: newStartDateTime,
         notes: rescheduleData.reason || "Reunião reagendada",
       } as any);
+
+      if (activity.lead_id) await moveLeadByMeeting(activity.lead_id, "scheduled");
 
       toast.success("Reunião reagendada com sucesso!");
       onSuccess();
