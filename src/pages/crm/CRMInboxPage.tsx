@@ -192,6 +192,30 @@ const fundoDoTema = (tema: Tema | null | undefined, alfa = 0.09): string | undef
   return `rgba(${r}, ${g}, ${b}, ${alfa})`;
 };
 
+const LISTA_LOTE = 60;
+
+/** Fim da lista de conversas: ao aparecer na rolagem (ou no clique), desenha mais um lote. */
+const CarregarMais = ({ restantes, onMais }: { restantes: number; onMais: () => void }) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const onMaisRef = useRef(onMais);
+  onMaisRef.current = onMais;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entradas) => { if (entradas.some((e) => e.isIntersecting)) onMaisRef.current(); },
+      { root: el.closest("[data-radix-scroll-area-viewport]"), rootMargin: "400px 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return (
+    <button ref={ref} type="button" onClick={onMais} className="w-full py-3 text-xs text-muted-foreground hover:bg-muted/50">
+      Mostrar mais ({restantes.toLocaleString("pt-BR")})
+    </button>
+  );
+};
+
 export const CRMInboxPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const conversationIdFromUrl = searchParams.get("conversation");
@@ -384,6 +408,9 @@ export const CRMInboxPage = () => {
   // Seleção múltipla e ações em massa (item 8 do benchmark Datacrazy, 30/09/2026)
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Quantas conversas a lista desenha (cresce ao rolar). Desenhar todas de uma vez dava 246 mil
+  // elementos e 800 MB na aba (03/12/2026). Contagens, busca e filtros seguem olhando a lista inteira.
+  const [limiteLista, setLimiteLista] = useState(LISTA_LOTE);
   const toggleSelected = (id: string) => setSelectedIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   // "Em automação" e "Falhas" saíram dos atalhos (Fabrício, 21/10/2026: "não são necessários").
   const reexibirConversa = async (conv: any) => {
@@ -1198,8 +1225,11 @@ export const CRMInboxPage = () => {
   const fixadas = listaOrdenada.filter((c: any) => pinnedIds.has(String(c.id)));
   const naoFixadas = listaOrdenada.filter((c: any) => !pinnedIds.has(String(c.id)));
   const listaFinal = [...fixadas, ...naoFixadas];
+  const listaVisivel = listaFinal.slice(0, limiteLista);
   const esperandoSemFixo = naoFixadas.filter((c: any) => aguardando(c)).length;
   const andamentoSemFixo = naoFixadas.length - esperandoSemFixo;
+  // Mudou filtro, atalho ou busca: a lista volta pro começo
+  useEffect(() => { setLimiteLista(LISTA_LOTE); }, [quick, searchTerm, channelFilter, filterStatus, instanceFilter, filters]);
   // Filtro atual no formato do banco (crm_inbox_bulk): "sem seleção = todas do filtro"
   const bulkFilter = useMemo(() => {
     const dia = (d?: Date) => (d ? format(new Date(d), "yyyy-MM-dd") : "");
@@ -1515,7 +1545,7 @@ export const CRMInboxPage = () => {
               )}
             </div>
           ) : (
-            listaFinal.map((conv, convIdx) => {
+            listaVisivel.map((conv, convIdx) => {
               const rawName = (conv.contact?.name || "").trim();
               const isGenericName = !nomeValido(rawName) || ["sou eu", "eu", "me"].includes(rawName.toLowerCase());
               const displayName = isGenericName ? conv.lead?.name || conv.contact?.phone || "Desconhecido" : rawName;
@@ -1656,6 +1686,9 @@ export const CRMInboxPage = () => {
               </button>
               </div>
             )})
+          )}
+          {listaFinal.length > limiteLista && (
+            <CarregarMais key={limiteLista} restantes={listaFinal.length - limiteLista} onMais={() => setLimiteLista((n) => n + LISTA_LOTE)} />
           )}
         </ScrollArea>
       </div>
