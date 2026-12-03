@@ -48,7 +48,7 @@ import {
   Mail as MailIcon,
   Download,
   BookOpen, ShieldCheck, Radar } from "lucide-react";
-import logoUnv from "@/assets/logo-unv-nexus.png";
+import { logoUnvNexus as logoUnv } from "@/lib/logoDoMomento";
 import { CRMOriginsSidebar } from "@/components/crm/CRMOriginsSidebar";
 import { CRMNotificationsBell } from "@/components/crm/CRMNotificationsBell";
 import { CRMInboundMessageNotifier } from "@/components/crm/CRMInboundMessageNotifier";
