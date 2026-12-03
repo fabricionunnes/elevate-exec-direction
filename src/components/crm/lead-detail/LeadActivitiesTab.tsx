@@ -109,6 +109,10 @@ interface LeadActivitiesTabProps {
   onActivityComplete: (activityId: string) => void;
   onStageChange: (stageId: string) => void;
   onRefresh: () => void;
+  /** Usados quando a aba abre fora da página do lead (ex.: tela de Reuniões). */
+  hideStageBar?: boolean;
+  initialItemId?: string | null;
+  onChecklistChange?: (itemId: string, completed: boolean) => void;
 }
 
 export const LeadActivitiesTab = ({
@@ -127,7 +131,11 @@ export const LeadActivitiesTab = ({
   onActivityComplete,
   onStageChange,
   onRefresh,
+  hideStageBar,
+  initialItemId,
+  onChecklistChange,
 }: LeadActivitiesTabProps) => {
+  const initialItemRef = useRef<string | null>(initialItemId ?? null);
   const [showAddActivityDialog, setShowAddActivityDialog] = useState(false);
   const [showScheduleMeetingDialog, setShowScheduleMeetingDialog] = useState(false);
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([]);
@@ -309,7 +317,7 @@ export const LeadActivitiesTab = ({
           } catch { /* localStorage corrompido — ignora */ }
         }
 
-        setChecklistItems((data || []).map((item: any) => ({
+        const carregados: ChecklistItem[] = (data || []).map((item: any) => ({
           id: item.id,
           title: item.title,
           description: item.description,
@@ -317,7 +325,13 @@ export const LeadActivitiesTab = ({
           whatsapp_template: item.whatsapp_template,
           whatsapp_attachments: Array.isArray(item.whatsapp_attachments) ? item.whatsapp_attachments : [],
           completed: completedIds.includes(item.id),
-        })));
+        }));
+        setChecklistItems(carregados);
+        if (initialItemRef.current) {
+          const inicial = carregados.find((i) => i.id === initialItemRef.current);
+          if (inicial) setSelectedChecklistItem(inicial);
+          initialItemRef.current = null;
+        }
       } catch (error) {
         console.error("Error loading checklist:", error);
       } finally {
@@ -384,6 +398,7 @@ export const LeadActivitiesTab = ({
     setChecklistItems(prev => prev.map(it =>
       it.id === id ? { ...it, completed: nowCompleted } : it
     ));
+    onChecklistChange?.(id, nowCompleted);
 
     void (async () => {
       try {
@@ -407,6 +422,7 @@ export const LeadActivitiesTab = ({
         setChecklistItems(prev => prev.map(it =>
           it.id === id ? { ...it, completed: !nowCompleted } : it
         ));
+        onChecklistChange?.(id, !nowCompleted);
       }
     })();
   };
@@ -478,7 +494,7 @@ export const LeadActivitiesTab = ({
   return (
     <div className="flex flex-col h-full">
       {/* Stage Progress Bar - Redesigned */}
-      <div className="px-3 py-4 border-b border-border w-full bg-gradient-to-b from-muted/30 to-transparent">
+      <div className={cn("px-3 py-4 border-b border-border w-full bg-gradient-to-b from-muted/30 to-transparent", hideStageBar && "hidden")}>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
