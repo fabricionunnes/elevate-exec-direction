@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyCrmActivityViaWhatsApp } from "@/lib/crm/notifyActivityWhatsApp";
 import { getPublicBaseUrl } from "@/lib/publicDomain";
+import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -86,6 +87,8 @@ interface ChecklistMeetingSchedulerProps {
   checklistItemId: string;
   checklistItemTitle: string;
   onScheduled: () => void;
+  /** Recarrega o lead quando o reagendamento muda a etapa. */
+  onRefresh?: () => void;
 }
 
 export function ChecklistMeetingScheduler({
@@ -95,6 +98,7 @@ export function ChecklistMeetingScheduler({
   checklistItemId,
   checklistItemTitle,
   onScheduled,
+  onRefresh,
 }: ChecklistMeetingSchedulerProps) {
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [connectedStaff, setConnectedStaff] = useState<StaffMember[]>([]);
@@ -376,7 +380,7 @@ export function ChecklistMeetingScheduler({
           } as any);
         }
 
-        // Update lead: set closer as owner and move to "Agendada" stage
+        // Closer vira responsável do lead
         if (selectedStaff) {
           // Get lead's pipeline_id
           const { data: leadData } = await supabase
@@ -386,39 +390,16 @@ export function ChecklistMeetingScheduler({
             .single();
 
           if (leadData?.pipeline_id) {
-            // Find "Agendada" stage
-            const { data: agendadaStage } = await supabase
-              .from("crm_stages")
-              .select("id, name")
-              .eq("pipeline_id", leadData.pipeline_id)
-              .or("name.ilike.%agendada%,name.ilike.%agendou%")
-              .limit(1)
-              .maybeSingle();
-
             const updatePayload: Record<string, any> = {
               owner_staff_id: selectedStaff.id,
               closer_staff_id: selectedStaff.id,
               updated_at: new Date().toISOString(),
             };
-            if (agendadaStage) {
-              updatePayload.stage_id = agendadaStage.id;
-            }
 
             await supabase
               .from("crm_leads")
               .update(updatePayload)
               .eq("id", leadId);
-
-            // Log history
-            if (agendadaStage) {
-              await supabase.from("crm_lead_history").insert({
-                lead_id: leadId,
-                field_name: "stage_id",
-                new_value: agendadaStage.name,
-                changed_by_staff_id: staffData?.id,
-                notes: `Lead movido para ${agendadaStage.name} após agendamento`,
-              } as any);
-            }
 
             await supabase.from("crm_lead_history").insert({
               lead_id: leadId,
@@ -430,11 +411,14 @@ export function ChecklistMeetingScheduler({
           }
         }
 
+        // Agendou, o lead vai pra etapa de agendado do funil
+        const novaEtapa = await moveLeadByMeeting(leadId, "scheduled");
+
         if (data.event?.meetingLink) {
           setCreatedMeetLink(data.event.meetingLink);
         }
 
-        toast.success("Reunião agendada com sucesso!");
+        toast.success(novaEtapa ? `Reunião agendada. Lead movido para ${novaEtapa}.` : "Reunião agendada com sucesso!");
         await loadExistingMeeting();
         onScheduled();
       }
@@ -570,7 +554,9 @@ export function ChecklistMeetingScheduler({
         notes: notesText,
       } as any);
 
-      toast.success("Reunião reagendada com sucesso!");
+      const novaEtapa = await moveLeadByMeeting(leadId, "scheduled");
+      toast.success(novaEtapa ? `Reunião reagendada. Lead movido para ${novaEtapa}.` : "Reunião reagendada com sucesso!");
+      if (novaEtapa) onRefresh?.();
       setEditMode(null);
       setSelectedDate(undefined);
       setSelectedSlot(null);
