@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import logoNexus from "@/assets/logo-unv-nexus.png";
+import { logoUnvNexus as logoNexus } from "@/lib/logoDoMomento";
 import { useTenant } from "@/contexts/TenantContext";
 
 interface NexusHeaderProps {

@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import logoUnv from "@/assets/logo-unv-nexus.png";
+import { logoUnvNexus as logoUnv } from "@/lib/logoDoMomento";
 
 interface NavItem {
   title: string;
