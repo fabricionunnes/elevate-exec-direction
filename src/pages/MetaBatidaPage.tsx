@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { LancarVendas, PainelDono, soma, useVendas } from "@/components/metabatida/vendas";
+import { LancarVendas, soma, useVendas } from "@/components/metabatida/vendas";
+import { PainelDono } from "@/components/metabatida/painel";
 
 // Cérebro comercial da Mentoria Meta Batida. O acesso é travado no banco (RLS):
 // sem projeto Meta Batida ativo, a empresa não lê nem grava nada.
@@ -253,7 +254,7 @@ export default function MetaBatidaPage() {
               <ClipboardList className="h-4 w-4" />Registrar hotseat
             </button>
           )}
-          <button onClick={() => navigate("/academy/tracks")} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-left text-slate-700 hover:bg-slate-100">
+          <button onClick={() => { sessionStorage.setItem("mb_origem", "1"); navigate("/academy/tracks"); }} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-left text-slate-700 hover:bg-slate-100">
             <GraduationCap className="h-4 w-4" />Aulas
           </button>
           <button onClick={async () => { if (sujas.length && !window.confirm("Há alterações sem salvar. Sair mesmo assim?")) return; await supabase.auth.signOut(); navigate("/onboarding-tasks/login"); }}
@@ -278,30 +279,11 @@ export default function MetaBatidaPage() {
             {atual === "visao" && (
               <>
                 {!vendasProntas ? <p className="text-sm text-slate-500">Carregando as vendas...</p> : (
-                  <PainelDono key={id} meses={mesesCalc} vendas={vendas} meta={meta} hoje={hoje()} leadsNecessarios={leadsNec} acoes={acoes} hotseat={historico[0] ?? null} />
-                )}
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {[
-                    ["Ações concluídas", `${acoes.filter((a) => a.feito).length} de ${acoes.length}`],
-                    ["Ações atrasadas", String(atrasadas.length)],
-                  ].map(([r, v]) => (
-                    <div key={r} className="bg-white border border-slate-200 rounded-xl p-4">
-                      <p className="text-xs text-slate-500">{r}</p>
-                      <p className="text-2xl font-semibold text-[#082B48] tabular-nums">{v}</p>
-                    </div>
-                  ))}
-                </div>
-                <Caixa nome="O que já está no cérebro">
-                  <ul className="text-sm text-slate-700 space-y-1">
-                    <li>Minha empresa: {preenchidos} de {CAMPOS_EMPRESA.length} campos</li>
-                    <li>Número: {mesesCalc.length} {mesesCalc.length === 1 ? "mês com resultado" : "meses com resultado"}</li>
-                    <li>Playbook: {String(pb.script ?? "").trim() ? "script escrito" : "sem script"}, {(pb.objecoes ?? []).length} objeções, {(pb.cadencia ?? []).length} passos de follow-up</li>
-                  </ul>
-                </Caixa>
-                {atrasadas.length > 0 && (
-                  <Caixa nome="Atrasadas">
-                    <ul className="text-sm space-y-1">{atrasadas.map((a, i) => <li key={i}>{a.acao} (prazo {a.prazo.split("-").reverse().join("/")})</li>)}</ul>
-                  </Caixa>
+                  <PainelDono key={id} meses={mesesCalc} vendas={vendas} vendedores={vendedores} meta={meta} ticketAlvo={ticket} conversaoAlvo={conversao}
+                    leadsNecessarios={leadsNec} hoje={hoje()} acoes={acoes} hotseats={historico}
+                    cerebro={{ campos: preenchidos, totalCampos: CAMPOS_EMPRESA.length, script: !!String(pb.script ?? "").trim(), objecoes: (pb.objecoes ?? []).length, cadencia: (pb.cadencia ?? []).length }}
+                    notas={String(pl.notas ?? "")} onNotas={(v) => muda("plano", { notas: v })}
+                    ir={setTela} />
                 )}
               </>
             )}
