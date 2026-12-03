@@ -185,8 +185,10 @@ export function LancarVendas({ companyId, vendas, vendedores: cadastro, pronto, 
           <ul className="divide-y divide-slate-100">
             {lista.slice(0, limite).map((v) => (
               <li key={v.id} className="flex items-center gap-2 py-2 text-sm">
-                <span className="text-slate-500 tabular-nums">{dataBr(v.data)}</span>
-                <span className="flex-1 min-w-0 truncate">{v.cliente}{v.vendedor ? ` · ${v.vendedor}` : ""}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate">{v.cliente}</span>
+                  <span className="block text-xs text-slate-500 tabular-nums truncate">{dataBr(v.data)}{v.vendedor ? ` · ${v.vendedor}` : ""}</span>
+                </span>
                 <span className="font-semibold text-[#082B48] tabular-nums">{reais(v.valor)}</span>
                 <Button variant="ghost" size="icon" aria-label="Corrigir venda" onClick={() => { setEditando(v.id); setF({ data: v.data, cliente: v.cliente, vendedor_id: v.vendedor_id ?? "", valor: v.valor.toLocaleString("pt-BR", { useGrouping: false }) }); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil className="h-4 w-4 text-slate-400" /></Button>
                 <Button variant="ghost" size="icon" aria-label="Apagar venda" onClick={() => apagar(v)}><Trash2 className="h-4 w-4 text-slate-400" /></Button>
