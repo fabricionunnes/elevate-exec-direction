@@ -228,11 +228,15 @@ const zap = (tel: string) => { const d = digitos(tel); return `wa.me/${d.length 
 /** Lead no Meta como evento do SITE (30/11/2026): o 1º lead real chegou e a campanha não contou, porque o gatilho do CRM
  *  manda "system_generated" sem navegador. Aqui vai com página, IP, navegador e cookies do pixel, e com o mesmo código
  *  do Lead que a página dispara no pixel, pro Meta juntar os dois e contar um só. O gatilho do CRM pula este funil. */
+/** Rastro do navegador de quem está na página: vai no Lead e fica na inscrição pra ir também no Purchase. */
+function rastroDe(body: Record<string, unknown>, req: Request) {
+  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  return { url: so(body.url, 500), ip, ua: so(req.headers.get("user-agent"), 400), fbp: so(body.fbp, 120), fbc: so(body.fbc, 300) };
+}
 async function leadNoMeta(leadId: string, body: Record<string, unknown>, req: Request) {
   const segredo = Deno.env.get("CAPI_HOOK_SECRET");
   if (!segredo) return;
-  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
-  const web = { url: so(body.url, 500) || `${SITE}/evento/inscricao/`, ip, ua: so(req.headers.get("user-agent"), 400), fbp: so(body.fbp, 120), fbc: so(body.fbc, 300) };
+  const r = rastroDe(body, req), web = { ...r, url: r.url || `${SITE}/evento/inscricao/` };
   try {
     await fetch(`${SUPABASE_URL}/functions/v1/meta-capi`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-capi-secret": segredo },
@@ -293,7 +297,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
   return json({ lead_id: l.id, novo });
 }
 
-async function checkout(sb: SB, body: Record<string, unknown>) {
+async function checkout(sb: SB, body: Record<string, unknown>, req: Request) {
   const t = await turmaPorSlug(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
   const a = {
@@ -362,7 +366,7 @@ async function checkout(sb: SB, body: Record<string, unknown>) {
 
   const { data: insc, error: ie } = await sb.from("miniev_inscricoes").insert({
     turma_id: t.id, lead_id: lead.id, nome: a.nome, telefone: phone, email: a.email, documento: a.documento,
-    com_socio: a.com_socio, socio_nome: a.com_socio ? a.socio_nome : null, pessoas, acompanhantes, valor_cents: valor, utm,
+    com_socio: a.com_socio, socio_nome: a.com_socio ? a.socio_nome : null, pessoas, acompanhantes, valor_cents: valor, utm, rastro: rastroDe(body, req),
   }).select("id").single();
   if (ie || !insc) { console.error("[mini-evento] inscricao", ie); return json({ error: "falha_inscricao" }, 500); }
 
@@ -924,7 +928,7 @@ async function metaVivo(sb: SB) {
 async function comprasNoMeta(sb: SB) {
   const segredo = Deno.env.get("CAPI_HOOK_SECRET");
   if (!segredo) return { erro: "sem CAPI_HOOK_SECRET" };
-  const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, valor_cents, pago_em").eq("status", "pago")
+  const { data } = await sb.from("miniev_inscricoes").select("id, lead_id, valor_cents, pago_em, rastro").eq("status", "pago")
     .not("lead_id", "is", null).gte("pago_em", new Date(Date.now() - 7 * 86400000).toISOString()).limit(50);
   let enviadas = 0;
   for (const i of data || []) {
@@ -935,7 +939,9 @@ async function comprasNoMeta(sb: SB) {
       await fetch(`${SUPABASE_URL}/functions/v1/meta-capi`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-capi-secret": segredo },
         body: JSON.stringify({ lead_id: i.lead_id, event_name: "Purchase", value: i.valor_cents / 100, currency: "BRL", event_id,
-          event_time: Math.floor(new Date(i.pago_em).getTime() / 1000) }),
+          event_time: Math.floor(new Date(i.pago_em).getTime() / 1000),
+          // sem fbc no checkout, a meta-capi usa o fbclid guardado no lead
+          ...(i.rastro?.ua ? { web: { ...i.rastro, url: i.rastro.url || `${SITE}/evento/checkout/` } } : {}) }),
         signal: AbortSignal.timeout(8000),
       });
       enviadas++;
@@ -972,7 +978,7 @@ Deno.serve(async (req) => {
       case "turma": return await turma(sb, body);
       case "lead": return await lead(sb, body, req);
       case "visita": return await visita(sb, body, req.headers.get("user-agent") || "");
-      case "checkout": return await checkout(sb, body);
+      case "checkout": return await checkout(sb, body, req);
       case "status": return await status(sb, body);
       case "preparo_abrir": return await preparoAbrir(sb, body);
       case "preparo_salvar": return await preparoSalvar(sb, body);

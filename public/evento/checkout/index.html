@@ -143,6 +143,7 @@ $("passoDados").addEventListener("submit", function(ev){
   var b = $("btnPagar"); b.disabled = true; var txt = b.innerHTML; b.textContent = "Gerando a cobrança...";
   var corpo = { action:"checkout", slug:M.slug(), nome:$("nome").value, telefone:$("telefone").value, email:$("email").value, documento:$("documento").value,
     com_socio:$("comSocio").checked, socio_nome:$("socioNome").value, pessoas:PES || undefined, acompanhantes:acompanhantes(), lead_id:LEAD && LEAD.id };
+  var rs = M.rastro(); for(var kr in rs) corpo[kr] = rs[kr];
   for(var k in u) corpo[k] = u[k];
   for(var k2 in AD) corpo[k2] = AD[k2];
   M.evento("InitiateCheckout", { value:total()/100, currency:"BRL", content_name:"Mini-evento" });
