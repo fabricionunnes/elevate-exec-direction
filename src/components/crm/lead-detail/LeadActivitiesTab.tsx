@@ -43,6 +43,7 @@ import { WhatsAppQuickSendButton } from "@/components/crm/WhatsAppQuickSendButto
 import { ScheduleMeetingQuickButton } from "@/components/crm/ScheduleMeetingQuickButton";
 import { sendLoggedWhatsAppText } from "@/lib/whatsapp/sendLoggedWhatsAppText";
 import { ChecklistMeetingScheduler } from "./ChecklistMeetingScheduler";
+import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import { ReunionPanel } from "./ReunionPanel";
 
 
@@ -780,16 +781,23 @@ export const LeadActivitiesTab = ({
                 onScheduled={() => {
                   toggleChecklist(selectedChecklistItem.id);
                   setSelectedChecklistItem({ ...selectedChecklistItem, completed: true });
+                  onRefresh();
                 }}
+                onRefresh={onRefresh}
               />
             ) : selectedChecklistItem.item_type === 'reunion' ? (
               <ReunionPanel
                 leadId={leadId}
                 leadName={leadName}
                 leadEmail={leadEmail}
-                onNoShowToggle={() => {
+                onNoShowToggle={async () => {
                   toggleChecklist(selectedChecklistItem.id);
                   setSelectedChecklistItem({ ...selectedChecklistItem, completed: true });
+                  const novaEtapa = await moveLeadByMeeting(leadId, "no_show");
+                  if (novaEtapa) {
+                    toast.success(`No-show: lead movido para ${novaEtapa}.`);
+                    onRefresh();
+                  }
                 }}
                 onRefresh={onRefresh}
               />
