@@ -398,11 +398,13 @@ export const CRMInboxPage = () => {
   const toggleDetails = () => setShowDetails((v) => { try { localStorage.setItem("crm_inbox_details", v ? "0" : "1"); } catch { /* ok */ } return !v; });
   const [stageMap, setStageMap] = useState<Record<string, { stage: string; pipeline: string; pipelineId?: string }>>({});
   const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
+  // Etapas na ordem do funil, para o filtro rápido de etapa
+  const [pipelineStages, setPipelineStages] = useState<{ id: string; name: string; pipelineId: string }[]>([]);
   const [staffNames, setStaffNames] = useState<Record<string, string>>({});
   useEffect(() => {
     (async () => {
       const [{ data: st }, { data: pp }, { data: sf }] = await Promise.all([
-        supabase.from("crm_stages").select("id, name, pipeline_id, final_type"),
+        supabase.from("crm_stages").select("id, name, pipeline_id, final_type, sort_order").order("sort_order"),
         supabase.from("crm_pipelines").select("id, name"),
         supabase.from("onboarding_staff").select("id, name").eq("is_active", true),
       ]);
@@ -410,6 +412,7 @@ export const CRMInboxPage = () => {
       const sm: Record<string, { stage: string; pipeline: string; pipelineId?: string }> = {};
       for (const x of (st || []) as any[]) sm[x.id] = { stage: x.name, pipeline: pm[x.pipeline_id] || "", pipelineId: x.pipeline_id, lost: x.final_type === "lost" } as any;
       setStageMap(sm);
+      setPipelineStages(((st || []) as any[]).map((x) => ({ id: x.id, name: x.name, pipelineId: x.pipeline_id })));
       setPipelines(((pp || []) as any[]).map((x) => ({ id: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name)));
       const nm: Record<string, string> = {}; for (const x of (sf || []) as any[]) nm[x.id] = x.name;
       setStaffNames(nm);
@@ -1409,6 +1412,21 @@ export const CRMInboxPage = () => {
               ...pipelines.map((p) => ({ value: p.id, label: p.name })),
             ]}
           />
+          {/* Filtro rápido por etapa (03/12/2026): aparece depois de escolher um funil; mesma coisa que Filtros → Negócios → Etapa */}
+          {(filters.dealPipeline ?? []).length === 1 && (
+            <SearchableSelect
+              value={(filters.dealStage ?? []).length === 1 ? filters.dealStage[0] : (filters.dealStage ?? []).length > 1 ? "varias" : "all"}
+              onValueChange={(v) => setFilters((f) => ({ ...f, dealStage: v === "all" ? [] : v === "varias" ? (f.dealStage ?? []) : [v] }))}
+              className="h-7 text-xs"
+              placeholder="Todas as etapas"
+              emptyMessage="Nenhuma etapa encontrada."
+              options={[
+                { value: "all", label: "Todas as etapas" },
+                ...((filters.dealStage ?? []).length > 1 ? [{ value: "varias", label: `${filters.dealStage.length} etapas (ver Filtros)` }] : []),
+                ...pipelineStages.filter((e) => e.pipelineId === filters.dealPipeline[0]).map((e) => ({ value: e.id, label: e.name })),
+              ]}
+            />
+          )}
           {/* Filtro por disparo efetuado (17/11/2026): só as conversas que receberam o disparo escolhido */}
           {disparos.length > 0 && (
             <SearchableSelect
