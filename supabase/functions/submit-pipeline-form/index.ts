@@ -158,7 +158,7 @@ Deno.serve(async (req) => {
       utm_source, utm_medium, utm_campaign, utm_content, utm_term,
       fbclid, ad_name, adset_name, campaign_name,
       meta_campaign_id, meta_adset_id, meta_ad_id,
-      funcionarios, fora_icp, motivo_perda,
+      funcionarios, fora_icp, motivo_perda, ig_origem,
     } = body;
 
     if (!form_token) return jsonResponse({ error: 'Token do formulário é obrigatório' }, 400);
@@ -170,11 +170,16 @@ Deno.serve(async (req) => {
 
     const { data: form } = await supabase
       .from('crm_pipeline_forms')
-      .select('id, pipeline_id, origin_name, is_active, target_stage_id')
+      .select('id, pipeline_id, origin_name, is_active, target_stage_id, exige_email')
       .eq('form_token', form_token)
       .maybeSingle();
 
     if (!form || !form.is_active) return jsonResponse({ error: 'Formulário não encontrado ou inativo' }, 404);
+    // Funil que exige contato completo (Live, 03/12/2026): sem e-mail e telefone com DDD não entra.
+    if (form.exige_email) {
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(email || '').trim())) return jsonResponse({ error: 'E-mail obrigatório' }, 400);
+      if (String(telefone).replace(/\D/g, '').length < 10) return jsonResponse({ error: 'Telefone com DDD obrigatório' }, 400);
+    }
 
     // Fetch pipeline name
     const { data: pipelineData } = await supabase
@@ -194,13 +199,30 @@ Deno.serve(async (req) => {
     // Dedup por email quando houver; sempre por telefone.
     const dedupeFilters = [`phone.eq.${cleanPhone}`];
     if (email) dedupeFilters.unshift(`email.eq.${email}`);
-    const { data: existingLead } = await supabase
+    const { data: jaCadastrado } = await supabase
       .from('crm_leads')
       .select('id, pipeline_id, stage_id, tenant_id, notes')
       .eq('pipeline_id', form.pipeline_id)
       .or(dedupeFilters.join(','))
       .limit(1)
       .maybeSingle();
+    let existingLead = jaCadastrado;
+
+    // Comentou na live e abriu o link da DM (?ig=@usuario): completa o card do comentário em vez de
+    // abrir um segundo. Só casa com card do MESMO funil que ainda não tem telefone nem e-mail.
+    let cardDoComentario = false;
+    const igUser = String(ig_origem || '').trim().replace(/^@/, '').toLowerCase();
+    if (!existingLead && /^[a-z0-9._]{1,30}$/.test(igUser)) {
+      const { data: doIg } = await supabase
+        .from('crm_leads')
+        .select('id, pipeline_id, stage_id, tenant_id, notes, phone, email')
+        .eq('pipeline_id', form.pipeline_id)
+        .in('instagram', [igUser, `@${igUser}`])
+        .order('created_at', { ascending: false })
+        .limit(5);
+      const alvo = (doIg || []).find((l: { phone: string | null; email: string | null }) => !l.phone && !l.email);
+      if (alvo) { existingLead = alvo; cardDoComentario = true; }
+    }
 
     if (existingLead) {
       // Lead already exists — update name/phone/email but keep current stage
@@ -232,6 +254,23 @@ Deno.serve(async (req) => {
             : {}),
         })
         .eq('id', existingLead.id);
+
+      if (cardDoComentario) {
+        // o card nasceu sem telefone, então o fluxo de boas-vindas parou: grava a origem e roda de novo
+        const partes = [existingLead.notes, desafio ? `Desafio: ${desafio}` : null, 'Preencheu o formulário pelo link da DM'].filter(Boolean);
+        await supabase.from('crm_leads').update({
+          notes: partes.join(' | '),
+          utm_source: utm_source || null, utm_medium: utm_medium || null, utm_campaign: utm_campaign || null,
+          utm_content: utm_content || null, utm_term: utm_term || null, fbclid: fbclid || null,
+        }).eq('id', existingLead.id);
+        const { error: evErr } = await supabase.from('crm_flow_events').insert({
+          tenant_id: existingLead.tenant_id, lead_id: existingLead.id, trigger_type: 'lead_created',
+          payload: { origem: 'formulario_apos_comentario' }, status: 'pending',
+        });
+        if (evErr) console.error('[submit-pipeline-form] fluxo do card do comentário:', evErr);
+        const { error: capiErr } = await supabase.rpc('fire_capi', { p_lead_id: existingLead.id, p_event: 'Lead' });
+        if (capiErr) console.error('[submit-pipeline-form] capi do card do comentário:', capiErr);
+      }
 
       await reenrollApplicableCadences(supabase, {
         leadId: existingLead.id,
