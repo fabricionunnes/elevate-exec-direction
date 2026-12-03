@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LogIn } from "lucide-react";
-import logoNexus from "@/assets/logo-unv-nexus.png";
+import { logoUnvNexus as logoNexus } from "@/lib/logoDoMomento";
 
 const ShowcaseFooter = () => {
   return (
