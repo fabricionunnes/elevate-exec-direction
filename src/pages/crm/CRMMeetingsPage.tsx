@@ -16,11 +16,12 @@ import { Input } from "@/components/ui/input";
 import { Clock, Video, RefreshCw, Loader2, User, ExternalLink, CheckCircle2, CalendarIcon, Filter, Trash2, UserX, X, Link2, Phone, Mail, Building2, UserCheck, Headphones } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { format, startOfDay, endOfDay, startOfMonth, endOfMonth, parseISO, addDays, subDays, startOfWeek, endOfWeek, addWeeks, subWeeks, subMonths } from "date-fns";
+import { format, startOfDay, endOfDay, startOfMonth, endOfMonth, parseISO, addDays, subDays, startOfWeek, endOfWeek, addWeeks, subWeeks, subMonths, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { LeadActivitiesDialog, MeetingStageActivities, useStageActivities } from "@/components/crm/lead-detail/MeetingStageActivities";
 
 interface MeetingActivity {
   id: string;
@@ -66,10 +67,17 @@ const CRMMeetingsPage = () => {
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [filterStaff, setFilterStaff] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>({
-    from: startOfMonth(new Date()),
-    to: endOfMonth(new Date()),
+  // Abre sempre em hoje; o período pode ser trocado nos filtros.
+  const [dateRange, setDateRange] = useState<{ from: Date | undefined; to: Date | undefined }>(() => {
+    const hoje = new Date();
+    return { from: hoje, to: hoje };
   });
+  const periodoHoje = !!dateRange.from && !!dateRange.to && isToday(dateRange.from) && isToday(dateRange.to);
+
+  const atividades = useStageActivities(
+    meetings.flatMap((m) => (m.lead ? [{ id: m.lead.id, stage_id: m.lead.stage_id }] : []))
+  );
+  const [atividadeAberta, setAtividadeAberta] = useState<{ leadId: string; itemId: string | null } | null>(null);
 
   // Dialog state
   const [selectedMeeting, setSelectedMeeting] = useState<MeetingActivity | null>(null);
@@ -457,7 +465,7 @@ const CRMMeetingsPage = () => {
 
           {/* Quick period selector */}
           <Select
-            value="custom"
+            value={periodoHoje ? "today" : "custom"}
             onValueChange={(val) => {
               const now = new Date();
               switch (val) {
@@ -558,7 +566,7 @@ const CRMMeetingsPage = () => {
           )}
 
           {/* Clear filters */}
-          {(filterStatus !== "all" || filterStaff !== "all" || dateRange.from?.getTime() !== startOfMonth(new Date()).getTime()) && (
+          {(filterStatus !== "all" || filterStaff !== "all" || !periodoHoje) && (
             <Button
               variant="ghost"
               size="sm"
@@ -566,7 +574,7 @@ const CRMMeetingsPage = () => {
               onClick={() => {
                 setFilterStatus("all");
                 setFilterStaff("all");
-                setDateRange({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) });
+                setDateRange({ from: new Date(), to: new Date() });
               }}
             >
               <X className="h-3.5 w-3.5" />
@@ -681,10 +689,30 @@ const CRMMeetingsPage = () => {
                   )}
                 </div>
               </CardContent>
+              {meeting.lead && (
+                <MeetingStageActivities
+                  leadId={meeting.lead.id}
+                  stage={meeting.lead.stage_id ? atividades.stages.get(meeting.lead.stage_id) : undefined}
+                  items={(meeting.lead.stage_id && atividades.items.get(meeting.lead.stage_id)) || []}
+                  checks={atividades.checks}
+                  loading={atividades.loading}
+                  abertaPorPadrao={meetings.length <= 10}
+                  onToggle={atividades.alternar}
+                  onOpen={(leadId, itemId) => setAtividadeAberta({ leadId, itemId })}
+                />
+              )}
             </Card>
           ))}
         </div>
       )}
+
+      <LeadActivitiesDialog
+        leadId={atividadeAberta?.leadId ?? null}
+        itemId={atividadeAberta?.itemId ?? null}
+        onClose={() => setAtividadeAberta(null)}
+        onChecklistChange={atividades.marcarLocal}
+        onRefresh={fetchMeetings}
+      />
 
       {/* Meeting Detail Dialog — Painel Completo */}
       <Dialog open={!!selectedMeeting} onOpenChange={(open) => { if (!open) setSelectedMeeting(null); }}>
