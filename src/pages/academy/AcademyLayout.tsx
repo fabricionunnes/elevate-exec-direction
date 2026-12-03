@@ -82,6 +82,12 @@ export const AcademyLayout = () => {
     userRole: null,
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Quem veio do cérebro da Meta Batida (ou é cliente da mentoria) ganha o caminho de volta.
+  const [doCerebro, setDoCerebro] = useState(() => sessionStorage.getItem("mb_origem") === "1");
+  useEffect(() => {
+    if (!hasAccess || userContext.isAdmin || doCerebro) return;
+    (supabase as any).rpc("mb_contexto").then(({ data }: { data: unknown[] | null }) => { if (data?.length) setDoCerebro(true); });
+  }, [hasAccess, userContext.isAdmin, doCerebro]);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -238,6 +244,8 @@ export const AcademyLayout = () => {
     return true;
   });
 
+  const voltarAoCerebro = () => { setSidebarOpen(false); navigate("/meta-batida"); };
+
   const NavContent = () => (
     <div className="flex flex-col h-full">
       {/* Logo */}
@@ -250,6 +258,15 @@ export const AcademyLayout = () => {
           </div>
         </Link>
       </div>
+
+      {doCerebro && (
+        <div className="p-4 pb-0">
+          <Button size="sm" className="w-full justify-start gap-2 bg-[#082B48] hover:bg-[#0b3a61] text-white" onClick={voltarAoCerebro}>
+            <ChevronLeft className="h-4 w-4" />
+            Voltar ao cérebro
+          </Button>
+        </div>
+      )}
 
       {/* Navigation */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
@@ -325,6 +342,12 @@ export const AcademyLayout = () => {
           <GraduationCap className="h-4 w-4 text-primary" />
           <span className="font-semibold text-primary text-sm">Academy</span>
         </Link>
+        {doCerebro && (
+          <Button size="sm" className="ml-auto gap-1 bg-[#082B48] hover:bg-[#0b3a61] text-white" onClick={voltarAoCerebro}>
+            <ChevronLeft className="h-4 w-4" />
+            Cérebro
+          </Button>
+        )}
       </div>
 
       {/* Main Content */}
