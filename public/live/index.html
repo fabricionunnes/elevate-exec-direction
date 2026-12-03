@@ -79,6 +79,7 @@
       <div><label for="nome">Seu nome</label><input id="nome" autocomplete="name" placeholder="Como você se chama" maxlength="80" /></div>
       <div><label for="tel">Seu WhatsApp</label>
         <div class="tel"><span>+55</span><input id="tel" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="(31) 99999-9999" maxlength="16" /></div></div>
+      <div><label for="email">Seu e-mail</label><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="voce@empresa.com.br" maxlength="120" /></div>
       <div><label>Quanto a empresa fatura por mês</label>
         <div class="chips" data-campo="fat">
           <button type="button" data-v="Até R$ 50 mil">Até R$ 50 mil</button>
@@ -160,9 +161,11 @@ $("f").addEventListener("submit", function(e){
   if(enviando) return;
   var nome = $("nome").value.trim().replace(/\s+/g, " ");
   var tel = $("tel").value.replace(/\D/g, "");
+  var email = $("email").value.trim().toLowerCase();
   var erro = "";
   if(nome.length < 2) erro = "Me diz seu nome.";
   else if(tel.length < 10 || tel.length > 11) erro = "Confere o WhatsApp com DDD.";
+  else if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)) erro = "Confere o seu e-mail.";
   else if(!R.fat) erro = "Escolhe a faixa de faturamento.";
   else if(!R.vend) erro = "Escolhe quantos vendedores você tem.";
   $("erro").textContent = erro;
@@ -173,6 +176,8 @@ $("f").addEventListener("submit", function(e){
     form_token: FORM_TOKEN,
     nome: nome,
     telefone: "55" + tel,
+    email: email,
+    ig_origem: qp("ig"),   // @ de quem veio pelo link da DM da live: completa o card do comentário
     desafio: "Veio da live 24h. Faturamento: " + R.fat + ". Vendedores: " + R.vend + ".",
     utm_source: qp("utm_source") || "instagram", utm_medium: qp("utm_medium") || "live",
     utm_campaign: qp("utm_campaign") || "live-24h", utm_content: qp("utm_content"), utm_term: qp("utm_term"),
