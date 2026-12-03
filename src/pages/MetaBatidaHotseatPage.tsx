@@ -13,7 +13,7 @@ const db = supabase as any;
 type Hotseat = { id: string; data: string; titulo: string; status: string; erro: string | null };
 type Bloco = { id: string; company_id: string | null; rotulo: string; problema: string; numeros: string; orientacao: string; decisoes: string; passos: { acao: string; prazo: string }[]; confianca: string; publicado_em: string | null };
 
-const FONTE = ".mb, .mb p, .mb span, .mb button, .mb input, .mb textarea, .mb label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; } .mb h1, .mb h2 { font-family: 'Bebas Neue', sans-serif; }";
+const FONTE = ".mb, .mb p, .mb span, .mb button, .mb input, .mb textarea, .mb label { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; } .mb h1, .mb h2 { font-family: 'Bebas Neue', sans-serif; } .mb, [data-radix-popper-content-wrapper] { --background: 0 0% 100%; --foreground: 214 65% 15%; --card: 0 0% 100%; --card-foreground: 214 65% 15%; --popover: 0 0% 100%; --popover-foreground: 214 65% 15%; --secondary: 214 20% 96%; --secondary-foreground: 214 65% 15%; --muted: 214 15% 94%; --muted-foreground: 214 30% 45%; --accent: 214 20% 94%; --accent-foreground: 214 65% 15%; --border: 214 20% 88%; --input: 214 20% 88%; color: hsl(214 65% 15%); color-scheme: light; }";
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 const CAMPOS = [["problema", "Problema levado"], ["numeros", "Números citados"], ["orientacao", "Orientação dada"], ["decisoes", "Decisões"]] as const;
 
