@@ -21,6 +21,7 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { moveLeadByMeeting } from "@/components/crm/lead-detail/moveLeadByMeeting";
 import { LeadActivitiesDialog, MeetingStageActivities, useStageActivities } from "@/components/crm/lead-detail/MeetingStageActivities";
 
 interface MeetingActivity {
@@ -51,7 +52,6 @@ interface MeetingActivity {
 }
 
 interface StaffOption { id: string; name: string; }
-interface PipelineStage { id: string; name: string; pipeline_id: string; }
 
 const CRMMeetingsPage = () => {
   const { staffRole, staffId, isAdmin, isMaster } = useCRMContext();
@@ -64,7 +64,6 @@ const CRMMeetingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [staffOptions, setStaffOptions] = useState<StaffOption[]>([]);
   const [staffMap, setStaffMap] = useState<Map<string, string>>(new Map());
-  const [stages, setStages] = useState<PipelineStage[]>([]);
   const [filterStaff, setFilterStaff] = useState<string>("all");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   // Abre sempre em hoje; o período pode ser trocado nos filtros.
@@ -101,14 +100,6 @@ const CRMMeetingsPage = () => {
     const list = data || [];
     setStaffOptions(list);
     setStaffMap(new Map(list.map(s => [s.id, s.name])));
-  }, []);
-
-  const fetchStages = useCallback(async () => {
-    const { data } = await supabase
-      .from("crm_pipeline_stages" as any)
-      .select("id, name, pipeline_id")
-      .order("position");
-    setStages((data as any) || []);
   }, []);
 
   const fetchMeetings = useCallback(async () => {
@@ -215,21 +206,8 @@ const CRMMeetingsPage = () => {
     }
   }, [dateRange, filterStaff, filterStatus, staffId, staffRole, canFilterStaff]);
 
-  useEffect(() => { fetchStaff(); fetchStages(); }, [fetchStaff, fetchStages]);
+  useEffect(() => { fetchStaff(); }, [fetchStaff]);
   useEffect(() => { fetchMeetings(); }, [fetchMeetings]);
-
-  const moveLead = async (meeting: MeetingActivity, targetStageName: string) => {
-    if (!meeting.lead_id || !meeting.lead?.stage_id) return;
-    const currentStage = stages.find(s => s.id === meeting.lead!.stage_id);
-    if (!currentStage) return;
-    const targetStage = stages.find(
-      s => s.pipeline_id === currentStage.pipeline_id &&
-        s.name.toLowerCase().includes(targetStageName.toLowerCase())
-    );
-    if (targetStage) {
-      await supabase.from("crm_leads").update({ stage_id: targetStage.id }).eq("id", meeting.lead_id);
-    }
-  };
 
   const handleFinalize = async () => {
     if (!selectedMeeting) return;
@@ -246,7 +224,7 @@ const CRMMeetingsPage = () => {
         .eq("id", selectedMeeting.id);
       if (error) throw error;
 
-      await moveLead(selectedMeeting, "reunião realizada");
+      const novaEtapa = selectedMeeting.lead_id ? await moveLeadByMeeting(selectedMeeting.lead_id, "realized") : null;
 
       // Track realized meeting event for Closer + SDR
       if (selectedMeeting.lead_id) {
@@ -293,7 +271,7 @@ const CRMMeetingsPage = () => {
         }
       }
 
-      toast.success("Reunião finalizada com sucesso!");
+      toast.success(novaEtapa ? `Reunião finalizada. Lead movido para ${novaEtapa}.` : "Reunião finalizada com sucesso!");
       setSelectedMeeting(null);
       setBriefing("");
       fetchMeetings();
@@ -320,8 +298,8 @@ const CRMMeetingsPage = () => {
         .eq("id", selectedMeeting.id);
       if (error) throw error;
 
-      // Move lead to "No Show" stage if it exists, otherwise keep current
-      await moveLead(selectedMeeting, "no show");
+      // No-show vai pra etapa Reagendar do funil
+      const novaEtapa = selectedMeeting.lead_id ? await moveLeadByMeeting(selectedMeeting.lead_id, "no_show") : null;
 
       // Track no_show meeting event for Closer + SDR
       if (selectedMeeting.lead_id) {
@@ -368,7 +346,7 @@ const CRMMeetingsPage = () => {
         }
       }
 
-      toast.success("Reunião marcada como No Show");
+      toast.success(novaEtapa ? `No-show marcado. Lead movido para ${novaEtapa}.` : "Reunião marcada como No Show");
       setSelectedMeeting(null);
       setBriefing("");
       fetchMeetings();
