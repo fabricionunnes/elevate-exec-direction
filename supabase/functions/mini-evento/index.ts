@@ -583,8 +583,7 @@ async function mandarWhatsApp(sb: SB, a: { leadId: string | null; nome: string; 
 
 /** Primeira mensagem: quem preencheu o formulário há alguns minutos, está em "Novo lead" ou "Checkout iniciado" e não pagou. */
 async function abordarNovos(sb: SB) {
-  const h = horaBR();
-  if (h < 8 || h >= 21) return { enviados: 0, fora_do_horario: true };
+  // 24 horas (Fabrício, 03/12/2026): a pessoa acabou de se inscrever e ainda está no celular. Só as trilhas têm horário (8h às 21h).
   const { data: turmas } = await sb.from("miniev_turmas").select("id, nome, data_evento, cidade, venda_ate").eq("ativa", true);
   let enviados = 0, pulados = 0;
   for (const t of turmas || []) {
