@@ -187,6 +187,7 @@ export default function CRMEmailPage() {
       // invoke esconde o corpo do erro; tenta ler
       let msg = error.message || "Erro";
       try { const ctx = (error as any).context; if (ctx?.json) { const j = await ctx.json(); msg = j.error || msg; if (j.needsAuth || j.needsConnect) setPrecisaConectar(true); } } catch { /* nada */ }
+      if (/non-2xx/i.test(msg)) msg = body.action === "send" ? "Não consegui confirmar o envio. Confira em Enviados antes de tentar de novo." : "O servidor de e-mail não respondeu. Tente de novo.";
       throw new Error(msg);
     }
     if (data?.needsAuth || data?.needsConnect) setPrecisaConectar(true);
@@ -1100,6 +1101,8 @@ function Compor({ compor, conta, assinaturaPadrao, onFechar, chamar, onEnviado, 
   };
   const enviar = async () => {
     const to = lista(para); if (!to.length) { toast.error("Informe pelo menos um destinatário válido"); return; }
+    const soma = anexos.reduce((t, a) => t + a.size, 0);
+    if (soma > 20 * 1024 * 1024) { toast.error(`Os anexos somam ${tamanho(soma)} e o limite é 20 MB no total`); return; }
     setEnviando(true);
     try {
       // assinatura: depois do texto e antes da mensagem citada (novo, resposta e encaminhamento)

@@ -59,7 +59,7 @@ async function tokenDoUsuario(userId: string): Promise<string> {
 
 // deno-lint-ignore no-explicit-any
 async function gmail(token: string, path: string, init: RequestInit = {}): Promise<any> {
-  const r = await fetch(`${GMAIL}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers || {}) } });
+  const r = await fetch(path.startsWith("https://") ? path : `${GMAIL}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers || {}) } });
   if (r.status === 401) throw new NeedsAuth("Google recusou o token");
   if (r.status === 403) {
     const t = await r.text();
@@ -79,12 +79,6 @@ const b64url = (s: string) => {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder("utf-8").decode(bytes);
-};
-const toB64url = (s: string) => {
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
 type Addr = { name: string; email: string };
 function parseAddrs(h: string | undefined): Addr[] {
@@ -438,7 +432,19 @@ async function ligarWatch(acc: any): Promise<Record<string, unknown>> {
 }
 
 // ── MIME pra envio ─────────────────────────────────────────────────────────────────────────────
-function montarMime(p: { from: string; to: string[]; cc?: string[]; bcc?: string[]; subject: string; html?: string; text?: string; inReplyTo?: string; references?: string; attachments?: { filename: string; mimeType: string; data: string; inline?: boolean; cid?: string }[] }) {
+const GMAIL_UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart";
+const enc = new TextEncoder();
+// quebra o base64 do anexo em linhas de 76 direto nos bytes, sem criar textos intermediários
+function base64EmLinhas(d: string): Uint8Array {
+  const out = new Uint8Array(d.length + 2 * Math.ceil(d.length / 76));
+  let o = 0;
+  for (let i = 0; i < d.length; i += 76) {
+    o += enc.encodeInto(d.slice(i, i + 76), out.subarray(o)).written;
+    if (i + 76 < d.length) { out[o++] = 13; out[o++] = 10; }
+  }
+  return out.subarray(0, o);
+}
+function montarMime(p: { from: string; to: string[]; cc?: string[]; bcc?: string[]; subject: string; html?: string; text?: string; inReplyTo?: string; references?: string; attachments?: { filename: string; mimeType: string; data: string; inline?: boolean; cid?: string }[] }): Uint8Array[] {
   const b = () => "----=_Nexus_" + crypto.randomUUID().replace(/-/g, "");
   const encHeader = (s: string) => /[^\x20-\x7e]/.test(s) ? `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=` : s;
   const linhas: string[] = [
@@ -455,22 +461,35 @@ function montarMime(p: { from: string; to: string[]; cc?: string[]; bcc?: string
     `--${alt}--`,
   ];
   if (!p.attachments?.length) {
-    return [...linhas, `Content-Type: multipart/alternative; boundary="${alt}"`, "", ...corpoAlt].join("\r\n");
+    return [enc.encode([...linhas, `Content-Type: multipart/alternative; boundary="${alt}"`, "", ...corpoAlt].join("\r\n"))];
   }
   const mix = b();
-  const partes = [
+  const blocos: Uint8Array[] = [enc.encode([
     ...linhas, `Content-Type: multipart/mixed; boundary="${mix}"`, "",
     `--${mix}`, `Content-Type: multipart/alternative; boundary="${alt}"`, "", ...corpoAlt,
-  ];
+  ].join("\r\n"))];
   for (const a of p.attachments) {
     // imagem colada no corpo (23/11/2026): vai com Content-ID e "inline", e o HTML aponta pra ela com cid:
     const noCorpo = !!a.inline && !!a.cid && /^[\w.@-]+$/.test(String(a.cid));
-    partes.push(`--${mix}`, `Content-Type: ${a.mimeType || "application/octet-stream"}; name="${a.filename}"`, "Content-Transfer-Encoding: base64",
+    blocos.push(enc.encode(["", `--${mix}`, `Content-Type: ${a.mimeType || "application/octet-stream"}; name="${a.filename}"`, "Content-Transfer-Encoding: base64",
       ...(noCorpo ? [`Content-ID: <${a.cid}>`, `X-Attachment-Id: ${a.cid}`, `Content-Disposition: inline; filename="${a.filename}"`] : [`Content-Disposition: attachment; filename="${a.filename}"`]),
-      "", String(a.data).replace(/(.{76})/g, "$1\r\n"));
+      "", ""].join("\r\n")), base64EmLinhas(String(a.data)));
+    a.data = ""; // já copiado pros bytes: solta a memória antes do próximo anexo
   }
-  partes.push(`--${mix}--`);
-  return partes.join("\r\n");
+  blocos.push(enc.encode(`\r\n--${mix}--`));
+  return blocos;
+}
+
+// Envio por upload (03/12/2026). Antes o e-mail inteiro virava texto e era recodificado byte a byte em
+// base64url: um vídeo de 4,9 MB passava do limite de memória da function (546, "Memory limit exceeded").
+// Agora o MIME segue em bytes pro endpoint de upload do Gmail, sem segunda codificação.
+async function enviarMime(token: string, blocos: Uint8Array[], threadId?: string) {
+  const bd = "nexus_" + crypto.randomUUID().replace(/-/g, "");
+  const corpo = new Blob([
+    `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(threadId ? { threadId } : {})}\r\n--${bd}\r\nContent-Type: message/rfc822\r\n\r\n`,
+    ...(blocos as BlobPart[]), `\r\n--${bd}--`,
+  ]);
+  return await gmail(token, GMAIL_UPLOAD, { method: "POST", body: corpo, headers: { "Content-Type": `multipart/related; boundary="${bd}"` } });
 }
 
 // ── Identificação de quem chama ───────────────────────────────────────────────────────────────
@@ -633,9 +652,11 @@ Deno.serve(async (req) => {
         const { data: ult } = await supabase.from("mail_messages").select("message_id_header, references_header").eq("account_id", acc.id).eq("thread_id", body.thread_id).order("internal_date", { ascending: false }).limit(1).maybeSingle();
         if (ult?.message_id_header) { inReplyTo = ult.message_id_header; references = [ult.references_header, ult.message_id_header].filter(Boolean).join(" "); }
       }
-      const raw = montarMime({ from, to, cc: body.cc || [], bcc: body.bcc || [], subject: body.subject || "", html: body.html, text: body.text, inReplyTo, references, attachments: body.attachments || [] });
-      const sent = await gmail(token, `/messages/send`, { method: "POST", body: JSON.stringify({ raw: toB64url(raw), ...(body.thread_id ? { threadId: body.thread_id } : {}) }) });
-      if (sent?.id) await buscarEGravar(token, acc.id, [sent.id], true);
+      const blocos = montarMime({ from, to, cc: body.cc || [], bcc: body.bcc || [], subject: body.subject || "", html: body.html, text: body.text, inReplyTo, references, attachments: body.attachments || [] });
+      body.attachments = null;
+      const sent = await enviarMime(token, blocos, body.thread_id || undefined);
+      if (!sent?.id) throw new Error("O Gmail não confirmou o envio. Tente de novo.");
+      await buscarEGravar(token, acc.id, [sent.id], true);
       return j({ ok: true, gmail_id: sent?.id, thread_id: sent?.threadId });
     }
 
