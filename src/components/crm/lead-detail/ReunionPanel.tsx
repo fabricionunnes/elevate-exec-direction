@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -319,6 +320,8 @@ export function ReunionPanel({
         new_scheduled_at: newStart,
         notes: closerChanged ? `Reagendada e closer alterado para ${newStaff?.name}` : "Reunião reagendada",
       } as any);
+
+      await moveLeadByMeeting(leadId, "scheduled");
 
       if (calendarOk) {
         toast.success("Reunião reagendada com sucesso!");

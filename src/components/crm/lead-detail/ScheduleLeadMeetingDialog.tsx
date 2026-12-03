@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import { notifyCrmActivityViaWhatsApp } from "@/lib/crm/notifyActivityWhatsApp";
 import { getPublicBaseUrl } from "@/lib/publicDomain";
 import {
@@ -281,42 +282,19 @@ export const ScheduleLeadMeetingDialog = ({
             .single();
 
           if (leadData?.pipeline_id) {
-            const { data: agendadaStage } = await supabase
-              .from("crm_stages")
-              .select("id, name")
-              .eq("pipeline_id", leadData.pipeline_id)
-              .or("name.ilike.%agendada%,name.ilike.%agendou%")
-              .order("sort_order")
-              .limit(1)
-              .single();
-
             const updatePayload: any = {
               owner_staff_id: closerStaffId,
               closer_staff_id: closerStaffId,
               updated_at: new Date().toISOString(),
             };
 
-            if (agendadaStage) {
-              updatePayload.stage_id = agendadaStage.id;
-            }
-
             await supabase
               .from("crm_leads")
               .update(updatePayload)
               .eq("id", leadId);
 
-            // Log stage change
-            if (agendadaStage && leadData.stage_id !== agendadaStage.id) {
-              await supabase.from("crm_lead_history").insert({
-                lead_id: leadId,
-                action: "stage_change",
-                field_changed: "stage_id",
-                old_value: leadData.stage_id,
-                new_value: agendadaStage.id,
-                notes: `Movido para "${agendadaStage.name}" automaticamente ao agendar reunião`,
-                staff_id: staffData?.id || null,
-              });
-            }
+            // Agendou, o lead vai pra etapa de agendado do funil (o histórico é gravado pelo banco)
+            await moveLeadByMeeting(leadId, "scheduled");
 
             // Log owner change
             if (leadData.owner_staff_id !== closerStaffId) {

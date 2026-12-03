@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { SendContractButton } from "./SendContractButton";
+import { moveLeadByMeeting } from "./lead-detail/moveLeadByMeeting";
 
 export type MeetingEventType = "scheduled" | "realized" | "no_show" | "out_of_icp";
 
@@ -308,6 +309,8 @@ export function LeadMeetingActions({
             no_show: "No show desmarcado",
             out_of_icp: "Fora do ICP desmarcado",
           };
+          // No-show desmarcado: a reunião volta a valer, o lead volta pra etapa de agendado
+          if (eventType === "no_show") await moveLeadByMeeting(leadId, "scheduled");
           toast.success(undoLabels[eventType]);
           onEventTracked?.();
         } else {
@@ -349,7 +352,8 @@ export function LeadMeetingActions({
           no_show: "No show registrado!",
           out_of_icp: "Fora do ICP registrado!",
         };
-        toast.success(labels[eventType]);
+        const novaEtapa = eventType === "out_of_icp" ? null : await moveLeadByMeeting(leadId, eventType);
+        toast.success(novaEtapa ? `${labels[eventType]} Lead movido para ${novaEtapa}.` : labels[eventType]);
         onEventTracked?.();
       } else {
         // Already tracked by someone else
