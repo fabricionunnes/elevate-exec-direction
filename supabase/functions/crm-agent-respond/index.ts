@@ -1183,10 +1183,18 @@ function buildTools(agent, hasLead) {
   if (hasLead) {
     tools.push({
       name: "salvar_dados_lead",
-      description: "Grava no cadastro do lead o que ele acabou de informar sobre a empresa. Chame assim que o lead disser o nicho/segmento, o nome da empresa, o Instagram da empresa OU O FATURAMENTO — mesmo que a conversa não termine em agendamento. Não sobrescreve o que já está cadastrado.",
+      description: "Grava no cadastro do lead o que ele acabou de informar sobre a empresa. Chame assim que o lead disser o telefone/WhatsApp, o e-mail, o nicho/segmento, o nome da empresa, o Instagram da empresa OU O FATURAMENTO — mesmo que a conversa não termine em agendamento. Não sobrescreve o que já está cadastrado.",
       input_schema: {
         type: "object",
         properties: {
+          telefone: {
+            type: "string",
+            description: "WhatsApp do lead com DDD, só se ele informou nesta conversa"
+          },
+          email: {
+            type: "string",
+            description: "E-mail do lead, só se ele informou nesta conversa"
+          },
           nicho: {
             type: "string",
             description: "Nicho/segmento da empresa, nas palavras do lead"
@@ -1586,9 +1594,14 @@ function normalizarInstagram(v) {
 }
 async function salvarDadosLead(supabase, leadId, input) {
   if (!leadId) return [];
-  const { data: ld } = await supabase.from("crm_leads").select("segment, instagram, company, estimated_revenue, team, main_pain, has_partner").eq("id", leadId).maybeSingle();
+  const { data: ld } = await supabase.from("crm_leads").select("segment, instagram, company, estimated_revenue, team, main_pain, has_partner, phone, email").eq("id", leadId).maybeSingle();
   if (!ld) return [];
   const upd = {};
+  // Contato dito na conversa (Live, 03/12/2026): antes só era gravado quando o agente agendava
+  const telIn = String(input?.telefone || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  const emailIn = String(input?.email || "").trim().toLowerCase();
+  if (/^[1-9]\d{9,10}$/.test(telIn) && !String(ld.phone || "").trim()) upd.phone = telIn;
+  if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(emailIn) && !String(ld.email || "").trim()) upd.email = emailIn;
   const nicho = String(input?.nicho || "").trim();
   const empresa = String(input?.empresa || "").trim();
   const ig = normalizarInstagram(input?.instagram_empresa);
