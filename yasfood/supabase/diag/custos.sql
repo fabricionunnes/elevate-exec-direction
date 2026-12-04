@@ -43,5 +43,16 @@ select json_build_object(
                  order by o.created_at desc)
               from yasfood.orders o
               where o.created_at >= now() - interval '10 days'
-                and exists (select 1 from yasfood.order_items oi join yasfood.products p on p.id = oi.product_id where oi.order_id = o.id and p.category = 'Pães'))
+                and exists (select 1 from yasfood.order_items oi join yasfood.products p on p.id = oi.product_id where oi.order_id = o.id and p.category = 'Pães')),
+  -- vendas por dia (só totais, sem cliente): data do pedido e data de entrega, últimos 150 dias
+  'vendas_dia', (select json_agg(json_build_object('d', dia, 'n', n, 't', t) order by dia)
+                 from (select (o.created_at at time zone 'America/Sao_Paulo')::date as dia, count(*) as n, sum(o.total) as t
+                       from yasfood.orders o
+                       where o.status <> 'cancelado' and o.created_at >= now() - interval '150 days'
+                       group by 1) x),
+  'entregas_dia', (select json_agg(json_build_object('d', scheduled_date, 'n', n, 't', t) order by scheduled_date)
+                 from (select o.scheduled_date, count(*) as n, sum(o.total) as t
+                       from yasfood.orders o
+                       where o.status <> 'cancelado' and o.scheduled_date >= current_date - 150
+                       group by 1) x)
 ) as diag;
