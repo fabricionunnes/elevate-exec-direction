@@ -65,7 +65,7 @@ export const PiscaPisca = ({ offset = 30 }: { offset?: number }) => {
   }
 
   return (
-    <div ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 z-30" style={{ bottom: -offset, height: H }}>
+    <div ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 z-30" style={{ bottom: -offset - 16, height: H }}>
       {largura > 0 && (
         <svg width={largura} height={H} viewBox={`0 0 ${largura} ${H}`} style={{ overflow: "visible" }}>
           <defs>
