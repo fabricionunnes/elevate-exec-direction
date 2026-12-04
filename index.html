@@ -80,9 +80,9 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <script>
-      // Ícones de Natal até 06/01/2027 (Fabrício, 03/12/2026). Depois volta sozinho pros padrões.
+      // Ícones de Natal até 25/12/2026 (Fabrício, 03/12 e 04/12/2026). A partir de 26/12 volta sozinho pros padrões.
       (function () {
-        if (Date.now() >= Date.parse("2027-01-07T00:00:00-03:00")) return;
+        if (Date.now() >= Date.parse("2026-12-26T00:00:00-03:00")) return;
         var t = { "icon": "/icons/natal-192.png?v=3", "apple-touch-icon": "/apple-touch-icon-natal.png?v=3", "manifest": "/manifest-natal.json?v=3" };
         document.querySelectorAll("link[rel]").forEach(function (l) { var r = l.getAttribute("rel"); if (t[r]) l.setAttribute("href", t[r]); });
       })();

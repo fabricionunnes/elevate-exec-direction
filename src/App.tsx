@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
+import { MensagemNatal } from "@/components/natal/MensagemNatal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { OAuthRedirectHandler } from "./components/OAuthRedirectHandler";
 import { InviteRedirectHandler } from "./components/InviteRedirectHandler";
@@ -418,6 +419,8 @@ const AppShell = () => {
               <ScrollToTop />
               <OAuthRedirectHandler />
               <InviteRedirectHandler />
+              {/* Mensagem natalina do dia, até 25/12/2026 (some sozinha) */}
+              <MensagemNatal />
               {/* Max por voz em qualquer tela do staff (Time de IA) */}
               <Suspense fallback={<PageLoader />}>
               <Routes>

@@ -1,0 +1,28 @@
+/* Natal 2026 no Nexus: só opacidade e transform animam (nada de filtro), pra não pesar. */
+@keyframes nxPisca { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+@keyframes nxBrilho { 0%, 100% { opacity: .9; } 50% { opacity: .1; } }
+@keyframes nxNeve { from { transform: translate3d(0, -20px, 0); } to { transform: translate3d(var(--dx, 0px), 105vh, 0); } }
+@keyframes nxBalanca { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes nxEntra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.nx-acesa { animation: nxPisca var(--t, 1.8s) ease-in-out infinite; animation-delay: var(--d, 0s); will-change: opacity; }
+.nx-brilho {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 250, 225, 1) 0, rgba(255, 214, 140, .65) 28%, rgba(255, 190, 90, 0) 70%);
+  animation: nxBrilho var(--t, 2s) ease-in-out infinite; animation-delay: var(--d, 0s); will-change: opacity;
+}
+.nx-floco {
+  position: absolute; top: 0; border-radius: 50%;
+  background: radial-gradient(circle, rgba(170, 195, 225, .9) 0, rgba(170, 195, 225, .45) 45%, rgba(170, 195, 225, 0) 75%);
+  animation: nxNeve linear infinite;
+}
+.dark .nx-floco { background: radial-gradient(circle, rgba(255, 255, 255, .95) 0, rgba(225, 236, 248, .8) 45%, rgba(200, 218, 238, 0) 75%); }
+.nx-bola { transform-origin: 50% 0; animation: nxBalanca 3.4s ease-in-out infinite; }
+.nx-mensagem { animation: nxEntra .35s ease-out; }
+
+/* Espaço no topo dos cards de indicador pro festão não cobrir o rótulo */
+.nx-natal-grid > :not([data-nx]) > :first-child { padding-top: 1.15rem !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-acesa, .nx-brilho, .nx-floco, .nx-bola, .nx-mensagem { animation: none; }
+}
