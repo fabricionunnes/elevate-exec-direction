@@ -887,7 +887,7 @@ const META_CONTA = "act_2103286213692801"; // UNV Holdings
 const META_API = "https://graph.facebook.com/v21.0/";
 async function metaVivo(sb: SB) {
   const corte = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
-  const { data: turmas } = await sb.from("miniev_turmas").select("id, meta_campaign_ids, meta_vivo_em").gte("data_evento", corte);
+  const { data: turmas } = await sb.from("miniev_turmas").select("id, meta_campaign_ids, meta_vivo_em, meta_dia_em").gte("data_evento", corte);
   const pend = (turmas || []).filter((t: any) => (t.meta_campaign_ids || []).length && (!t.meta_vivo_em || Date.now() - new Date(t.meta_vivo_em).getTime() > 100000)); // lê a cada rodada do cron (2 em 2 minutos)
   if (!pend.length) return { lidas: 0 };
   const { data: conta } = await sb.from("crm_meta_ads_accounts").select("access_token").eq("ad_account_id", META_CONTA).eq("is_connected", true).maybeSingle();
@@ -909,14 +909,36 @@ async function metaVivo(sb: SB) {
     const porAd = new Map<string, any>();
     for (const camp of t.meta_campaign_ids) {
       // todos os anúncios da campanha entram, mesmo sem entrega, pra tabela de promessas já nascer completa
-      for (const a of await pega(`${camp}/ads`, { fields: "id,name,adset{name}" })) porAd.set(a.id, { ad_name: a.name, adset_name: a.adset?.name || "", spend: 0, clicks: 0, impressions: 0 });
-      for (const x of await pega(`${camp}/insights`, { level: "ad", date_preset: "maximum", fields: "ad_id,ad_name,adset_name,spend,inline_link_clicks,impressions" })) {
-        const o = porAd.get(x.ad_id) || { ad_name: x.ad_name, adset_name: x.adset_name };
-        porAd.set(x.ad_id, { ...o, spend: Number(x.spend || 0), clicks: Number(x.inline_link_clicks || 0), impressions: Number(x.impressions || 0) });
+      for (const a of await pega(`${camp}/ads`, { fields: "id,name,effective_status,adset{name}" })) porAd.set(a.id, { ad_id: a.id, ad_name: a.name, adset_name: a.adset?.name || "", status: a.effective_status || "", spend: 0, clicks: 0, impressions: 0, reach: 0 });
+      for (const x of await pega(`${camp}/insights`, { level: "ad", date_preset: "maximum", fields: "ad_id,ad_name,adset_name,spend,inline_link_clicks,impressions,reach" })) {
+        const o = porAd.get(x.ad_id) || { ad_id: x.ad_id, ad_name: x.ad_name, adset_name: x.adset_name };
+        porAd.set(x.ad_id, { ...o, spend: Number(x.spend || 0), clicks: Number(x.inline_link_clicks || 0), impressions: Number(x.impressions || 0), reach: Number(x.reach || 0) });
       }
     }
     await sb.from("miniev_turmas").update({ meta_vivo: [...porAd.values()], meta_vivo_em: new Date().toISOString() }).eq("id", t.id);
     lidas++;
+    // painel de tráfego (04/12/2026): resultado por dia e por anúncio, de 10 em 10 minutos (o dia de hoje e os anteriores se acertam sozinhos)
+    if (!t.meta_dia_em || Date.now() - new Date(t.meta_dia_em).getTime() > 9 * 60000) {
+      try {
+        const linhas: Record<string, unknown>[] = [];
+        const acao = (x: any, tipos: string[]) => Math.max(0, ...((x.actions || []) as any[]).filter((a) => tipos.includes(a.action_type)).map((a) => Number(a.value || 0)));
+        for (const camp of t.meta_campaign_ids) {
+          for (const x of await pega(`${camp}/insights`, { level: "ad", date_preset: "maximum", time_increment: "1",
+            fields: "ad_id,ad_name,adset_name,campaign_id,campaign_name,spend,impressions,reach,inline_link_clicks,actions" })) {
+            linhas.push({ turma_id: t.id, data: x.date_start, ad_id: x.ad_id, ad_name: x.ad_name, adset_name: x.adset_name, campaign_id: x.campaign_id, campaign_name: x.campaign_name,
+              spend: Number(x.spend || 0), impressions: Number(x.impressions || 0), reach: Number(x.reach || 0), link_clicks: Number(x.inline_link_clicks || 0),
+              lpv: acao(x, ["landing_page_view"]), leads_meta: acao(x, ["lead", "offsite_conversion.fb_pixel_lead"]),
+              checkouts_meta: acao(x, ["initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"]), compras_meta: acao(x, ["purchase", "offsite_conversion.fb_pixel_purchase"]),
+              atualizado_em: new Date().toISOString() });
+          }
+        }
+        for (let i = 0; i < linhas.length; i += 200) {
+          const { error } = await sb.from("miniev_meta_dia").upsert(linhas.slice(i, i + 200), { onConflict: "turma_id,ad_id,data" });
+          if (error) throw error;
+        }
+        await sb.from("miniev_turmas").update({ meta_dia_em: new Date().toISOString() }).eq("id", t.id);
+      } catch (e) { console.error("[mini-evento] meta por dia", e); }
+    }
   }
   return { lidas };
 }
