@@ -142,8 +142,12 @@ async function rodar(dry: boolean) {
       if (regra.pipeline_ids?.length && !regra.pipeline_ids.includes(lead.pipeline_id)) continue;
       // reunião marcada pelo agente já recebe dele a confirmação da véspera e o aviso de 1 h (crm-agent-respond)
       if (act.ai_agent_id && regra.minutes_before > 30) continue;
-      const { data: ja } = await supabase.from("crm_meeting_reminder_runs").select("id").eq("reminder_id", regra.id).eq("activity_id", act.id).maybeSingle();
-      if (ja) continue;
+      // 1 envio por regra por HORÁRIO da reunião (Fabrício, 04/12/2026: Lucilene remarcou e ficou sem lembrete).
+      // Todo registro nasce depois do momento do lembrete (só pegamos reunião dentro de minutes_before),
+      // então registro feito antes desse momento é de um horário antigo: reunião remarcada recebe de novo.
+      const { data: feitos } = await supabase.from("crm_meeting_reminder_runs").select("created_at").eq("reminder_id", regra.id).eq("activity_id", act.id);
+      const momentoDoLembrete = new Date(act.scheduled_at).getTime() - regra.minutes_before * 60000 - 5 * 60000;
+      if ((feitos || []).some((f: any) => new Date(f.created_at).getTime() >= momentoDoLembrete)) continue;
       const reuniao = new Date(act.scheduled_at);
       const registrar = async (status: string, extra: Record<string, unknown> = {}) => {
         if (dry) { saida.push({ regra: regra.name, lead: lead.name, reuniao: act.scheduled_at, status, ...extra }); return; }
