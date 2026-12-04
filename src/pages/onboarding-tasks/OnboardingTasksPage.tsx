@@ -14,6 +14,9 @@ import { GlobalAccessControlPanel } from "@/components/onboarding-tasks/GlobalAc
 import { getRiskLevelInfo } from "@/hooks/useHealthScore";
 import { WelcomeHeader } from "@/components/onboarding-tasks/WelcomeHeader";
 import { NexusHeader } from "@/components/onboarding-tasks/NexusHeader";
+import { PiscaPisca } from "@/components/natal/PiscaPisca";
+import { EnfeitesNatal } from "@/components/natal/EnfeitesNatal";
+import { ehNatalTela } from "@/components/natal/natal";
 import { ThemeToggle } from "@/components/settings/ThemeToggle";
 import MonthYearPicker from "@/components/onboarding-tasks/MonthYearPicker";
 import { format, isBefore, startOfDay, startOfMonth, endOfMonth, isWithinInterval, differenceInDays } from "date-fns";
@@ -2050,6 +2053,8 @@ const OnboardingTasksPage = () => {
     <div className="min-h-screen bg-background">
       {/* Sticky mobile header - logo + action buttons */}
       <div className="sticky top-0 z-50 overflow-visible border-b border-border/40 bg-background/95 pt-[max(env(safe-area-inset-top,0px),44px)] backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:hidden">
+        {/* Natal 2026: enfeites até 25/12 (somem sozinhos no dia 26) */}
+        {ehNatalTela() && <PiscaPisca offset={26} />}
         <div className="container mx-auto px-2 pb-2 pt-1 sm:px-4 sm:py-0 sm:pt-8">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -2386,12 +2391,14 @@ const OnboardingTasksPage = () => {
 
       {/* Main content below sticky header */}
       <div className="container mx-auto px-2 sm:px-4 pb-4 sm:pb-8">
+        {ehNatalTela() && <EnfeitesNatal />}
         <div className="flex flex-col gap-3 mb-4 sm:mb-6">
 
           {/* Desktop Navigation — clean grouped nav */}
           {/* Tela inicial compacta (30/11/2026, aprovada pelo Fabrício): logo, menus e ações numa linha só.
               Em tela estreita a linha quebra sozinha. */}
-          <div className="hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border/50 pb-2 pt-4">
+          <div className="relative hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border/50 pb-2 pt-4">
+            {ehNatalTela() && <PiscaPisca />}
             <NexusHeader className="mr-2 shrink-0 [&_img]:!h-8 [&_img]:!w-8 [&_span]:!text-base" />
             {/* Empresas — busca de verdade (cmdk): dentro de DropdownMenu o Radix
                 rouba as teclas pro atalho de item e o cursor saía do campo na
