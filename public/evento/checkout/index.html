@@ -46,7 +46,7 @@ body{ background:var(--bg); }
       <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
       <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
       <div class="campo"><label for="documento">CPF ou CNPJ</label><input id="documento" inputmode="numeric" placeholder="Só pra emitir a cobrança" required></div>
-      <label class="socio" id="caixaSocio"><input type="checkbox" id="comSocio"><div><b>Levar meu sócio por + <span data-t="precoSocio">R$ 47</span></b><span>Os dois trabalham juntos nos mesmos documentos da empresa.</span></div></label>
+      <label class="socio" id="caixaSocio"><input type="checkbox" id="comSocio"><div><b>Levar meu sócio por + <span data-t="precoSocio">R$ 48,50</span></b><span>Os dois trabalham juntos nos mesmos documentos da empresa.</span></div></label>
       <div class="campo" id="campoSocio" style="display:none"><label for="socioNome">Nome do sócio</label><input id="socioNome" autocomplete="off"></div>
       <div id="campoPacote"></div>
       <button class="btn" id="btnPagar" type="submit" style="width:100%">Pagar <span id="totalBtn">R$ 97</span></button>
@@ -68,7 +68,7 @@ body{ background:var(--bg); }
   <aside class="card resumo">
     <h3>Resumo</h3>
     <div class="linha"><span id="itemNome">Evento presencial com Fabrício Nunnes</span><b id="itemPreco" data-t="preco">R$ 97</b></div>
-    <div class="linha" id="linhaSocio" style="display:none"><span>Sócio</span><b data-t="precoSocio">R$ 47</b></div>
+    <div class="linha" id="linhaSocio" style="display:none"><span>Sócio</span><b data-t="precoSocio">R$ 48,50</b></div>
     <div class="linha"><span><span data-t="semanaCap">Quinta-feira</span>, <span data-t="dataLonga">10 de dezembro</span></span><span data-t="horario">14h às 21h</span></div>
     <div class="linha"><span data-t="local">No Alphaville, em Nova Lima, na Grande BH</span><span>coffee incluso</span></div>
     <div class="linha total"><span>Total</span><span id="total">R$ 97</span></div>
@@ -83,7 +83,7 @@ body{ background:var(--bg); }
 (function(){
 "use strict";
 var M = window.MiniEvento; M.pixel();
-var u = M.utm(), T = { preco_cents:9700, preco_socio_cents:4700, precos_pacote:{ 2:14550, 3:17460 } }, CHAVE = "unv_miniev_checkout", timer = null;
+var u = M.utm(), T = { preco_cents:9700, preco_socio_cents:4850, precos_pacote:{ 2:14550, 3:17460 } }, CHAVE = "unv_miniev_checkout", timer = null;
 function $(id){ return document.getElementById(id); }
 $("voltar").href = M.seguir("/evento/");
 /* ?pessoas=2 ou 3: ingresso fechado pra mais de uma pessoa, com o nome de cada acompanhante */
