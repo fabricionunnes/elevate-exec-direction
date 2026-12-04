@@ -233,6 +233,24 @@ function rastroDe(body: Record<string, unknown>, req: Request) {
   const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
   return { url: so(body.url, 500), ip, ua: so(req.headers.get("user-agent"), 400), fbp: so(body.fbp, 120), fbc: so(body.fbc, 300) };
 }
+/** Perfil do evento (página: "empresa com pelo menos um vendedor, faturando acima de R$ 50 mil por mês"). */
+function qualificado(faixa: { min: number } | undefined, vendedores: string) {
+  return !!faixa && faixa.min >= 50000 && !!vendedores && vendedores !== "so_eu";
+}
+/** LeadQualificado (04/12/2026, pedido do Fabrício): sinal de qualidade pro Meta, uma vez por lead. Perder o lead depois não desfaz. */
+async function qualificadoNoMeta(sb: SB, leadId: string, body: Record<string, unknown>, req: Request) {
+  const segredo = Deno.env.get("CAPI_HOOK_SECRET");
+  if (!segredo) return;
+  const { data: ja } = await sb.from("meta_capi_log").select("id").eq("lead_id", leadId).eq("event_name", "LeadQualificado").eq("status_code", 200).limit(1);
+  if (ja?.length) return;
+  const r = rastroDe(body, req), web = { ...r, url: r.url || `${SITE}/evento/inscricao/` };
+  try {
+    await fetch(`${SUPABASE_URL}/functions/v1/meta-capi`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-capi-secret": segredo },
+      body: JSON.stringify({ lead_id: leadId, event_name: "LeadQualificado", web, event_id: `${leadId}:LeadQualificado` }), signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) { console.error("[mini-evento] qualificado no meta", e); }
+}
 async function leadNoMeta(leadId: string, body: Record<string, unknown>, req: Request) {
   const segredo = Deno.env.get("CAPI_HOOK_SECRET");
   if (!segredo) return;
@@ -277,6 +295,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
     await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
     await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content } });
     await leadNoMeta(l.id, body, req);
+    if (qualificado(faixa, so(body.vendedores, 20))) await qualificadoNoMeta(sb, l.id, body, req);
     await avisarFabricio(sb, [`Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
       respostas ? "\n" + respostas.split("\n").slice(1).join("\n") : "", `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
   } else if (respostas || a.nome) {
@@ -289,6 +308,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
     if (completou) upd.stage_id = ETAPA.completo;
     const { error } = await sb.from("crm_leads").update(upd).eq("id", l.id);
     if (error) console.error("[mini-evento] lead upd", error);
+    if (qualificado(faixa, so(body.vendedores, 20))) await qualificadoNoMeta(sb, l.id, body, req);
     if (completou) {
       await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "form_completo", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null } });
       await avisarFabricio(sb, [`Formulário completo: ${a.nome}`, zap(a.telefone), respostas.split("\n").slice(1).join("\n"), `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
