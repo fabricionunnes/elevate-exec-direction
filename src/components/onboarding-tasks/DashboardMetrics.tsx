@@ -58,6 +58,8 @@ import { TasksListDialog } from "./TasksListDialog";
 import { DashboardAgenda } from "./DashboardAgenda";
 import { HealthScoreHistoryDialog } from "./health-score/HealthScoreHistoryDialog";
 import { ehRecorrente } from "@/lib/contrato";
+import { FestaoIndicadores } from "@/components/natal/FestaoIndicadores";
+import { ehNatalTela } from "@/components/natal/natal";
 
 // Meta de churn mensal usada como referência visual no dashboard
 const CHURN_TARGET_PERCENT = 5;
@@ -1169,7 +1171,9 @@ const DashboardMetrics = ({
   return (
     <div className="space-y-4 sm:space-y-5 lg:space-y-3 mb-4 sm:mb-6 lg:mb-4">
       {/* Summary Row - Always Visible - Mobile Optimized */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
+      <div className="relative grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
+        {/* Natal 2026: festão nos indicadores até 25/12 */}
+        {ehNatalTela() && <FestaoIndicadores />}
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", isCardActive("status", "active") && "ring-2 ring-primary")} onClick={() => handleCardClick("status", "active")}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
