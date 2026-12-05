@@ -144,6 +144,9 @@ const CRMMiniEventosPage = () => {
       const ymd = d.toISOString().slice(0, 10);
       dias.push({ ymd, rotulo: `${DIA[d.getDay()]} ${ymd.slice(8)}/${ymd.slice(5, 7)}`, vendas: p.dias.find((x) => x.dia === ymd)?.vendas || 0, ref: p.turma.curva?.[i] ?? null });
     }
+    // ingressos pagos antes da venda abrir (pré-venda) entram numa coluna própria, senão somem do gráfico
+    const pre = ini && p.turma.venda_desde ? p.dias.filter((x) => x.dia < p.turma.venda_desde!).reduce((s, x) => s + n(x.vendas), 0) : 0;
+    if (pre > 0) dias.unshift({ ymd: "0000-pre", rotulo: `antes de ${p.turma.venda_desde!.slice(8)}/${p.turma.venda_desde!.slice(5, 7)}`, vendas: pre, ref: null });
     const maxDia = Math.max(1, ...dias.map((d) => Math.max(d.vendas, d.ref || 0)));
     const hoje = new Date().toISOString().slice(0, 10);
     const alertas: string[] = [];

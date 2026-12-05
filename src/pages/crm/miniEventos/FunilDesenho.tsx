@@ -1,6 +1,6 @@
 // Desenho do funil de mini-eventos com o número ao vivo de cada etapa.
-// 05/12/2026 (Fabrício: "queria ver se estamos dentro do projetado em cada métrica" e "tá muito amador, parece um jogo"):
-// placar no topo com realizado, projetado até agora, meta final e projeção de fechamento; visual sóbrio, sem caixas coloridas.
+// 05/12/2026 (Fabrício: "queria ver se estamos dentro do projetado em cada métrica", "tá muito amador, parece um jogo" e, sobre a tabela, "ficou muito feio"):
+// cartões grandes com os 4 números principais e funil horizontal contra o projetado; pré-venda entra no gráfico de vendas por dia.
 // Projetado: tráfego (cliques, leads, página, gasto) cresce em linha reta do início do teste até o fim da venda;
 // ingressos seguem a curva da turma (vendas por dia); checkout acompanha a curva dos ingressos.
 import type { CSSProperties, ReactNode } from "react";
@@ -37,27 +37,6 @@ function status(real: number, alvo: number, menorMelhor = false): Status {
   const r = menorMelhor ? (real > 0 ? alvo / real : 1) : real / alvo;
   return r >= 1 ? "ok" : r >= 0.85 ? "perto" : "atras";
 }
-function Pill({ s }: { s: Status }) {
-  const x = STATUS[s];
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${x.cls}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${x.dot}`} />{x.txt}
-    </span>
-  );
-}
-// barra: preenchimento = realizado sobre a meta final; traço = onde deveria estar agora
-function Barra({ real, projetado, meta, s }: { real: number; projetado: number; meta: number; s: Status }) {
-  const w = meta > 0 ? Math.min(100, (real / meta) * 100) : 0;
-  const mk = meta > 0 ? Math.min(100, (projetado / meta) * 100) : 0;
-  const cor = s === "ok" ? "bg-emerald-500" : s === "perto" ? "bg-amber-500" : s === "atras" ? "bg-rose-500" : "bg-slate-300";
-  return (
-    <div className="relative h-1.5 w-full min-w-[120px] rounded-full bg-slate-100">
-      <div className={`absolute inset-y-0 left-0 rounded-full ${cor}`} style={{ width: `${w}%` }} />
-      {meta > 0 && <div className="absolute -top-1 h-3.5 w-px bg-slate-700" style={{ left: `${mk}%` }} title="Projetado até agora" />}
-    </div>
-  );
-}
-
 function hojeSP() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
 function horaSP() {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
@@ -108,96 +87,118 @@ function calcularRitmo(d: DesenhoDados) {
     { de: "Lead", para: "ingresso", real: pct(d.ingressos, d.leads), meta: 25 },
     { de: "Checkout", para: "ingresso", real: pct(d.ingressos, d.checkout), meta: metaIng && m.checkout ? (metaIng / m.checkout) * 100 : 55 },
   ];
-  const diaN = d.dias.findIndex((x) => x.ymd === hoje);
-  return { linhas, custos, taxas, fT, fCurva, diaN: diaN >= 0 ? diaN + 1 : null, totalDias: d.dias.length };
+  const janela = d.dias.filter((x) => !x.ymd.startsWith("0000")); // tira a coluna de pré-venda
+  const diaN = janela.findIndex((x) => x.ymd === hoje);
+  return { linhas, custos, taxas, fT, fCurva, diaN: diaN >= 0 ? diaN + 1 : null, totalDias: janela.length };
+}
+
+const TOM: Record<Status, { txt: string; bar: string; dot: string; chip: string }> = {
+  ok: { txt: "text-emerald-700", bar: "bg-emerald-500", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700" },
+  perto: { txt: "text-amber-700", bar: "bg-amber-500", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-700" },
+  atras: { txt: "text-rose-700", bar: "bg-rose-500", dot: "bg-rose-500", chip: "bg-rose-50 text-rose-700" },
+  espera: { txt: "text-slate-500", bar: "bg-slate-300", dot: "bg-slate-300", chip: "bg-slate-100 text-slate-600" },
+};
+type Linha = ReturnType<typeof calcularRitmo>["linhas"][number];
+
+// frase do desvio: "3 acima do projetado" / "R$ 7 acima do limite"
+function desvio(x: Linha, menor = false) {
+  if (x.s === "espera") return "Ainda sem base";
+  const dif = x.real - x.proj;
+  if (menor) return dif <= 0 ? `${x.fmt(-dif)} abaixo do limite` : `${x.fmt(dif)} acima do limite`;
+  return dif >= 0 ? `${x.fmt(dif)} acima do projetado` : `${x.fmt(-dif)} abaixo do projetado`;
+}
+
+function Trilho({ real, proj, meta, s, alto = false }: { real: number; proj: number; meta: number; s: Status; alto?: boolean }) {
+  const w = meta > 0 ? Math.min(100, (real / meta) * 100) : 0;
+  const mk = meta > 0 ? Math.min(100, (proj / meta) * 100) : 0;
+  return (
+    <div className={`relative w-full rounded-full bg-slate-100 ${alto ? "h-2" : "h-1.5"}`}>
+      <div className={`absolute inset-y-0 left-0 rounded-full ${TOM[s].bar}`} style={{ width: `${Math.max(w, real > 0 ? 2 : 0)}%` }} />
+      {meta > 0 && <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-900" style={{ left: `calc(${mk}% - 1px)` }} title="Onde deveria estar hoje" />}
+    </div>
+  );
+}
+
+function Kpi({ rotulo, x, menor = false, rodape }: { rotulo: string; x: Linha; menor?: boolean; rodape: string }) {
+  return (
+    <div className="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/80">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-slate-600">{rotulo}</span>
+        <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${TOM[x.s].chip}`}>{STATUS[x.s].txt}</span>
+      </div>
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-[34px] font-semibold leading-none tracking-tight tabular-nums text-slate-900">{x.real ? x.fmt(x.real) : "—"}</span>
+        <span className="text-sm text-slate-400">{menor ? `limite ${x.fmt(x.meta)}` : `de ${x.fmt(x.meta)}`}</span>
+      </div>
+      <div className={`mt-1.5 text-[13px] font-medium ${TOM[x.s].txt}`}>{desvio(x, menor)}</div>
+      {!menor && <div className="mt-4"><Trilho real={x.real} proj={x.proj} meta={x.meta} s={x.s} alto /></div>}
+      <div className="mt-auto pt-3 text-xs text-slate-500">{rodape}</div>
+    </div>
+  );
 }
 
 function Placar({ d }: { d: DesenhoDados }) {
   const r = calcularRitmo(d);
-  const todas = [...r.linhas, ...r.custos];
-  const conta = (s: Status) => todas.filter((x) => x.s === s).length;
+  const L = (n: string) => r.linhas.find((x) => x.nome === n)!;
+  const C = (n: string) => r.custos.find((x) => x.nome === n);
+  const ing = L("Ingressos"), leads = L("Leads");
+  const inv = C("Investimento"), cpl = C("Custo por lead");
+  const etapas = r.linhas;
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 px-5 py-4">
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Ritmo da turma</div>
-          <h2 className="mt-0.5 text-[17px] font-semibold text-slate-900">Realizado contra o projetado</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {r.diaN ? `Dia ${r.diaN} de ${r.totalDias} da venda · ` : ""}{Math.round(r.fT * 100)}% do período de tráfego · {Math.round(r.fCurva * 100)}% da curva de vendas
-          </p>
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Ritmo da turma</h2>
+          <p className="text-sm text-slate-500">Cada número contra onde ele deveria estar hoje. O traço preto na barra é o projetado.</p>
         </div>
-        <div className="flex gap-2">
-          {(["ok", "perto", "atras"] as Status[]).map((s) => (
-            <div key={s} className="min-w-[92px] rounded-lg border border-slate-200 px-3 py-2">
-              <div className="text-xl font-semibold tabular-nums text-slate-900">{conta(s)}</div>
-              <div className="flex items-center gap-1.5 text-[11px] text-slate-500"><span className={`h-1.5 w-1.5 rounded-full ${STATUS[s].dot}`} />{STATUS[s].txt}</div>
-            </div>
-          ))}
+        <div className="flex flex-wrap gap-2 text-xs">
+          {r.diaN && <span className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white">Dia {r.diaN} de {r.totalDias}</span>}
+          <span className="rounded-md bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">{Math.round(r.fT * 100)}% do tráfego</span>
+          <span className="rounded-md bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">{Math.round(r.fCurva * 100)}% da curva de vendas</span>
         </div>
-      </header>
-
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="px-5 py-2.5">Métrica</th>
-              <th className="px-3 py-2.5 text-right">Realizado</th>
-              <th className="px-3 py-2.5 text-right">Projetado agora</th>
-              <th className="px-3 py-2.5 text-right">Meta final</th>
-              <th className="px-3 py-2.5 w-[200px]">Andamento</th>
-              <th className="px-3 py-2.5 text-right">Fecha em</th>
-              <th className="px-5 py-2.5 text-right">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {r.linhas.map((x) => (
-              <tr key={x.nome} className="hover:bg-slate-50/60">
-                <td className="px-5 py-3"><div className="font-medium text-slate-900">{x.nome}</div><div className="text-[11.5px] text-slate-500">{x.ajuda}</div></td>
-                <td className="px-3 py-3 text-right text-base font-semibold tabular-nums text-slate-900">{x.fmt(x.real)}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-600">{x.fmt(x.proj)}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-400">{x.fmt(x.meta)}</td>
-                <td className="px-3 py-3"><Barra real={x.real} projetado={x.proj} meta={x.meta} s={x.s} /></td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-600">≈ {x.fmt(x.fecha)}</td>
-                <td className="px-5 py-3 text-right"><Pill s={x.s} /></td>
-              </tr>
-            ))}
-            {r.custos.length > 0 && (
-              <tr><td colSpan={7} className="bg-slate-50 px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Custos · quanto menor, melhor</td></tr>
-            )}
-            {r.custos.map((x) => (
-              <tr key={x.nome} className="hover:bg-slate-50/60">
-                <td className="px-5 py-3"><div className="font-medium text-slate-900">{x.nome}</div><div className="text-[11.5px] text-slate-500">{x.ajuda}</div></td>
-                <td className="px-3 py-3 text-right text-base font-semibold tabular-nums text-slate-900">{x.real ? x.fmt(x.real) : "—"}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-600">{x.nome === "Investimento" ? x.fmt(x.proj) : `até ${x.fmt(x.proj)}`}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-400">{x.nome === "Investimento" ? x.fmt(x.meta) : "—"}</td>
-                <td className="px-3 py-3">{x.nome === "Investimento" ? <Barra real={x.real} projetado={x.proj} meta={x.meta} s={x.s} /> : null}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-slate-600">{x.nome === "Investimento" ? `≈ ${x.fmt(x.fecha)}` : ""}</td>
-                <td className="px-5 py-3 text-right"><Pill s={x.s} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
 
-      <div className="grid gap-px border-t border-slate-200 bg-slate-200 sm:grid-cols-5">
-        {r.taxas.map((t) => {
-          const s: Status = t.real === null ? "espera" : status(t.real, t.meta);
-          return (
-            <div key={t.de + t.para} className="bg-white px-5 py-3">
-              <div className="text-[11px] text-slate-500">{t.de} → {t.para}</div>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <span className="text-lg font-semibold tabular-nums text-slate-900">{pctTxt(t.real)}</span>
-                <span className="text-[11px] text-slate-400">meta {pctTxt(t.meta)}</span>
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500"><span className={`h-1.5 w-1.5 rounded-full ${STATUS[s].dot}`} />{t.real === null ? "Sem dado" : STATUS[s].txt}</div>
-            </div>
-          );
-        })}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi rotulo="Ingressos vendidos" x={ing} rodape={`Projetado hoje ${ing.fmt(ing.proj)} · fecha em ≈ ${ing.fmt(ing.fecha)}`} />
+        <Kpi rotulo="Leads" x={leads} rodape={`Projetado hoje ${leads.fmt(leads.proj)} · fecha em ≈ ${leads.fmt(leads.fecha)}`} />
+        {inv && <Kpi rotulo="Investimento" x={inv} rodape={`Projetado hoje ${inv.fmt(inv.proj)} · teto ${inv.fmt(inv.meta)}`} />}
+        {cpl && <Kpi rotulo="Custo por lead" x={cpl} menor rodape={`Custo por ingresso ${C("Custo por ingresso")?.real ? brl(C("Custo por ingresso")!.real) : "—"} · limite ${brl(C("Custo por ingresso")?.meta || 0)}`} />}
       </div>
-      <p className="border-t border-slate-200 px-5 py-2.5 text-[11px] leading-relaxed text-slate-500">
-        Projetado agora: cliques, leads, página e investimento em linha reta do início do teste até o fim da venda. Ingressos e checkout pela curva de vendas da turma.
-        "Fecha em" estende o ritmo atual até o fim; nos ingressos, soma o que a curva ainda prevê. O traço na barra marca onde deveria estar agora.
-      </p>
+
+      <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
+        <div className="flex items-baseline justify-between border-b border-slate-100 px-5 py-3.5">
+          <h3 className="text-[15px] font-semibold text-slate-900">Funil contra o projetado</h3>
+          <span className="text-xs text-slate-500">Realizado · projetado hoje · meta final</span>
+        </div>
+        <div className="overflow-x-auto">
+          <div className="grid min-w-[900px]" style={{ gridTemplateColumns: "1fr auto 1fr auto 1fr auto 1fr auto 1fr" }}>
+            {etapas.map((x, i) => {
+              const t = i > 0 ? r.taxas[[0, 1, 2, 4][i - 1]] : null;
+              const st: Status = t && t.real !== null ? status(t.real, t.meta) : "espera";
+              return [
+                i > 0 && (
+                  <div key={x.nome + "t"} className="flex flex-col items-center justify-center px-1 text-center">
+                    <span className={`text-xs font-semibold tabular-nums ${TOM[st].txt}`}>{pctTxt(t?.real ?? null)}</span>
+                    <ChevronRight className="h-4 w-4 text-slate-300" />
+                    <span className="text-[10.5px] text-slate-400">meta {pctTxt(t?.meta ?? null)}</span>
+                  </div>
+                ),
+                <div key={x.nome} className="px-5 py-5">
+                  <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600"><span className={`h-2 w-2 rounded-full ${TOM[x.s].dot}`} />{x.nome}</div>
+                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{x.fmt(x.real)}</div>
+                  <div className="mt-0.5 text-xs tabular-nums text-slate-500">projetado {x.fmt(x.proj)} · meta {x.fmt(x.meta)}</div>
+                  <div className="mt-3"><Trilho real={x.real} proj={x.proj} meta={x.meta} s={x.s} /></div>
+                  <div className={`mt-2 text-xs font-medium ${TOM[x.s].txt}`}>{desvio(x)}</div>
+                </div>,
+              ];
+            })}
+          </div>
+        </div>
+        <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+          Projetado hoje: cliques, leads, página e investimento crescem em linha reta do teste até o fim da venda; checkout e ingressos seguem a curva de vendas da turma.
+          Lead para ingresso está em {pctTxt(r.taxas[3].real)} contra a meta de {pctTxt(r.taxas[3].meta)}.
+        </p>
+      </div>
     </section>
   );
 }
@@ -207,10 +208,10 @@ function No({ titulo, sub, valor, meta, destaque, pos, passo }: {
   titulo: string; sub?: ReactNode; valor?: number | string; meta?: number | string; destaque?: boolean; tom?: string; pos?: CSSProperties; passo?: number;
 }) {
   return (
-    <div className={`relative h-full rounded-lg border bg-white p-3.5 ${destaque ? "border-slate-300 shadow-[inset_3px_0_0_#082B48]" : "border-slate-200"}`} style={pos}>
+    <div className={`relative h-full rounded-xl bg-white p-4 ring-1 ${destaque ? "ring-slate-300 shadow-sm" : "ring-slate-200/80"}`} style={pos}>
       <div className="flex items-center gap-2">
-        {passo !== undefined && <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 text-[10px] font-semibold text-slate-600">{passo}</span>}
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{titulo}</div>
+        {passo !== undefined && <span className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-semibold ${destaque ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}>{passo}</span>}
+        <div className="text-[13px] font-medium text-slate-700">{titulo}</div>
       </div>
       {valor !== undefined && (
         <div className="mt-1.5 flex items-baseline gap-1.5">
@@ -218,7 +219,7 @@ function No({ titulo, sub, valor, meta, destaque, pos, passo }: {
           {meta !== undefined && <span className="text-xs text-slate-400">/ {typeof meta === "number" ? meta.toLocaleString("pt-BR") : meta}</span>}
         </div>
       )}
-      {sub && <div className="mt-1.5 text-[11.5px] leading-snug text-slate-500">{sub}</div>}
+      {sub && <div className="mt-2 text-xs leading-relaxed text-slate-500">{sub}</div>}
     </div>
   );
 }
@@ -238,9 +239,9 @@ function Seta({ dir = "direita", rotulo, real, alvo, pos }: { dir?: "direita" | 
 
 function Fase({ numero, titulo, quando, children }: { numero: number; titulo: string; quando: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-slate-200 px-5 py-3.5">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Fase {numero}</span>
+    <section className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-slate-100 px-5 py-3.5">
+        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">Fase {numero}</span>
         <h2 className="text-[15px] font-semibold text-slate-900">{titulo}</h2>
         <span className="text-xs text-slate-500">{quando}</span>
       </header>
@@ -313,12 +314,12 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
 
         {/* Semana de vendas */}
         <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_300px]" style={{ minWidth: 1010 }}>
-          <div className="rounded-lg border border-slate-200 p-4">
+          <div className="rounded-xl p-4 ring-1 ring-slate-200/80">
             <div className="flex items-baseline justify-between">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Vendas por dia</div>
+              <div className="text-[13px] font-semibold text-slate-900">Vendas por dia</div>
               <div className="flex items-center gap-3 text-[11px] text-slate-500">
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: NAVY }} />Realizado</span>
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm border border-slate-300 bg-slate-100" />Curva de referência</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-slate-200" />Curva de referência</span>
               </div>
             </div>
             <div className="mt-3 flex h-32 items-end gap-3">
@@ -326,8 +327,8 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
                 <div key={x.ymd} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                   <span className="text-xs tabular-nums text-slate-900"><b className="font-semibold">{x.vendas}</b><span className="text-slate-400">{x.ref !== null ? ` / ${x.ref}` : ""}</span></span>
                   <div className="relative flex w-full max-w-[56px] flex-1 items-end">
-                    <div className="w-full rounded-sm border border-slate-200 bg-slate-100" style={{ height: `${((x.ref || 0) / d.maxDia) * 100}%` }} />
-                    <div className="absolute bottom-0 left-1.5 right-1.5 rounded-sm" style={{ height: `${(x.vendas / d.maxDia) * 100}%`, background: NAVY }} />
+                    <div className="w-full rounded-md bg-slate-100" style={{ height: `${((x.ref || 0) / d.maxDia) * 100}%` }} />
+                    <div className="absolute bottom-0 left-2 right-2 rounded-md" style={{ height: `${(x.vendas / d.maxDia) * 100}%`, background: NAVY }} />
                   </div>
                   <span className={`text-[11px] ${x.ymd === hoje ? "font-semibold text-slate-900" : i === pico ? "font-medium text-slate-700" : "text-slate-500"}`}>
                     {x.rotulo}{x.ymd === hoje ? " · hoje" : i === pico ? " · pico" : ""}
@@ -336,8 +337,8 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
               ))}
             </div>
           </div>
-          <div className="rounded-lg border border-slate-200 p-4 text-[12px] leading-relaxed text-slate-600">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Risco calculado</div>
+          <div className="rounded-xl bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-600">
+            <div className="text-[13px] font-semibold text-slate-900">Risco calculado</div>
             <p className="mt-1.5">Antes do pico, até R$ 800 queimados. Cada venda devolve {brl(d.preco)} pro tráfego.</p>
             <p className="mt-1.5"><span className="font-medium text-slate-900">O dia do pico fechou sem venda?</span> Encerra a campanha e trabalha os leads pra call.</p>
           </div>
