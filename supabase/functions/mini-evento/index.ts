@@ -15,6 +15,9 @@
 //                  a primeira mensagem de WhatsApp pra quem preencheu o formulário e ainda não pagou, e roda as trilhas
 // action=preparo_abrir   { i } primeiro nome e respostas já dadas por quem abriu o link individual do formulário de preparo
 // action=preparo_salvar  grava o formulário de preparo (véspera do evento, pro Fabrício montar o conteúdo)
+// action=call_abrir      { slug, telefone, nome? } QR do pitch: acha o lead (ou cria com o nome), move pra "Presente no evento"
+//                        no dia do evento e devolve os horários livres da agenda do Fabrício (ou a call já marcada)
+// action=call_agendar    { slug, telefone, data, hora } marca a call de 40 min na agenda Google e move pra "Call agendada"
 // action=simular_trilhas  { hoje: "AAAA-MM-DD", hora } mostra o que as trilhas mandariam, sem enviar (chave de serviço)
 //
 // WhatsApp (Fabrício, 25/11/2026: "usa a instância Fabrício Nunnes"): número comum, texto livre, sem modelo do Meta.
@@ -1011,6 +1014,175 @@ async function conferirPendentes(sb: SB) {
   return json({ conferidos: (data || []).length, pagos: n, financeiro, whatsapp, trilha, compras, meta });
 }
 
+// ── Call pelo QR do evento (05/12/2026) ─────────────────────────────────────
+// Fabrício: o QR do pitch leva pra /evento/call/. "Lendo o QR code tem que mudar o lead de etapa no funil também,
+// dentro do CRM". Quem se identifica no dia do evento vai pra "Presente no evento"; quem marca o horário vai pra
+// "Call agendada", com a reunião na agenda Google do Fabrício, a atividade no lead e a confirmação no WhatsApp.
+const ETAPA_PRESENTE = etapa(5), ETAPA_CALL = etapa(6), ETAPA_CALL_FEITA = etapa(7), ETAPA_FECHADO = etapa(8);
+const ETAPA_REAGENDAR = "098b2b04-4006-4664-823e-46554b23b57c";
+/** Etapas de onde o QR puxa pra "Presente no evento" (nunca volta quem já marcou ou fez a call). */
+const ANTES_DO_PRESENTE = new Set([etapa(0), etapa(1), etapa(2), etapa(3), etapa(4), etapa(9), etapa(10), etapa(11), etapa(12)]);
+const DEPOIS_DA_CALL = new Set([ETAPA_CALL, ETAPA_CALL_FEITA, ETAPA_FECHADO]);
+const CALL_MIN = 40;                          // a call de diagnóstico do Alpha tem 40 minutos
+const CALL_HORA_INI = 9, CALL_HORA_FIM = 19;  // início das calls entre 9h e 18h
+const CALL_DIAS = 3, CALL_DIAS_MAX = 6, CALL_MIN_HORARIOS = 8;
+const RESERVA_MIN = 3;                        // segura o horário enquanto a agenda Google é gravada
+const FERIADOS_CALL = new Set(["2026-12-08", "2026-12-25", "2027-01-01"]);
+const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const dowYmd = (ymd: string) => new Date(ymd + "T12:00:00Z").getUTCDay();
+const somaDias = (ymd: string, n: number) => ymdBR(Date.parse(ymd + "T12:00:00-03:00") + n * 86400000);
+const rotuloDia = (ymd: string) => `${DIAS_SEMANA[dowYmd(ymd)]}, ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+const diaDeCall = (ymd: string) => { const w = dowYmd(ymd); return w >= 1 && w <= 5 && !FERIADOS_CALL.has(ymd); };
+
+async function staffFabricio(sb: SB) {
+  const { data } = await sb.from("onboarding_staff").select("id, name, user_id").eq("id", DONO_FABRICIO).maybeSingle();
+  return data;
+}
+async function livresCall(userId: string, ymd: string): Promise<string[] | null> {
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/google-calendar?action=freebusy`, {
+    method: "POST", headers: { Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ target_user_id: userId, date: ymd, duration_minutes: CALL_MIN }),
+  });
+  const fb = await r.json().catch(() => ({}));
+  if (!r.ok || fb.error || !Array.isArray(fb.availableSlots)) return null;
+  const limite = Date.now() + 60 * 60000;
+  return (fb.availableSlots as string[]).filter((s) => {
+    const h = parseInt(s.split(":")[0], 10);
+    return h >= CALL_HORA_INI && h < CALL_HORA_FIM && Date.parse(`${ymd}T${s}:00-03:00`) >= limite;
+  });
+}
+/** Inícios segurados por outra pessoa agora mesmo (20 pessoas escaneiam o QR ao mesmo tempo). */
+async function reservados(sb: SB, turmaId: string, outroLead?: string): Promise<number[]> {
+  const desde = Date.now() - RESERVA_MIN * 60000;
+  const { data } = await sb.from("miniev_eventos").select("lead_id, dados, em").eq("turma_id", turmaId).eq("tipo", "call_reserva").limit(500);
+  return (data || []).filter((x: any) => x.lead_id !== outroLead && (x.dados?.ok || Date.parse(x.em) >= desde)).map((x: any) => Date.parse(String(x.dados?.inicio))).filter((n: number) => n > 0);
+}
+/** Call de 40 min começando em `ms` bate com alguma reservada? */
+const bate = (ms: number, lista: number[]) => lista.some((r) => Math.abs(r - ms) < CALL_MIN * 60000);
+async function diasDeCall(sb: SB, t: any, leadId: string) {
+  const f = await staffFabricio(sb);
+  if (!f?.user_id) return null;
+  const dias: string[] = [];
+  let d = somaDias(String(t.data_evento), 2);
+  if (d < ymdBR(Date.now())) d = ymdBR(Date.now());
+  for (let i = 0; i < 30 && dias.length < CALL_DIAS_MAX; i++, d = somaDias(d, 1)) if (diaDeCall(d)) dias.push(d);
+  const pego = await reservados(sb, t.id, leadId);
+  const consulta = (ymd: string) => livresCall(f.user_id, ymd).then((h) => ({ data: ymd, rotulo: rotuloDia(ymd), horarios: h && h.filter((x) => !bate(Date.parse(`${ymd}T${x}:00-03:00`), pego)) }));
+  const res = await Promise.all(dias.slice(0, CALL_DIAS).map(consulta));
+  const total = () => res.reduce((n, r) => n + (r.horarios?.length || 0), 0);
+  for (let i = CALL_DIAS; i < dias.length && total() < CALL_MIN_HORARIOS; i++) res.push(await consulta(dias[i]));
+  if (res.every((r) => r.horarios === null)) return null;
+  return res.filter((r) => r.horarios && r.horarios.length);
+}
+async function callFutura(sb: SB, leadId: string) {
+  const { data } = await sb.from("crm_activities").select("id, scheduled_at, meeting_link").eq("lead_id", leadId).eq("type", "meeting")
+    .not("status", "in", "(cancelled,canceled,no_show)").gte("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(1).maybeSingle();
+  return data;
+}
+const quandoCall = (iso: string) => {
+  const ms = Date.parse(iso), ymd = ymdBR(ms);
+  return `${rotuloDia(ymd)}, às ${new Date(ms).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`;
+};
+
+/** Acha (ou cria, com o nome) o lead de quem leu o QR. No dia do evento, leva pra "Presente no evento". */
+async function leadDoQr(sb: SB, t: any, body: Record<string, unknown>) {
+  const tel = digitos(body.telefone).slice(0, 13), k = chaveTel(tel);
+  if (!k) return { erro: "telefone_invalido" };
+  let l: any = await acharLead(sb, k);
+  if (l) l = (await sb.from("crm_leads").select("id, name, phone, email, company, stage_id").eq("id", l.id).maybeSingle()).data;
+  if (!l) {
+    const nome = so(body.nome, 120);
+    if (nome.length < 2) return { erro: "precisa_nome" };
+    // acompanhante ou sócio que veio sem lead próprio: nasce aqui, sem entrar nas mensagens de venda do ingresso
+    const { data: criado, error } = await sb.from("crm_leads").insert({
+      name: nome, phone: tel.replace(/^55(?=\d{10,11}$)/, ""), company: so(body.empresa, 160) || null, pipeline_id: PIPELINE, stage_id: ETAPA_PRESENTE,
+      origin_id: ORIGEM, origin: "QR do evento", owner_staff_id: DONO_FABRICIO, entered_pipeline_at: new Date().toISOString(),
+      notes: `Entrou pelo QR code da call no evento (${quando()}) · ${t.nome}`, utm_source: "qr-evento", utm_campaign: "mini-evento",
+    }).select("id, name, phone, email, company, stage_id").single();
+    if (error || !criado) { console.error("[mini-evento] lead do qr", error); return { erro: "falha_lead" }; }
+    await sb.from("crm_lead_tags").insert({ lead_id: criado.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
+    l = criado;
+  }
+  const hoje = ymdBR(Date.now());
+  if (hoje === String(t.data_evento) && ANTES_DO_PRESENTE.has(l.stage_id)) {
+    const { error } = await sb.from("crm_leads").update({ stage_id: ETAPA_PRESENTE, closed_at: null, loss_reason_id: null }).eq("id", l.id);
+    if (!error) l.stage_id = ETAPA_PRESENTE;
+  }
+  const { data: ja } = await sb.from("miniev_eventos").select("id").eq("turma_id", t.id).eq("tipo", "qr_lido").eq("lead_id", l.id).limit(1);
+  if (!ja?.length) await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "qr_lido", lead_id: l.id, dados: { nome: l.name } });
+  return { lead: l };
+}
+
+async function callAbrir(sb: SB, body: Record<string, unknown>) {
+  const t = await turmaPorSlug(sb, body.slug);
+  if (!t) return json({ error: "turma_nao_encontrada" }, 404);
+  const r = await leadDoQr(sb, t, body);
+  if (r.erro) return json({ error: r.erro }, r.erro === "falha_lead" ? 500 : 400);
+  const l = r.lead;
+  const ja = await callFutura(sb, l.id);
+  if (ja) return json({ nome: primeiroNome(l.name), marcada: { quando: quandoCall(ja.scheduled_at), link: ja.meeting_link } });
+  const dias = await diasDeCall(sb, t, l.id);
+  if (!dias) return json({ nome: primeiroNome(l.name), error: "agenda_indisponivel" }, 503);
+  return json({ nome: primeiroNome(l.name), duracao: CALL_MIN, dias });
+}
+
+async function callAgendar(sb: SB, body: Record<string, unknown>) {
+  const t = await turmaPorSlug(sb, body.slug);
+  if (!t) return json({ error: "turma_nao_encontrada" }, 404);
+  const ymd = so(body.data, 10), hora = so(body.hora, 5);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hora) || !diaDeCall(ymd)) return json({ error: "horario_invalido" }, 400);
+  const r = await leadDoQr(sb, t, body);
+  if (r.erro) return json({ error: r.erro }, r.erro === "falha_lead" ? 500 : 400);
+  const l = r.lead;
+  const ja = await callFutura(sb, l.id);
+  if (ja) return json({ ok: true, ja_tinha: true, quando: quandoCall(ja.scheduled_at), link: ja.meeting_link });
+
+  const f = await staffFabricio(sb);
+  if (!f?.user_id) return json({ error: "agenda_indisponivel" }, 503);
+  const ini = new Date(`${ymd}T${hora}:00-03:00`), inicio = ini.toISOString();
+  if (bate(ini.getTime(), await reservados(sb, t.id, l.id))) return json({ error: "horario_ocupado" }, 409);
+  const livres = await livresCall(f.user_id, ymd);
+  if (!livres || !livres.includes(hora)) return json({ error: "horario_ocupado" }, 409);
+
+  // reserva no banco e confere quem chegou primeiro, antes de gravar na agenda Google
+  const { data: minha } = await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "call_reserva", lead_id: l.id, dados: { inicio } }).select("id").single();
+  const desde = new Date(Date.now() - RESERVA_MIN * 60000).toISOString();
+  const { data: fila } = await sb.from("miniev_eventos").select("id, lead_id, dados, em").eq("turma_id", t.id).eq("tipo", "call_reserva").limit(500);
+  const disputa = (fila || []).filter((x: any) => bate(Date.parse(String(x.dados?.inicio)), [ini.getTime()]) && (x.dados?.ok || Date.parse(x.em) >= Date.parse(desde)))
+    .sort((a: any, b: any) => (a.dados?.ok ? -1 : 0) - (b.dados?.ok ? -1 : 0) || String(a.em).localeCompare(String(b.em)) || String(a.id).localeCompare(String(b.id)));
+  const solta = () => minha && sb.from("miniev_eventos").delete().eq("id", minha.id);
+  if (!minha || disputa[0]?.id !== minha.id) { await solta(); return json({ error: "horario_ocupado" }, 409); }
+
+  const fim = new Date(ini.getTime() + CALL_MIN * 60000);
+  const titulo = `Mastermind Alpha | ${l.company || l.name} + Fabrício (UNV)`;
+  const descr = `Call de diagnóstico marcada pelo QR code no mini-evento (${t.nome}).\n\nLead: ${l.name}\nWhatsApp: ${l.phone}\n\nCRM: ${SITE}/#/crm/leads/${l.id}`;
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(l.email || "")) ? String(l.email) : "";
+  const g = await fetch(`${SUPABASE_URL}/functions/v1/google-calendar?action=create-event`, {
+    method: "POST", headers: { Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ title: titulo, description: descr, startDateTime: inicio, endDateTime: fim.toISOString(), target_user_id: f.user_id, ...(email ? { attendees: [email] } : {}) }),
+  });
+  const ev = await g.json().catch(() => ({}));
+  if (!g.ok || ev.error) { console.error("[mini-evento] agenda", ev); await solta(); return json({ error: "falha_agenda" }, 502); }
+  await sb.from("miniev_eventos").update({ dados: { inicio, ok: true } }).eq("id", minha.id);
+
+  const link = ev.event?.meetingLink || null;
+  await sb.from("crm_activities").insert({
+    lead_id: l.id, type: "meeting", title: titulo, scheduled_at: inicio, status: "pending", responsible_staff_id: f.id,
+    description: "Call do Mastermind Alpha marcada pelo próprio participante no QR code do evento", ai_agent_id: AGENTE,
+    meeting_link: link, google_calendar_event_id: ev.event?.id || null, google_calendar_user_id: f.user_id,
+  }).then((x: any) => { if (x.error) console.error("[mini-evento] atividade", x.error); });
+  const upd: Record<string, unknown> = { owner_staff_id: f.id, closer_staff_id: f.id, scheduled_at: inicio };
+  if (!DEPOIS_DA_CALL.has(l.stage_id) || l.stage_id === ETAPA_REAGENDAR) Object.assign(upd, { stage_id: ETAPA_CALL, closed_at: null, loss_reason_id: null });
+  await sb.from("crm_leads").update(upd).eq("id", l.id);
+  await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "call_agendada", lead_id: l.id, dados: { inicio, nome: l.name } });
+
+  const nome = primeiroNome(l.name), q = quandoCall(inicio);
+  const texto = `${nome ? `${nome}, ` : ""}aqui é do time do Fabrício Nunnes. Sua conversa com o Fabrício ficou marcada pra ${q}, com 40 minutos.\n\nNela ele olha os números da sua empresa e mostra como o Mastermind Alpha entraria no seu comercial.${link ? `\n\nLink da reunião: ${link}` : ""}\n\nVocê vai entrar pelo computador ou pelo celular?`;
+  const w = await mandarWhatsApp(sb, { leadId: l.id, nome: l.name, telefone: String(l.phone || body.telefone), texto, soConversaNova: false }).catch((e) => ({ ok: false, motivo: String(e) }));
+  if (!w.ok) console.error("[mini-evento] confirmação da call", w.motivo);
+  return json({ ok: true, quando: q, link });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -1024,6 +1196,8 @@ Deno.serve(async (req) => {
       case "status": return await status(sb, body);
       case "preparo_abrir": return await preparoAbrir(sb, body);
       case "preparo_salvar": return await preparoSalvar(sb, body);
+      case "call_abrir": return await callAbrir(sb, body);
+      case "call_agendar": return await callAgendar(sb, body);
       case "conferir": return await conferirPendentes(sb);
       case "simular_trilhas": {
         // só mostra o que sairia em tal dia e hora; não envia nada. Exige a chave de serviço do projeto.

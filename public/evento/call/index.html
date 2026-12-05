@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marque sua conversa com o Fabrício · UNV</title>
+<meta name="description" content="Escolha o horário da sua conversa de 40 minutos com o Fabrício Nunnes.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#082B48">
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="/evento/evento.css?v=20261202a">
+<style>
+body{ background:#082B48; color:var(--ink); }
+.topo{ background:#fff; } .topo .wrap{ padding-top:8px; padding-bottom:8px; } .topo img{ height:46px; width:auto; }
+.abre{ color:#fff; max-width:620px; margin:0 auto; padding:30px 20px 20px; }
+.abre h1{ font-size:clamp(40px,9vw,62px); margin:0 0 10px; color:#fff; line-height:.95; } .abre p{ margin:0; color:#cfdae6; font-size:17px; }
+.folha{ background:#fff; max-width:620px; margin:0 auto 46px; padding:28px 24px; border-radius:16px; }
+@media (max-width:660px){ .folha{ border-radius:0; margin-bottom:0; padding:24px 18px 34px; min-height:60vh; } }
+.q{ margin:0 0 18px; } .q label{ display:block; font-size:15.5px; font-weight:700; color:var(--navy); margin-bottom:7px; }
+.q input{ font:inherit; font-size:18px; width:100%; box-sizing:border-box; padding:14px; border:1.5px solid #c7d1dc; border-radius:10px; outline:none; }
+.q input:focus{ border-color:var(--navy); box-shadow:0 0 0 3px rgba(8,43,72,.12); }
+.folha .btn{ width:100%; } .erro{ color:#c40404; font-weight:700; min-height:1.2em; margin:12px 0 0; }
+.passo{ display:none; } .passo.on{ display:block; }
+.oi{ font-size:30px; font-family:"Bebas Neue",sans-serif; color:var(--navy); margin:0 0 4px; letter-spacing:.02em; } .mut{ color:var(--mut); margin:0 0 18px; }
+.dias{ display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:16px; }
+.dias button{ flex:0 0 auto; font:inherit; font-weight:700; border:1.5px solid #c7d1dc; background:#fff; color:var(--navy); border-radius:10px; padding:10px 14px; cursor:pointer; text-transform:capitalize; }
+.dias button.on{ background:var(--navy); border-color:var(--navy); color:#fff; }
+.horas{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:18px; }
+.horas button{ font:inherit; font-size:17px; font-weight:700; border:1.5px solid #c7d1dc; background:#fff; color:var(--navy); border-radius:10px; padding:13px 0; cursor:pointer; }
+.horas button.on{ background:var(--red); border-color:var(--red); color:#fff; }
+.feito{ text-align:center; } .feito .ok{ width:86px; height:86px; border-radius:50%; background:#12a150; color:#fff; font-size:52px; line-height:86px; margin:4px auto 16px; }
+.feito h2{ margin:0 0 6px; font-size:44px; } .feito .quando{ font-size:22px; font-weight:700; color:var(--navy); margin:0 0 14px; text-transform:capitalize; }
+.feito .mostra{ background:#f4f6f9; border-radius:12px; padding:14px; font-weight:700; color:var(--navy); margin-top:18px; }
+</style>
+</head>
+<body>
+<header class="topo"><div class="wrap">
+  <img src="/evento/logo-unv-holdings.webp" alt="UNV Holdings" width="165" height="125">
+  <div class="info">Conversa com o Fabrício<br>40 minutos, online</div>
+</div></header>
+<div class="abre"><h1>Marque sua conversa com o Fabrício</h1><p>40 minutos olhando os números da sua empresa. Leva 30 segundos pra marcar.</p></div>
+
+<main class="folha">
+  <form class="passo on" id="p1" novalidate>
+    <div class="q"><label for="telefone">Seu WhatsApp</label><input type="tel" id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999"></div>
+    <div class="q" id="qnome" hidden><label for="nome">Seu nome completo</label><input type="text" id="nome" autocomplete="name" maxlength="120"></div>
+    <div class="q" id="qemp" hidden><label for="empresa">Sua empresa</label><input type="text" id="empresa" maxlength="160"></div>
+    <button class="btn" id="b1" type="submit">Ver horários</button>
+    <p class="erro" id="e1" role="alert"></p>
+  </form>
+
+  <div class="passo" id="p2">
+    <p class="oi" id="oi"></p><p class="mut">Escolha o dia e o horário.</p>
+    <div class="dias" id="dias"></div>
+    <div class="horas" id="horas"></div>
+    <button class="btn" id="b2" type="button" disabled>Confirmar horário</button>
+    <p class="erro" id="e2" role="alert"></p>
+  </div>
+
+  <div class="passo feito" id="p3" tabindex="-1">
+    <div class="ok" aria-hidden="true">&#10003;</div>
+    <h2>Conversa marcada</h2>
+    <p class="quando" id="quando"></p>
+    <p class="mut">A confirmação com o link chega no seu WhatsApp agora.</p>
+    <p class="mostra">Mostre esta tela pra equipe da UNV na sua mesa.</p>
+  </div>
+</main>
+
+<script src="/evento/evento.js?v=20261202a"></script>
+<script>
+(function(){
+"use strict";
+var M = window.MiniEvento, SLUG = M.slug() || "bh-10dez", DIAS = [], dia = 0, hora = "";
+function $(id){ return document.getElementById(id); }
+function passo(n){ ["p1","p2","p3"].forEach(function(p, i){ $(p).classList.toggle("on", i === n - 1); }); window.scrollTo(0, 0); }
+function mTel(v){ var d = v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"").slice(0,11); if(d.length <= 2) return d; if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2); if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6); return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7); }
+$("telefone").addEventListener("input", function(){ this.value = mTel(this.value); });
+var L = M.leadSalvo(); if(L && L.telefone) $("telefone").value = mTel(L.telefone);
+function dados(){ return { slug:SLUG, telefone:$("telefone").value, nome:$("nome").value, empresa:$("empresa").value }; }
+function feito(q){ $("quando").textContent = q; passo(3); $("p3").focus(); try { localStorage.setItem("unv_miniev_call", JSON.stringify({ q:q, tel:$("telefone").value })); } catch(e){} }
+
+function desenha(){
+  $("dias").innerHTML = DIAS.map(function(d, i){ return '<button type="button" data-i="' + i + '" class="' + (i === dia ? "on" : "") + '">' + M.esc(d.rotulo) + "</button>"; }).join("");
+  $("horas").innerHTML = (DIAS[dia] ? DIAS[dia].horarios : []).map(function(h){ return '<button type="button" data-h="' + h + '" class="' + (h === hora ? "on" : "") + '">' + h + "</button>"; }).join("");
+  $("b2").disabled = !hora;
+}
+$("dias").addEventListener("click", function(ev){ var b = ev.target.closest("button"); if(!b) return; dia = +b.dataset.i; hora = ""; desenha(); });
+$("horas").addEventListener("click", function(ev){ var b = ev.target.closest("button"); if(!b) return; hora = b.dataset.h; $("e2").textContent = ""; desenha(); });
+
+var E1 = { telefone_invalido:"Confira o WhatsApp com DDD.", agenda_indisponivel:"A agenda não abriu agora. Chame alguém da equipe da UNV na sua mesa." };
+function abrir(){
+  $("e1").textContent = ""; var b = $("b1"); b.disabled = true; b.textContent = "Abrindo a agenda...";
+  return M.api(Object.assign({ action:"call_abrir" }, dados())).then(function(d){
+    if(d.marcada) return feito(d.marcada.quando);
+    DIAS = d.dias || []; dia = 0; hora = "";
+    $("oi").textContent = d.nome ? d.nome + ", bora marcar" : "Bora marcar";
+    if(!DIAS.length){ $("e2").textContent = "Os horários acabaram. Chame alguém da equipe da UNV na sua mesa."; }
+    desenha(); passo(2);
+  }).catch(function(e){
+    if(e.code === "precisa_nome"){ $("qnome").hidden = false; $("qemp").hidden = false; $("e1").textContent = "Não achei esse número na lista. Coloque seu nome e a empresa."; $("nome").focus(); }
+    else $("e1").textContent = E1[e.code] || "Não abriu agora. Tente de novo em instantes.";
+  }).then(function(){ b.disabled = false; b.textContent = "Ver horários"; });
+}
+$("p1").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  if($("telefone").value.replace(/\D/g,"").length < 10){ $("e1").textContent = "Confira o WhatsApp com DDD."; return; }
+  if(!$("qnome").hidden && $("nome").value.trim().length < 2){ $("e1").textContent = "Coloque seu nome."; return; }
+  abrir();
+});
+$("b2").addEventListener("click", function(){
+  if(!hora) return;
+  var b = $("b2"); b.disabled = true; b.textContent = "Marcando..."; $("e2").textContent = "";
+  M.api(Object.assign({ action:"call_agendar", data:DIAS[dia].data, hora:hora }, dados())).then(function(d){ feito(d.quando); })
+    .catch(function(e){
+      if(e.code === "horario_ocupado"){ $("e2").textContent = "Alguém pegou esse horário agora. Escolha outro."; abrir(); }
+      else { $("e2").textContent = "Não marcou agora. Tente de novo ou chame a equipe da UNV na sua mesa."; b.disabled = false; }
+    }).then(function(){ b.textContent = "Confirmar horário"; });
+});
+/* quem já marcou e abre de novo vê a confirmação */
+try { var c = JSON.parse(localStorage.getItem("unv_miniev_call") || "null"); if(c && c.q){ $("telefone").value = c.tel || ""; feito(c.q); } } catch(e){}
+})();
+</script>
+</body>
+</html>
