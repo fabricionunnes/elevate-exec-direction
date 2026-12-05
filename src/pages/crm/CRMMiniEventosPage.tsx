@@ -228,6 +228,7 @@ const CRMMiniEventosPage = () => {
           callsAgendadas: c.aPartir(6), callsRealizadas: c.aPartir(7), fechados: c.etapa("Mastermind fechado"),
           metas: c.m, vencedora: c.promessas[0]?.cliques ? c.promessas[0].nome : null,
           conjuntos: c.promessas.length, anuncios: p.anuncios.length, dias: c.dias, maxDia: c.maxDia,
+          vendaDesde: t.venda_desde, vendaAte: t.venda_ate, dataEvento: t.data_evento, teto: t.teto_trafego_cents / 100,
         }} />
       )}
       {aba === "respostas" && <Respostas turmaId={p.turma.id} inscritos={p.inscritos} />}
