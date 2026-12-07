@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
       recurring_charge_id,
       next_charge_date,
       asaas_account_id,
+      start_date,
     } = await req.json();
 
     // Resolve API key: if asaas_account_id is provided, look up the secret name
@@ -241,6 +242,11 @@ Deno.serve(async (req) => {
         return d.toISOString().slice(0, 10);
       };
       let startDate = renovando && anterior.start_date ? String(anterior.start_date) : somaCiclo(primeira);
+      // 1º débito escolhido na tela (07/12/2026, caso ACEVIC): a 1ª parcela sai pelo QR agora e os débitos
+      // começam numa data combinada, que pode ser mais de um ciclo depois (ex.: QR hoje, débitos todo dia 5).
+      if (!renovando && typeof start_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start_date) && start_date > primeira) {
+        startDate = start_date;
+      }
       // o débito automático não começa no passado nem colado em hoje: pula pro ciclo seguinte
       while (startDate <= somaDiasIso(hojeBR, 2)) startDate = somaCiclo(startDate);
       // QR vale até 7 dias depois do 1º vencimento (mínimo 2 dias a partir de agora, máximo 30) e sempre
