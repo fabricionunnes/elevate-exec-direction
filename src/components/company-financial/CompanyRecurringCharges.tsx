@@ -123,6 +123,7 @@ export function CompanyRecurringCharges({
     costCenterId: "",
     asaasAccountId: "",
     sendWhatsapp: true,
+    firstDebitDate: "",
   });
 
   useEffect(() => {
@@ -206,6 +207,12 @@ export function CompanyRecurringCharges({
       return;
     }
 
+    const usaPrimeiroDebito = form.paymentMethod === "pix_automatico" && !!form.firstDebitDate;
+    if (usaPrimeiroDebito && (!dateRegex.test(form.firstDebitDate) || form.firstDebitDate <= form.nextChargeDate)) {
+      toast.error("O 1º débito automático precisa ser depois do vencimento da 1ª parcela.");
+      return;
+    }
+
     const viaMpYas = form.asaasAccountId === MP_YAS;
     setSaving(true);
     try {
@@ -270,6 +277,7 @@ export function CompanyRecurringCharges({
           recurring_charge_id: chargeId,
           next_charge_date: form.nextChargeDate,
           asaas_account_id: form.asaasAccountId || null,
+          start_date: usaPrimeiroDebito ? form.firstDebitDate : null,
         },
       });
 
@@ -564,6 +572,17 @@ export function CompanyRecurringCharges({
                     <p>O cliente recebe um QR Code e paga a 1ª parcela por ele. No mesmo passo, o banco dele pede pra autorizar os débitos automáticos.</p>
                     <p>A partir do vencimento seguinte, o valor sai sozinho da conta dele, sem link e sem boleto. Se o saldo faltar, o Asaas tenta de novo até 3 vezes em 7 dias.</p>
                     <p className="text-muted-foreground">"Próxima Cobrança" é o vencimento da 1ª parcela, paga pelo QR Code.</p>
+                  </div>
+                )}
+                {form.paymentMethod === "pix_automatico" && form.asaasAccountId !== MP_YAS && (
+                  <div className="space-y-2">
+                    <Label>1º débito automático em (opcional)</Label>
+                    <Input
+                      type="date"
+                      value={form.firstDebitDate}
+                      onChange={(e) => setForm({ ...form, firstDebitDate: e.target.value })}
+                    />
+                    <p className="text-xs text-muted-foreground">Em branco, os débitos começam um ciclo depois da 1ª parcela. Preenchido, as parcelas seguintes vencem a partir dessa data.</p>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-4">
