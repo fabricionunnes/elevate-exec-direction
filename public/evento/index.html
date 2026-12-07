@@ -158,6 +158,7 @@ details p{ margin:12px 0 0; color:var(--mut); font-size:16.5px; }
 @media (max-width:900px){
   .sec{ padding:60px 0; }
   .hero .wrap, .sala .wrap, .sala .wrap.quem, .calc .wrap{ grid-template-columns:1fr; }
+  .hero .wrap{ grid-template-columns:minmax(0,1fr); } .hero .wrap > *{ min-width:0; } .fatos b{ white-space:normal; font-size:26px; }
   .quem img{ max-width:340px; margin:0 auto; }
   .hero .wrap{ padding-top:34px; padding-bottom:50px; gap:44px; }
   .fatos{ grid-template-columns:repeat(2,1fr); width:100%; } .fatos div{ padding:12px 0 10px 16px; } .fatos div:nth-child(odd){ padding-left:0; border-left:0; } .fatos div:nth-child(n+3){ border-top:1px solid var(--fio); }
