@@ -388,14 +388,28 @@ Deno.serve(async (req) => {
 
       const startDate = new Date(charge.next_charge_date + "T12:00:00");
 
+      // Pix Automático (07/12/2026): a 1ª parcela vence em next_charge_date (paga pelo QR) e as seguintes
+      // seguem o início dos débitos gravado na autorização, que pode ter sido escolhido na tela.
+      let inicioDebitos: Date | null = null;
+      if (charge.payment_method === "pix_automatico") {
+        const { data: pa } = await supabase.from("asaas_pix_automatico")
+          .select("start_date").eq("recurring_charge_id", charge.id)
+          .order("criado_em", { ascending: false }).limit(1).maybeSingle();
+        if (pa?.start_date && String(pa.start_date) > String(charge.next_charge_date)) {
+          inicioDebitos = new Date(String(pa.start_date).slice(0, 10) + "T12:00:00");
+        }
+      }
+
       for (let i = 0; i < numInvoices; i++) {
-        const dueDate = new Date(startDate);
+        const usaDebito = inicioDebitos !== null && i > 0;
+        const dueDate = new Date(usaDebito ? inicioDebitos! : startDate);
+        const passo = usaDebito ? i - 1 : i;
         if (charge.recurrence === "monthly") {
-          dueDate.setMonth(dueDate.getMonth() + i);
+          dueDate.setMonth(dueDate.getMonth() + passo);
         } else if (charge.recurrence === "quarterly") {
-          dueDate.setMonth(dueDate.getMonth() + i * 3);
+          dueDate.setMonth(dueDate.getMonth() + passo * 3);
         } else if (charge.recurrence === "yearly") {
-          dueDate.setFullYear(dueDate.getFullYear() + i);
+          dueDate.setFullYear(dueDate.getFullYear() + passo);
         }
 
         const dueDateStr = `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, "0")}-${String(dueDate.getDate()).padStart(2, "0")}`;
