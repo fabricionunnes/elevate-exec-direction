@@ -49,6 +49,12 @@ export default defineConfig(({ mode }) => ({
         // react/jsx-runtime carrega antes de react. Deixe o Rollup decidir
         // o splitting padrão por route (lazy-loaded pages).
         manualChunks(id) {
+          // 08/12/2026: sem estas duas regras, o React (e os helpers de CommonJS) caíam dentro do chunk
+          // "three" e o carregador de import dinâmico do Vite caía no "documents". Resultado: toda abertura
+          // do site baixava ~800 KB comprimidos de 3D e PDF/Word sem usar. Agora ficam em chunks próprios.
+          if (id.includes("vite/preload-helper") || id.includes("commonjsHelpers")) return "runtime";
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react-vendor";
+
           if (!id.includes("node_modules")) return undefined;
 
           // Apenas isolamos libs MUITO pesadas que são usadas em poucas telas
