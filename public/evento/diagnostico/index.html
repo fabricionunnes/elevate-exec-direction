@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raio-X Comercial · descubra onde sua empresa perde venda</title>
+<meta name="description" content="5 perguntas, 60 segundos. Descubra a nota do comercial da sua empresa e onde está o vazamento de vendas.">
+<meta property="og:title" content="Raio-X Comercial · qual a nota do comercial da sua empresa?">
+<meta property="og:description" content="5 perguntas, 60 segundos. No final você vê a nota de 0 a 100 e onde está perdendo venda.">
+<meta property="og:image" content="https://unvholdings.com.br/evento/og.jpg">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#051c30">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="/evento/evento.css?v=20261202a">
+<style>
+:root{ --navy2:#051c30; --fio:rgba(255,255,255,.12); --verde:#1fbf75; --amarelo:#f5b700; }
+html,body{ background:var(--navy2); }
+body{ color:#fff; min-height:100vh; }
+.topo{ background:#fff; } .topo .wrap{ padding-top:8px; padding-bottom:8px; } .topo img{ height:44px; width:auto; }
+.cena{ position:relative; overflow:hidden; isolation:isolate; min-height:calc(100vh - 62px); }
+.cena:before{ content:""; position:absolute; inset:0; z-index:-2;
+  background:radial-gradient(760px 560px at 85% 8%, rgba(233,29,45,.42), transparent 62%), linear-gradient(165deg,#082B48 0%,#051c30 70%); }
+.cena:after{ content:""; position:absolute; inset:0; z-index:-1; opacity:.5;
+  background-image:linear-gradient(var(--fio) 1px, transparent 1px), linear-gradient(90deg, var(--fio) 1px, transparent 1px); background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(700px 520px at 70% 10%, #000, transparent 78%); mask-image:radial-gradient(700px 520px at 70% 10%, #000, transparent 78%); }
+.caixa{ max-width:620px; margin:0 auto; padding:26px 20px 56px; }
+.tela{ display:none; animation:entra .45s ease both; } .tela.on{ display:block; }
+@keyframes entra{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce){ .tela, .opc, .feed, .ponteiro, .nota b{ animation:none !important; transition:none !important; } }
+
+/* abertura */
+.selo{ display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,.08); border:1px solid var(--fio); border-radius:999px; padding:7px 14px; font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#ffb3a6; }
+.selo i{ width:8px; height:8px; border-radius:50%; background:#ff4a3d; box-shadow:0 0 0 0 rgba(255,74,61,.7); animation:pulsa 1.6s infinite; }
+@keyframes pulsa{ 70%{ box-shadow:0 0 0 10px rgba(255,74,61,0); } 100%{ box-shadow:0 0 0 0 rgba(255,74,61,0); } }
+h1{ font-size:clamp(40px,9vw,64px); margin:16px 0 14px; line-height:.98; }
+h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-background-clip:text; background-clip:text; }
+.lead{ font-size:18px; color:#cfdae6; margin:0 0 22px; }
+.regras{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 26px; }
+.regras div{ background:rgba(255,255,255,.06); border:1px solid var(--fio); border-radius:14px; padding:14px 10px; text-align:center; }
+.regras b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:34px; line-height:1; color:#fff; }
+.regras span{ font-size:12.5px; color:#9fb3c8; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+.btn{ width:100%; font-size:26px; padding:18px 20px 14px; }
+.miuda{ display:block; text-align:center; color:#8ea3b8; font-size:13.5px; margin-top:12px; }
+.quem{ display:flex; align-items:center; gap:12px; margin-top:26px; padding-top:20px; border-top:1px solid var(--fio); }
+.quem img{ width:52px; height:52px; border-radius:50%; object-fit:cover; object-position:50% 12%; border:2px solid #E91D2D; }
+.quem b{ display:block; font-size:15px; } .quem span{ color:#9fb3c8; font-size:13.5px; }
+
+/* barra de progresso gamificada */
+.hud{ display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+.trilha{ flex:1; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.trilha i{ height:8px; border-radius:6px; background:rgba(255,255,255,.14); transition:background .3s; }
+.trilha i.ok{ background:var(--grad); } .trilha i.agora{ background:rgba(255,255,255,.45); }
+.cont{ font-family:"Bebas Neue",sans-serif; font-size:22px; color:#ffb3a6; letter-spacing:.04em; white-space:nowrap; }
+.nivel{ font-size:12.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#9fb3c8; margin:0 0 6px; }
+.perg{ color:#fff; font-family:"Bebas Neue",sans-serif; font-size:clamp(32px,7.4vw,46px); line-height:1.02; margin:0 0 18px; letter-spacing:.01em; }
+.opcs{ display:grid; gap:10px; }
+.opc{ display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:#fff; color:var(--navy); border:0; border-radius:14px; padding:16px 16px; font:inherit; font-size:17px; font-weight:700; cursor:pointer;
+  box-shadow:0 10px 26px rgba(0,0,0,.25); transition:transform .15s, box-shadow .15s, background .2s; animation:entra .4s ease both; }
+.opc:nth-child(2){ animation-delay:.06s } .opc:nth-child(3){ animation-delay:.12s } .opc:nth-child(4){ animation-delay:.18s }
+.opc:hover{ transform:translateY(-2px); box-shadow:0 16px 32px rgba(0,0,0,.32); }
+.opc .letra{ flex:0 0 34px; height:34px; border-radius:10px; display:grid; place-items:center; background:#eef2f6; font-family:"Bebas Neue",sans-serif; font-size:22px; color:var(--navy); transition:all .2s; }
+.opc.esc{ background:var(--navy); color:#fff; transform:scale(.98); } .opc.esc .letra{ background:var(--grad); color:#fff; }
+.opc[disabled]{ cursor:default; } .opc.apaga{ opacity:.35; animation:none; } .opc.esc{ animation:none; }
+.feed{ display:none; margin-top:16px; background:rgba(255,255,255,.07); border:1px solid var(--fio); border-left:4px solid #E91D2D; border-radius:12px; padding:14px 16px; font-size:16px; color:#e8eef4; animation:entra .35s ease both; }
+.feed.on{ display:block; } .feed b{ color:#fff; }
+.prox{ display:none; margin-top:14px; } .prox.on{ display:flex; }
+
+/* cofre do resultado */
+.cofre{ position:relative; border-radius:20px; overflow:hidden; margin:6px 0 20px; }
+.borrado{ filter:blur(9px); pointer-events:none; user-select:none; background:#fff; color:var(--navy); padding:22px; }
+.borrado .n{ font-family:"Bebas Neue",sans-serif; font-size:92px; line-height:1; } .borrado p{ margin:4px 0; }
+.cadeado{ position:absolute; inset:0; display:grid; place-items:center; background:rgba(5,28,48,.35); }
+.cadeado span{ background:#fff; color:var(--navy); font-weight:800; border-radius:999px; padding:10px 18px; font-size:15px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+.form{ background:#fff; color:var(--ink); border-radius:20px; padding:22px 20px 18px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
+.form h2{ font-size:30px; color:var(--navy); margin:0 0 4px; } .form .dica{ color:var(--mut); font-size:15px; margin:0 0 14px; }
+.campo{ margin-bottom:12px; } .campo label{ display:block; font-size:13px; font-weight:700; color:var(--navy); margin-bottom:6px; }
+.campo input{ font:inherit; font-size:16px; width:100%; padding:13px 14px; border:1.5px solid #c7d1dc; border-radius:10px; outline:none; }
+.campo input:focus{ border-color:var(--navy); box-shadow:0 0 0 3px rgba(8,43,72,.12); }
+.erro{ color:#c8102e; font-size:14px; font-weight:700; min-height:18px; margin:2px 0 6px; }
+.form .miuda{ color:var(--mut); }
+
+/* resultado */
+.analise{ text-align:center; padding:40px 0; }
+.analise .anel{ width:86px; height:86px; margin:0 auto 18px; border-radius:50%; border:6px solid rgba(255,255,255,.14); border-top-color:#E91D2D; animation:gira 1s linear infinite; }
+@keyframes gira{ to{ transform:rotate(360deg); } }
+.analise p{ font-size:17px; color:#cfdae6; min-height:26px; }
+.nota{ background:#fff; color:var(--navy); border-radius:22px; padding:22px 20px 20px; text-align:center; box-shadow:0 30px 70px rgba(0,0,0,.45); }
+.nota small{ display:block; font-size:12.5px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--mut); }
+.nota b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:104px; line-height:.95; margin-top:6px; }
+.nota b em{ font-style:normal; font-size:40px; color:var(--mut); }
+.faixa-nota{ display:inline-block; margin-top:6px; border-radius:999px; padding:7px 16px; font-weight:800; font-size:15px; color:#fff; }
+.medidor{ position:relative; height:14px; border-radius:10px; margin:22px 4px 8px; background:linear-gradient(90deg,#e0262f 0%,#f5b700 50%,#1fbf75 100%); }
+.ponteiro{ position:absolute; top:-7px; width:6px; height:28px; border-radius:4px; background:var(--navy); box-shadow:0 0 0 3px #fff; left:0; transition:left 1.6s cubic-bezier(.2,.8,.2,1); }
+.escala{ display:flex; justify-content:space-between; font-size:12px; color:var(--mut); font-weight:700; }
+.bloco{ margin-top:22px; }
+.bloco h3{ font-family:"Bebas Neue",sans-serif; font-size:32px; color:#fff; margin:0 0 10px; letter-spacing:.01em; }
+.vaz{ list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+.vaz li{ background:rgba(255,255,255,.07); border:1px solid var(--fio); border-radius:14px; padding:14px 16px; font-size:16px; color:#e8eef4; }
+.vaz li b{ display:block; color:#fff; font-size:17px; margin-bottom:2px; }
+.vaz li b:before{ content:"\25CF"; color:#ff4a3d; margin-right:8px; font-size:13px; vertical-align:2px; }
+.conta{ background:linear-gradient(160deg,rgba(233,29,45,.22),rgba(233,29,45,.06)); border:1px solid rgba(255,90,77,.45); border-radius:16px; padding:16px 18px; font-size:16.5px; color:#f1f4f7; }
+.conta b{ color:#fff; } .conta .grande{ display:block; font-family:"Bebas Neue",sans-serif; font-size:40px; line-height:1; color:#ff8f7a; margin:6px 0; }
+.convite{ margin-top:24px; background:#fff; color:var(--ink); border-radius:20px; padding:22px 20px; }
+.convite h3{ color:var(--navy); font-family:"Bebas Neue",sans-serif; font-size:34px; margin:0 0 8px; line-height:1; }
+.convite p{ margin:0 0 12px; color:#33475b; font-size:16.5px; }
+.convite ul{ margin:0 0 16px; padding-left:20px; color:#33475b; } .convite li{ margin:4px 0; }
+.convite .dados{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+.convite .dados span{ background:#eef2f6; color:var(--navy); border-radius:999px; padding:6px 12px; font-weight:800; font-size:13.5px; }
+</style>
+</head>
+<body>
+<header class="topo"><div class="wrap"><img src="/evento/logo-unv-holdings.webp" alt="UNV Holdings" width="165" height="125"></div></header>
+<main class="cena"><div class="caixa">
+
+  <!-- 0. abertura -->
+  <section class="tela on" id="t-ini">
+    <span class="selo"><i></i>Raio-X Comercial</span>
+    <h1>Qual é a <span class="r">nota</span> do comercial da sua empresa?</h1>
+    <p class="lead">Responda 5 perguntas de um clique. No final você recebe a nota de 0 a 100 e descobre <b>onde a sua empresa está deixando venda na mesa</b>.</p>
+    <div class="regras"><div><b>5</b><span>perguntas</span></div><div><b>60s</b><span>pra fazer</span></div><div><b>0 a 100</b><span>sua nota</span></div></div>
+    <button class="btn" id="comecar">Começar meu Raio-X</button>
+    <span class="miuda">Feito pra dono de empresa. Ninguém do seu time vê suas respostas.</span>
+    <div class="quem"><img src="/evento/fabricio-palestra.webp" alt="" width="52" height="52"><div><b>Criado por Fabrício Nunnes</b><span>CEO da UNV Holdings · mais de 600 empresas atendidas</span></div></div>
+  </section>
+
+  <!-- 1 a 5. perguntas -->
+  <section class="tela" id="t-perg">
+    <div class="hud"><div class="trilha" id="trilha"><i></i><i></i><i></i><i></i><i></i></div><span class="cont" id="cont">1/5</span></div>
+    <p class="nivel" id="nivel"></p>
+    <h2 class="perg" id="perg"></h2>
+    <div class="opcs" id="opcs"></div>
+    <div class="feed" id="feed"></div>
+    <div class="prox" id="prox"><button class="btn" id="seguir">Próxima pergunta</button></div>
+  </section>
+
+  <!-- 6. cofre: resultado travado até o contato -->
+  <section class="tela" id="t-cofre">
+    <span class="selo"><i></i>Seu Raio-X está pronto</span>
+    <h1 style="font-size:clamp(36px,8vw,52px)">Sua nota já foi <span class="r">calculada</span>.</h1>
+    <div class="cofre">
+      <div class="borrado"><small>SUA NOTA</small><div class="n">??</div><p>Vazamento 1: ••••••••••••••••</p><p>Vazamento 2: •••••••••••••</p><p>Quanto isso custa por mês: R$ ••••••</p></div>
+      <div class="cadeado"><span>Resultado bloqueado</span></div>
+    </div>
+    <form class="form" id="f-contato" novalidate>
+      <h2>Libere seu resultado</h2>
+      <p class="dica">Diga pra quem é o Raio-X e veja sua nota na hora.</p>
+      <div class="campo"><label for="nome">Seu nome</label><input id="nome" autocomplete="name" required></div>
+      <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
+      <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
+      <div class="erro" id="erro"></div>
+      <button class="btn" id="liberar">Ver minha nota</button>
+      <span class="miuda">Seus dados ficam só com a UNV. Nada de spam.</span>
+    </form>
+  </section>
+
+  <!-- 7. análise (suspense) -->
+  <section class="tela" id="t-anal"><div class="analise"><div class="anel"></div><p id="anal-txt">Cruzando suas respostas...</p></div></section>
+
+  <!-- 8. resultado -->
+  <section class="tela" id="t-res">
+    <div class="nota">
+      <small id="res-nome">Sua nota</small>
+      <b><span id="res-n">0</span><em>/100</em></b>
+      <span class="faixa-nota" id="res-faixa"></span>
+      <div class="medidor"><div class="ponteiro" id="ponteiro"></div></div>
+      <div class="escala"><span>0</span><span>50</span><span>100</span></div>
+    </div>
+    <div class="bloco"><h3 id="res-tit">Onde sua empresa está perdendo venda</h3><ul class="vaz" id="res-vaz"></ul></div>
+    <div class="bloco"><h3>Faz a conta</h3><div class="conta" id="res-conta"></div></div>
+    <div class="convite">
+      <h3>Quinta você conserta isso com o seu número na mesa</h3>
+      <p>Evento presencial com o Fabrício Nunnes, só pra donos de empresa. Você chega com o seu Raio-X e sai com o plano do seu comercial montado.</p>
+      <div class="dados"><span>Quinta 10/12</span><span>14h às 21h</span><span>Alphaville, Nova Lima</span><span>Presencial</span></div>
+      <ul><li>Diagnóstico do seu funil com os seus números</li><li>Meta, rotina do time e funil definidos</li><li>Mesa com outros empresários acima de R$ 50 mil por mês</li></ul>
+      <a class="btn" id="ir-evento" href="/evento/">Quero minha vaga</a>
+      <span class="miuda" style="color:var(--mut)">Inscrições até quarta, 09/12, às 18h. Vagas limitadas.</span>
+    </div>
+  </section>
+
+</div></main>
+
+<script src="/evento/evento.js?v=20261202a"></script>
+<script>
+(function(){
+"use strict";
+var M = window.MiniEvento; M.pixel();
+var u = M.utm(), AD = M.anuncio(), PR = M.promessa(), LEAD = M.leadSalvo();
+function $(id){ return document.getElementById(id); }
+function mostra(id){ ["t-ini","t-perg","t-cofre","t-anal","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0,0); } }
+
+M.api({ action:"visita", tipo:"captura_vista", slug:M.slug(), sessao:M.sessao(), lead_id:LEAD && LEAD.id, p:PR && PR.n, utm_source:u.utm_source, utm_content:u.utm_content, clique:u.fbclid ? 1 : 0 }).catch(function(){});
+
+/* perguntas: pts entra na nota (0 a 100 somando as 4 últimas); fb é o retorno na hora */
+var Q = [
+ { k:"faturamento", nivel:"Pergunta 1 · O tamanho do jogo", t:"Quanto sua empresa fatura por mês?",
+   o:[ ["ate_50","Até R$ 50 mil"], ["50_150","De R$ 50 a 150 mil"], ["150_500","De R$ 150 a 500 mil"], ["500_mais","Acima de R$ 500 mil"] ],
+   fb:function(v){ return v === "ate_50" ? "<b>Anotado.</b> Nessa fase cada venda perdida pesa no caixa. Vamos ver onde ela escapa." : "<b>Anotado.</b> Nesse tamanho, um vazamento pequeno no comercial já vira dezenas de milhares por ano. Vamos achar o seu."; } },
+ { k:"vendedores", nivel:"Pergunta 2 · Quem joga com você", t:"Quantas pessoas vendem na sua empresa hoje?",
+   o:[ ["so_eu","Só eu"], ["1_3","De 1 a 3"], ["4_10","De 4 a 10"], ["10_mais","Mais de 10"] ],
+   fb:function(v){ return v === "so_eu" ? "<b>Aqui mora um teto.</b> Se só você vende, a empresa cresce no máximo até onde a sua agenda deixa." : "<b>Time montado.</b> Agora a pergunta que importa: esse time vende do mesmo jeito sem você olhando?"; } },
+ { k:"meta", nivel:"Pergunta 3 · Previsibilidade", t:"No dia 10 do mês, você já sabe se vai bater a meta?",
+   o:[ ["sabe",35,"Sei, acompanho o número toda semana"], ["fim",15,"Só descubro quando o mês fecha"], ["sem",0,"A gente nem tem meta definida"] ],
+   fb:function(v){ return v === "sabe" ? "<b>Ponto forte.</b> Pouca empresa tem isso. Mas previsibilidade sem método de conversão ainda deixa venda na mesa." : v === "fim" ? "<b>Sinal vermelho.</b> Quando você descobre no fim do mês, já não dá mais tempo de corrigir. O mês vira loteria." : "<b>Sinal vermelho.</b> Sem meta, o time trabalha no conforto. Ninguém sabe se o mês foi bom ou ruim."; } },
+ { k:"dono", nivel:"Pergunta 4 · Dependência", t:"Quando você some uma semana, o que acontece com as vendas?",
+   o:[ ["segue",35,"Seguem normais, o time anda sozinho"], ["cai",15,"Caem, o time desacelera"], ["para",5,"Praticamente param"] ],
+   fb:function(v){ return v === "segue" ? "<b>Ótimo sinal.</b> Você já não é o gargalo. Falta saber se o time está vendendo tudo o que podia." : "<b>Achamos um vazamento.</b> Vendedor que só vende quando o dono está perto é figurante. Isso tem conserto, e começa por processo."; } },
+ { k:"conversao", nivel:"Pergunta 5 · Conversão", t:"De cada 10 propostas ou orçamentos, quantos fecham?",
+   o:[ ["5_mais",30,"5 ou mais"], ["3_4",20,"3 ou 4"], ["1_2",10,"1 ou 2"], ["nao_sei",0,"Não sei dizer"] ],
+   fb:function(v){ return v === "nao_sei" ? "<b>Esse é o vazamento mais caro.</b> O que não é medido não melhora. Você pode estar perdendo metade das vendas sem saber." : v === "5_mais" ? "<b>Conversão forte.</b> Seu desafio é volume e previsibilidade, não fechamento." : "<b>Tem dinheiro aqui.</b> Subir 1 proposta a cada 10 muda o faturamento do ano. Você vai ver a conta no resultado."; } }
+];
+var R = {}, i = 0, LETRAS = "ABCD";
+
+function pergunta(){
+  var q = Q[i];
+  $("cont").textContent = (i + 1) + "/5";
+  [].forEach.call($("trilha").children, function(el, n){ el.className = n < i ? "ok" : n === i ? "agora" : ""; });
+  $("nivel").textContent = q.nivel; $("perg").textContent = q.t;
+  $("feed").className = "feed"; $("prox").className = "prox";
+  var h = "";
+  q.o.forEach(function(o, n){ var txt = o[o.length - 1]; h += '<button class="opc" data-n="' + n + '"><span class="letra">' + LETRAS[n] + '</span><span>' + M.esc(txt) + '</span></button>'; });
+  $("opcs").innerHTML = h;
+  [].forEach.call($("opcs").children, function(b){ b.addEventListener("click", function(){ escolhe(+b.getAttribute("data-n")); }); });
+}
+function escolhe(n){
+  var q = Q[i], o = q.o[n];
+  R[q.k] = { v:o[0], pts:o.length === 3 ? o[1] : 0, txt:o[o.length - 1] };
+  [].forEach.call($("opcs").children, function(b, m){ b.disabled = true; b.classList.add(m === n ? "esc" : "apaga"); });
+  $("feed").innerHTML = q.fb(o[0]); $("feed").className = "feed on";
+  M.eventoProprio("QuizRaioX", { etapa:i + 1, promessa:PR && PR.n });
+  $("seguir").textContent = i < Q.length - 1 ? "Próxima pergunta" : "Ver meu resultado";
+  setTimeout(function(){ $("prox").className = "prox on"; try { $("prox").scrollIntoView({ block:"nearest", behavior:"smooth" }); } catch(e){} }, 350);
+}
+$("seguir").addEventListener("click", function(){
+  i++;
+  if(i < Q.length) { pergunta(); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){} }
+  else { [].forEach.call($("trilha").children, function(el){ el.className = "ok"; }); mostra("t-cofre"); M.eventoProprio("QuizRaioX", { etapa:"cofre", promessa:PR && PR.n }); }
+});
+$("comecar").addEventListener("click", function(){ mostra("t-perg"); pergunta(); M.eventoProprio("QuizRaioX", { etapa:"inicio", promessa:PR && PR.n }); });
+
+function nota(){ return (R.meta ? R.meta.pts : 0) + (R.dono ? R.dono.pts : 0) + (R.conversao ? R.conversao.pts : 0); }
+function nota100(){ return Math.round(nota()); }
+
+/* contato */
+function mTel(v){ var d = v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"").slice(0,11); if(d.length <= 2) return d; if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2); if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6); return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7); }
+$("telefone").addEventListener("input", function(){ this.value = mTel(this.value); });
+if(LEAD){ if(LEAD.nome) $("nome").value = LEAD.nome; if(LEAD.telefone) $("telefone").value = LEAD.telefone; if(LEAD.email) $("email").value = LEAD.email; }
+var ERROS = { nome:"Digite seu nome.", email_invalido:"Confira o e-mail.", telefone_invalido:"Confira o WhatsApp com DDD." };
+function resumo(){
+  var n = nota100();
+  return "Quiz Raio-X Comercial: nota " + n + "/100. Meta: " + (R.meta ? R.meta.txt : "-") + ". Sem o dono: " + (R.dono ? R.dono.txt : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao.txt : "-") + ".";
+}
+function corpo(extra){
+  var c = { action:"lead", slug:M.slug(), sessao:M.sessao(), p:PR && PR.n, nome:$("nome").value, telefone:$("telefone").value, email:$("email").value };
+  var rs = M.rastro(); for(var k0 in rs) c[k0] = rs[k0];
+  for(var k in u) c[k] = u[k]; for(var k2 in AD) c[k2] = AD[k2]; for(var k3 in extra) c[k3] = extra[k3];
+  return c;
+}
+$("f-contato").addEventListener("submit", function(ev){
+  ev.preventDefault(); $("erro").textContent = "";
+  if(!$("nome").value.trim()){ $("erro").textContent = ERROS.nome; return; }
+  if($("telefone").value.replace(/\D/g,"").length < 10){ $("erro").textContent = ERROS.telefone_invalido; return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("email").value.trim())){ $("erro").textContent = ERROS.email_invalido; return; }
+  var b = $("liberar"); b.disabled = true; b.textContent = "Liberando...";
+  M.api(corpo({})).then(function(d){
+    M.salvaLead({ id:d.lead_id, nome:$("nome").value, telefone:$("telefone").value, email:$("email").value });
+    M.eventoProprio("InscricaoMiniEvento", { passo:1, promessa:PR && PR.n, origem:"quiz" });
+    if(d.novo && d.lead_id) M.evento("Lead", { content_name:"Mini-evento", promessa:PR && PR.n }, { eventID: d.lead_id + ":Lead" });
+    /* respostas no lead (segue mesmo se essa gravação falhar) */
+    M.api(corpo({ faturamento:R.faturamento && R.faturamento.v, vendedores:R.vendedores && R.vendedores.v, desafio:resumo() })).catch(function(){});
+    analisa();
+  }).catch(function(e){ $("erro").textContent = ERROS[e.code] || "Não deu certo agora. Tente de novo em instantes."; b.disabled = false; b.textContent = "Ver minha nota"; });
+});
+
+/* suspense e resultado */
+function analisa(){
+  mostra("t-anal");
+  var f = ["Cruzando suas respostas...", "Medindo a dependência do dono...", "Calculando o vazamento de vendas...", "Montando o seu Raio-X..."], k = 0;
+  var t = setInterval(function(){ k++; if(k < f.length) $("anal-txt").textContent = f[k]; }, 650);
+  setTimeout(function(){ clearInterval(t); resultado(); }, 2700);
+}
+var MEIO = { ate_50:35000, "50_150":100000, "150_500":300000, "500_mais":700000 };
+function brl(v){ return "R$ " + Math.round(v).toLocaleString("pt-BR"); }
+function resultado(){
+  var n = nota100(), nome = ($("nome").value.trim().split(/\s+/)[0] || "");
+  $("res-nome").textContent = nome ? "Nota do comercial de " + nome : "Sua nota";
+  var faixa = n < 50 ? ["Comercial no improviso", "#e0262f"] : n < 75 ? ["Comercial em construção", "#d98e00"] : ["Comercial estruturado, com vazamentos", "#1a9e62"];
+  $("res-faixa").textContent = faixa[0]; $("res-faixa").style.background = faixa[1];
+  var c = 0, alvo = n, passo = Math.max(1, Math.round(alvo / 40));
+  var t = setInterval(function(){ c = Math.min(alvo, c + passo); $("res-n").textContent = c; if(c >= alvo) clearInterval(t); }, 30);
+  setTimeout(function(){ $("ponteiro").style.left = "calc(" + Math.max(1, Math.min(99, n)) + "% - 3px)"; }, 120);
+
+  var vz = [];
+  if(R.meta && R.meta.v !== "sabe") vz.push(["Mês no escuro", R.meta.v === "sem" ? "Sem meta definida, ninguém sabe se o mês foi bom. O time trabalha no conforto." : "Você só descobre o resultado quando não dá mais pra corrigir."]);
+  if(R.dono && R.dono.v !== "segue") vz.push(["Comercial dependente do dono", "As vendas acompanham a sua presença. Isso trava o crescimento e prende a sua agenda."]);
+  if(R.vendedores && R.vendedores.v === "so_eu") vz.push(["Teto na sua agenda", "Se só você vende, a empresa cresce até onde o seu tempo deixa."]);
+  if(R.conversao && R.conversao.v === "nao_sei") vz.push(["Conversão invisível", "Sem medir quantas propostas fecham, não dá pra saber onde a venda escapa."]);
+  else if(R.conversao && (R.conversao.v === "1_2" || R.conversao.v === "3_4")) vz.push(["Proposta que não fecha", "Boa parte do esforço de venda morre depois do orçamento, quase sempre por falta de follow-up e processo."]);
+  if(!vz.length) vz.push(["Escala sem método", "Seu comercial é acima da média. O próximo salto vem de processo e rotina de gestão que rodam sem você."]);
+  $("res-tit").textContent = vz.length > 1 ? "Os " + vz.length + " vazamentos que achamos" : "O vazamento que achamos";
+  $("res-vaz").innerHTML = vz.map(function(v){ return "<li><b>" + M.esc(v[0]) + "</b>" + M.esc(v[1]) + "</li>"; }).join("");
+
+  var fat = MEIO[R.faturamento && R.faturamento.v] || 100000;
+  var conv = { "1_2":1.5, "3_4":3.5, "5_mais":5.5 }[R.conversao && R.conversao.v];
+  var txt;
+  if(conv){ var ganho = fat / conv; txt = "Hoje você fecha " + { "1_2":"1 ou 2", "3_4":"3 ou 4", "5_mais":"5 ou mais" }[R.conversao.v] + " de cada 10 propostas. Fechando <b>só 1 a mais</b>, com o mesmo volume de clientes, o faturamento sobe perto de<span class=\"grande\">" + brl(ganho) + " por mês</span>Em 12 meses: <b>" + brl(ganho * 12) + "</b>. Sem gastar 1 real a mais em marketing."; }
+  else { var g = fat * 0.2; txt = "Sem medir a conversão, não dá pra saber quanto escapa entre o orçamento e o fechamento. Se fosse só 1 venda a cada 5, na sua faixa de faturamento isso seria perto de<span class=\"grande\">" + brl(g) + " por mês</span>Em 12 meses: <b>" + brl(g * 12) + "</b>. É uma simulação: quinta você calcula com o seu número real."; }
+  $("res-conta").innerHTML = txt;
+  $("ir-evento").href = M.seguir("/evento/");
+  M.eventoProprio("QuizRaioX", { etapa:"resultado", nota:n, promessa:PR && PR.n });
+  mostra("t-res");
+}
+})();
+</script>
+</body>
+</html>
