@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { notifyCrmActivityViaWhatsApp } from "@/lib/crm/notifyActivityWhatsApp";
 import {
   Dialog,
   DialogContent,
@@ -168,18 +167,7 @@ export const AddActivityDialog = ({
         }
       }
 
-      // Notifica no WhatsApp o responsável pela atividade
-      if (assignedTo) {
-        notifyCrmActivityViaWhatsApp({
-          staffId: assignedTo,
-          leadId: targetLeadId,
-          leadName: leadData?.name || "Lead",
-          activityTitle: formData.title,
-          activityType: formData.type,
-          scheduledAt: scheduledIso,
-        });
-      }
-
+      // Aviso no WhatsApp sai na hora agendada (crm-activity-notifications), não no agendamento.
       toast.success("Atividade criada");
       onSuccess();
       onOpenChange(false);
