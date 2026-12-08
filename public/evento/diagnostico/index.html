@@ -108,22 +108,12 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
 <header class="topo"><div class="wrap"><img src="/evento/logo-unv-holdings.webp" alt="UNV Holdings" width="165" height="125"></div></header>
 <main class="cena"><div class="caixa">
 
-  <!-- 0. abertura -->
-  <section class="tela on" id="t-ini">
-    <span class="selo"><i></i>Raio-X Comercial</span>
-    <h1>Qual é a <span class="r">nota</span> do comercial da sua empresa?</h1>
-    <p class="lead">Responda 6 perguntas rápidas, quase todas de um clique. No final você recebe a nota de 0 a 100 e descobre <b>onde a sua empresa está deixando venda na mesa</b>.</p>
-    <div class="regras"><div><b>6</b><span>perguntas</span></div><div><b>60s</b><span>pra fazer</span></div><div><b>0 a 100</b><span>sua nota</span></div></div>
-    <button class="btn" id="comecar">Começar meu Raio-X</button>
-    <span class="miuda">Feito pra dono de empresa. Ninguém do seu time vê suas respostas.</span>
-    <div class="quem"><img src="/evento/fabricio-palestra.webp" alt="" width="52" height="52"><div><b>Criado por Fabrício Nunnes</b><span>CEO da UNV Holdings · mais de 600 empresas atendidas</span></div></div>
-  </section>
-
   <!-- 1. contato: o lead nasce aqui -->
-  <section class="tela" id="t-cont">
+  <section class="tela on" id="t-cont">
     <div class="hud"><div class="trilha" id="trilha0"><i class="agora"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="cont">1/7</span></div>
-    <p class="nivel">Passo 1 · Pra quem é o Raio-X</p>
-    <h2 class="perg">Antes de começar, de quem é esse Raio-X?</h2>
+    <span class="selo"><i></i>Raio-X Comercial · 60 segundos</span>
+    <h2 class="perg" style="margin-top:12px">Qual é a nota do comercial da sua empresa?</h2>
+    <p class="lead" style="font-size:16px;margin:-6px 0 16px">6 perguntas rápidas. No final você vê a sua nota de 0 a 100 e onde está perdendo venda.</p>
     <form class="form" id="f-contato" novalidate>
       <div class="campo"><label for="nome">Seu nome</label><input id="nome" autocomplete="name" required></div>
       <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
@@ -190,7 +180,7 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
 var M = window.MiniEvento; M.pixel();
 var u = M.utm(), AD = M.anuncio(), PR = M.promessa(), LEAD = M.leadSalvo();
 function $(id){ return document.getElementById(id); }
-function mostra(id){ ["t-ini","t-cont","t-perg","t-insta","t-anal","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0,0); } }
+function mostra(id){ ["t-cont","t-perg","t-insta","t-anal","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0,0); } }
 
 M.api({ action:"visita", tipo:"captura_vista", slug:M.slug(), sessao:M.sessao(), lead_id:LEAD && LEAD.id, p:PR && PR.n, utm_source:u.utm_source, utm_content:u.utm_content, clique:u.fbclid ? 1 : 0 }).catch(function(){});
 
@@ -248,7 +238,6 @@ $("seguir").addEventListener("click", function(){
   if(i < Q.length) { pergunta(); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){} }
   else { mostra("t-insta"); }
 });
-$("comecar").addEventListener("click", function(){ mostra("t-cont"); marca("inicio"); });
 
 function nota100(){ return (R.meta ? R.meta.pts : 0) + (R.dono ? R.dono.pts : 0) + (R.conversao ? R.conversao.pts : 0); }
 
