@@ -12,7 +12,7 @@ export function CronogramaAlpha({ d, registros, onAbrir }: {
   const mesAtual = hoje.getFullYear() === d.ano ? hoje.getMonth() + 1 : 0;
   return (
     <>
-      <div className="al-aviso">Os encontros são sempre no sábado. Clique no mês para abrir o encontro: a aula, os números que abrem a Mesa, o que fazer no sistema, os compromissos e a ata.</div>
+      <div className="al-aviso">O ano tem 3 imersões presenciais de 2 dias, sexta e sábado, em março, junho e novembro, e encontros online todo mês: 2 por mês, 1 nos meses de imersão. Clique no mês para abrir o encontro: a aula, os números que abrem a Mesa, o que fazer no sistema, os compromissos e a ata.</div>
       <div className="al-crono">
         {ENCONTROS.map((e) => {
           const reg = registros.find((r) => r.mes === e.mes);

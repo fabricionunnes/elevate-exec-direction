@@ -46,23 +46,26 @@ const hot = (texto: string) => ({ hora: "15h45", titulo: "Hot seats nas células
 const vitrine = { hora: "16h00", titulo: "Vitrine Alpha", texto: "Os 5 membros da vez, em rodízio, apresentam seu produto ou serviço para a mesa: 5 minutos cada, com perguntas no fim. Venda, parceria e indicação entre os membros começam aqui. Ao longo do ano, todo mundo tem a sua vez." };
 const vitrineKart = { hora: "12h30", titulo: "Vitrine Alpha no almoço", texto: "Os 5 membros da vez, em rodízio, apresentam seu produto ou serviço para a mesa durante o almoço, antes do GP." };
 
-// Calendário fechado com o Fabrício (23/11/2026): sempre sábado. De abril a dezembro, o 1º sábado livre do mês;
-// no verão a data anda (fim de janeiro, meio de fevereiro e de março; janeiro ficou em 23/01 a pedido do Fabrício) por causa das férias e do Carnaval.
-// Ficam de fora feriados, feriadões emendados no fim de semana, vésperas de Dia das Mães e dos Pais e as férias de julho.
+// Calendário (Fabrício, 08/12/2026): 3 imersões presenciais de 2 dias, sexta e sábado, em março, junho e novembro,
+// e 2 encontros online por mês (1 nos meses de imersão: 21 no ano). Datas fora de feriados e feriadões.
+// O GP de kart fica no sábado da imersão de novembro; o Chef Alpha é a noite de sexta de cada imersão.
+export const MESES_PRESENCIAIS = [3, 6, 11];
 export const CALENDARIO: Record<number, Record<number, string>> = {
-  2027: { 1: "2027-01-23", 2: "2027-02-20", 3: "2027-03-13", 4: "2027-04-03", 5: "2027-05-15", 6: "2027-06-05",
-          7: "2027-07-03", 8: "2027-08-14", 9: "2027-09-11", 10: "2027-10-02", 11: "2027-11-06", 12: "2027-12-04" },
+  2027: { 3: "2027-03-12", 6: "2027-06-04", 11: "2027-11-05" }, // primeiro dia (sexta) de cada imersão
 };
-export const MESES_GP = [5, 11];
+export const MESES_GP = [11];
+export const ehPresencial = (mes: number) => MESES_PRESENCIAIS.includes(mes);
+/** Quantos encontros online o mês tem: 1 no mês de imersão, 2 nos outros. */
+export const onlinesDoMes = (mes: number) => (ehPresencial(mes) ? 1 : 2);
 export function dataDoEncontro(ano: number, mes: number): string | null {
   return CALENDARIO[ano]?.[mes] ?? null;
 }
-/** "sábado, 30/01, das 14h às 20h" (nos meses de GP, o dia inteiro a partir das 9h) */
+/** "imersão presencial, sexta 12/03 e sábado 13/03" (+ GP de kart em novembro) */
 export function rotuloDataEncontro(iso: string, mes: number): string {
   const [, m, dd] = iso.split("-");
-  const dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  const dia = dias[new Date(`${iso}T12:00:00`).getDay()];
-  return `${dia}, ${dd}/${m}, ${MESES_GP.includes(mes) ? "dia inteiro, a partir das 9h" : "das 14h às 20h"}`;
+  const d2 = new Date(`${iso}T12:00:00`); d2.setDate(d2.getDate() + 1);
+  const dd2 = String(d2.getDate()).padStart(2, "0"), m2 = String(d2.getMonth() + 1).padStart(2, "0");
+  return `imersão presencial, sexta ${dd}/${m} e sábado ${dd2}/${m2}${MESES_GP.includes(mes) ? ", com o GP de kart" : ""}`;
 }
 
 export const ENCONTROS: Encontro[] = [
@@ -89,7 +92,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 2, tema: "Metas estruturadas", foco: "receita", marcos: ["Chef Alpha"],
+    mes: 2, tema: "Metas estruturadas", foco: "receita", marcos: [],
     objetivo: "A meta da empresa desce para mês, produto e vendedor, e passa a ser acompanhada toda semana.",
     aula: [
       abre("faturamento"),
@@ -110,7 +113,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 3, tema: "Margem e preço", foco: "margem", marcos: ["Fecha o 1º trimestre"],
+    mes: 3, tema: "Margem e preço", foco: "margem", marcos: ["Imersão presencial (2 dias)", "Chef Alpha", "Fecha o 1º trimestre"],
     objetivo: "Saber quanto sobra de cada venda e qual produto dá lucro de verdade, e ajustar preço e desconto a partir disso.",
     aula: [
       abre("margem líquida"),
@@ -130,7 +133,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 4, tema: "Despesas e caixa", foco: "caixa", marcos: ["Chef Alpha", "1ª participação de lucro"],
+    mes: 4, tema: "Despesas e caixa", foco: "caixa", marcos: ["1ª participação de lucro"],
     objetivo: "Fechar o 1º trimestre, cortar o que não gera receita e transformar lucro em caixa, com a primeira participação de lucro.",
     aula: [
       abre("caixa"),
@@ -150,14 +153,14 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 5, tema: "IA comercial", foco: "receita", marcos: ["GP de kart, dia inteiro"],
+    mes: 5, tema: "IA comercial", foco: "receita", marcos: [],
     objetivo: "Colocar um agente de IA no comercial (atendimento, follow-up ou reativação) e medir quanto ele vende.",
     aula: [
-      { hora: "09h00", titulo: "A Mesa (manhã, antes do kart)", texto: "Painel na tela e compromissos de abril. O dia de GP começa com número." },
+      { hora: "", titulo: "A Mesa", texto: "Painel na tela e compromissos de abril." },
       { hora: "09h30", titulo: "Aula: o agente que vende enquanto você dorme", texto: "Onde a IA entra no funil: primeiro atendimento, follow-up, reativação da base. Como medir: meta própria para vendas da IA." },
       { hora: "11h00", titulo: "Mão na massa", texto: "Cada membro escolhe o agente, define a meta de vendas da IA no sistema e marca a data de entrada no ar." },
-      vitrineKart,
-      { hora: "14h00", titulo: "GP de kart", texto: "Tomada de tempo, corrida e premiação." },
+      vitrine,
+      fecha,
     ],
     conceitos: ["IA no topo do funil", "Follow-up que não esquece", "Reativação da base parada"],
     ferramenta: "Aba Metas: indicador de vendas da IA.",
@@ -168,7 +171,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 6, tema: "Revisão do semestre", foco: "lucro", marcos: ["Chef Alpha", "Conselho: revisão", "Fecha o 2º trimestre"],
+    mes: 6, tema: "Revisão do semestre", foco: "lucro", marcos: ["Imersão presencial (2 dias)", "Chef Alpha", "Conselho: revisão", "Fecha o 2º trimestre"],
     objetivo: "Comparar o semestre com o plano e replanejar julho a dezembro com o que aprendeu.",
     aula: [
       abre("lucro acumulado"),
@@ -206,7 +209,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 8, tema: "Marketing e CAC", foco: "despesa", marcos: ["Chef Alpha"],
+    mes: 8, tema: "Marketing e CAC", foco: "despesa", marcos: [],
     objetivo: "Saber quanto custa trazer cada cliente e qual canal devolve o investimento.",
     aula: [
       abre("despesa comercial"),
@@ -243,7 +246,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 10, tema: "Processos e IA na operação", foco: "despesa", marcos: ["Chef Alpha", "3ª participação de lucro"],
+    mes: 10, tema: "Processos e IA na operação", foco: "despesa", marcos: ["3ª participação de lucro"],
     objetivo: "Tirar custo da operação com processo e automação, e liberar o dono do operacional.",
     aula: [
       abre("despesas"),
@@ -262,7 +265,7 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 11, tema: "Orçamento do próximo ano", foco: "lucro", marcos: ["GP de kart, dia inteiro", "Conselho: balanço"],
+    mes: 11, tema: "Orçamento do próximo ano", foco: "lucro", marcos: ["Imersão presencial (2 dias)", "Chef Alpha", "GP de kart", "Conselho: balanço"],
     objetivo: "Começar o próximo ano agora: metas, investimentos e reserva de caixa do ano seguinte.",
     aula: [
       { hora: "09h00", titulo: "A Mesa (manhã, antes do kart)", texto: "Painel na tela com a projeção do ano." },
@@ -281,13 +284,13 @@ export const ENCONTROS: Encontro[] = [
     ],
   },
   {
-    mes: 12, tema: "Fechamento do ano", foco: "lucro", marcos: ["Chef Alpha", "4ª participação de lucro", "Capital do Próximo Salto", "Renovação"],
+    mes: 12, tema: "Fechamento do ano", foco: "lucro", marcos: ["4ª participação de lucro", "Capital do Próximo Salto", "Renovação"],
     objetivo: "Fechar o ano no sistema, comparar com o plano de janeiro e distribuir o lucro do último trimestre.",
     aula: [
       abre("lucro do ano"),
       { hora: "14h45", titulo: "Aula: o ano no papel", texto: "DRE do ano contra o plano, crescimento contra o ano anterior, quanto virou participação de lucro." },
       { hora: "15h30", titulo: "Abertura das cartas", texto: "Cada membro abre a carta que escreveu na iniciação e compara com o número de hoje." },
-      { hora: "15h45", titulo: "Capital do Próximo Salto", texto: "Quem completa o ciclo de 12 meses e executou (12 mensalidades em dia, presença em pelo menos 10 dos 12 encontros e sistema alimentado todo mês) recebe do Fabrício R$ 6.000 por Pix, investidos no salto definido no mês 11. Quem entrou no meio do ano recebe no mês 12 do seu contrato, que vai até o meio do ano seguinte." },
+      { hora: "15h45", titulo: "Capital do Próximo Salto", texto: "Quem completa o ciclo de 12 meses e executou (12 mensalidades em dia, presença nas 3 imersões presenciais e em pelo menos 80% dos encontros online, e sistema alimentado todo mês) recebe do Fabrício R$ 6.000 por Pix, investidos no salto definido no mês 11. Quem entrou no meio do ano recebe no mês 12 do seu contrato, que vai até o meio do ano seguinte." },
       vitrine,
       fecha,
     ],

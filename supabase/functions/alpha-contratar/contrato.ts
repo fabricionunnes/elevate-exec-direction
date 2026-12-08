@@ -24,9 +24,9 @@ export type DadosContrato = {
 export type Clausula = { id: string; title: string; content: string; isDynamic?: boolean };
 
 const ENTREGAVEIS = [
-  "12 encontros presenciais mensais aos sábados, das 14h às 20h, em local informado pela CONTRATADA, conforme o calendário da turma",
-  "12 encontros online mensais de prestação de contas",
-  "2 GPs de kart no ano, em dia inteiro com almoço, no lugar de 2 encontros presenciais",
+  "3 imersões presenciais de 2 dias (sexta e sábado), em local informado pela CONTRATADA, conforme o calendário da turma",
+  "2 encontros online por mês (1 nos meses de imersão), com aula, prestação de contas e hot seats",
+  "Chef Alpha em cada imersão e um GP de kart no ano, dentro de uma das imersões",
   "3 conselhos individuais de 45 minutos com Fabrício Nunes, nos meses 1, 6 e 11",
   "Acesso ao sistema UNV Nexus Alpha durante a vigência",
   "Mesa de negócios: células, rodada de pedidos, um a um mensal, Vitrine Alpha e placar de negócios",
@@ -42,8 +42,8 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 function formato(): string {
   return [
     "I. O UNV Mastermind Alpha é um programa em turma fechada de até 60 (sessenta) empresários, com duração de 12 (doze) meses, conduzido por Fabrício Nunes, com foco no crescimento do lucro líquido da empresa da CONTRATANTE.",
-    "II. Encontros presenciais: 1 (um) encontro por mês, aos sábados, das 14h às 20h, em local informado pela CONTRATADA, conforme o calendário anual da turma divulgado pela CONTRATADA. Em 2 (dois) meses do ano o encontro presencial é substituído por um GP de kart, em dia inteiro, com almoço.",
-    "III. Encontros online: 1 (um) encontro por mês de prestação de contas, por videoconferência, cerca de 15 (quinze) dias depois de cada encontro presencial.",
+    "II. Imersões presenciais: 3 (três) imersões no ano, de 2 (dois) dias cada, às sextas e sábados, em local informado pela CONTRATADA, conforme o calendário anual da turma divulgado pela CONTRATADA. Cada imersão inclui o Chef Alpha, e uma delas inclui um GP de kart.",
+    "III. Encontros online: 2 (dois) encontros por mês, por videoconferência, com aula, prestação de contas e hot seats. Nos meses em que há imersão presencial, há 1 (um) encontro online.",
     "IV. Também integram o programa: 3 (três) conselhos individuais de 45 (quarenta e cinco) minutos com Fabrício Nunes, nos meses 1, 6 e 11; acesso ao sistema UNV Nexus Alpha durante a vigência; a mesa de negócios (células, rodada de pedidos, um a um mensal, Vitrine Alpha e placar de negócios); o grupo de WhatsApp da turma; e o kit de boas-vindas com o cartão de membro.",
     "V. Alpha IA: bônus com valor de referência de R$ 15.000,00 (quinze mil reais), entregue sem cobrança à parte. Ao longo da vigência, a CONTRATADA desenha e implanta 3 (três) processos de inteligência artificial na empresa da CONTRATANTE, definidos em conjunto a partir do diagnóstico, e treina 1 (um) colaborador indicado pela CONTRATANTE como Operador Alpha IA, responsável por executar e manter esses processos no dia a dia. Assinaturas, ferramentas e consumo de serviços de terceiros usados nos processos ficam por conta da CONTRATANTE. O bônus acompanha o contrato: encerrado o contrato, encerra-se a implantação ainda não concluída.",
     "VI. A CONTRATADA poderá alterar a data ou o local de um encontro por motivo relevante, comunicando a CONTRATANTE com antecedência mínima de 15 (quinze) dias, salvo caso fortuito ou força maior.",
@@ -53,7 +53,7 @@ function formato(): string {
     "IX. As informações compartilhadas pelos membros nos encontros, no grupo e no sistema são confidenciais e não podem ser divulgadas a terceiros, durante e após a vigência deste contrato.",
     `X. Capital do Próximo Salto: ao final dos 12 (doze) meses, a CONTRATADA fará um aporte de R$ 6.000,00 (seis mil reais), por PIX, na conta da empresa da CONTRATANTE, desde que a CONTRATANTE cumpra, cumulativamente, os 3 (três) critérios abaixo:
 (a) as 12 (doze) mensalidades pagas, todas em dia;
-(b) presença em pelo menos 10 (dez) dos 12 (doze) encontros presenciais;
+(b) presença nas 3 (três) imersões presenciais e em pelo menos 80% (oitenta por cento) dos encontros online;
 (c) o sistema UNV Nexus Alpha alimentado todos os meses, com o fechamento do mês feito até o dia 10 (dez) do mês seguinte.`,
     "XI. O Capital do Próximo Salto só é devido com os 3 (três) critérios cumpridos por inteiro. Se o contrato for cancelado ou rescindido antes do fim dos 12 (doze) meses, por qualquer motivo, ou se qualquer critério deixar de ser cumprido, a CONTRATANTE não terá direito a nenhum valor do Capital, nem integral nem proporcional, e nenhuma quantia já paga será restituída a esse título.",
     "XII. O aporte será feito em até 30 (trinta) dias após o último encontro da turma, e deve ser aplicado pela CONTRATANTE no primeiro passo do ciclo seguinte, como a contratação de um vendedor, investimento em tráfego ou um agente de inteligência artificial.",

@@ -70,7 +70,7 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
     const db = supabase as any;
     const [r1, r0, enc, fech, acoes, negs, saltos, cob, proj, presTodas] = await Promise.all([
       rpc(ano), rpc(ano - 1),
-      db.from("alpha_encontros").select("mes, data_presencial, data_online, presente_presencial, presente_online, tarefas, ata").eq("project_id", projectId).eq("ano", ano),
+      db.from("alpha_encontros").select("mes, data_presencial, data_online, presente_presencial, presente_online, onlines_presente, tarefas, ata").eq("project_id", projectId).eq("ano", ano),
       // todos os anos: o ciclo de 12 meses de quem entrou no meio do ano cruza a virada
       db.from("alpha_fechamentos").select("ano, mes, fechado_em, observacao").eq("project_id", projectId),
       db.from("alpha_acoes").select("id, ano, origem, texto, responsavel, prazo, impacto_mensal, status, created_at").eq("project_id", projectId).eq("ano", ano).order("created_at", { ascending: false }),
@@ -78,7 +78,7 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
       db.from("alpha_saltos").select("ano, tipo, descricao, investimento_total, retorno_esperado, inicio").eq("project_id", projectId),
       db.rpc("alpha_capital", { p_project: projectId }),
       db.from("onboarding_projects").select("created_at, contract_start_date").eq("id", projectId).maybeSingle(),
-      db.from("alpha_encontros").select("ano, mes, presente_presencial").eq("project_id", projectId),
+      db.from("alpha_encontros").select("ano, mes, presente_presencial, presente_online, onlines_presente").eq("project_id", projectId),
     ]);
     const regs = enc.error ? [] : (enc.data as RegistroEncontro[]);
     setEncontros(regs);

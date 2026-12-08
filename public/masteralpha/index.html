@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>UNV Mastermind Alpha · Uma mesa de 60 empresários</title>
-<meta name="description" content="12 meses focados no lucro líquido da sua empresa. Um encontro presencial por mês, sistema próprio, participação de lucro a cada trimestre e uma mesa de negócios com exclusividade por segmento." />
+<meta name="description" content="12 meses focados no lucro líquido da sua empresa. Três imersões presenciais de dois dias, encontros online todo mês, sistema próprio, participação de lucro a cada trimestre e uma mesa de negócios com exclusividade por segmento." />
 <link rel="canonical" href="https://unvholdings.com.br/masteralpha/" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="UNV Mastermind Alpha" />
@@ -160,6 +160,8 @@ section > .wrap { position: relative; z-index: 1; }
 .legenda { margin-top: 16px; font-size: 14px; }
 @media (max-width: 900px) { .cal { grid-template-columns: repeat(3, minmax(0,1fr)); } }
 @media (max-width: 480px) { .cal { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.cal.cal3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+@media (max-width: 760px) { .cal.cal3 { grid-template-columns: minmax(0,1fr); } }
 
 /* dinheiro */
 .conta { margin-top: 30px; background: var(--paper); border: 1px solid var(--gold); border-radius: 3px; overflow: hidden; }
@@ -253,7 +255,7 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
     <div class="wrap">
       <div class="kicker">A promessa</div>
       <h1><em>Cresça 15% ou mais em 12 meses,</em> com um comercial que roda sem você.</h1>
-      <p class="lead">Um ano inteiro focado no lucro líquido da sua empresa. Um encontro presencial por mês, com o plano dentro do sistema, cobrança de verdade e uma mesa de empresários com exclusividade por segmento.</p>
+      <p class="lead">Um ano inteiro focado no lucro líquido da sua empresa. Três imersões presenciais de dois dias e encontros online todo mês, com o plano dentro do sistema, cobrança de verdade e uma mesa de empresários com exclusividade por segmento.</p>
       <div class="acoes">
         <a class="btn gold" href="#aplicar">Aplicar para uma cadeira</a>
         <small>A entrada é por aplicação. Cada empresa passa por uma conversa direta com o Fabrício.</small>
@@ -261,8 +263,8 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
       <div class="meta">
         <div><b>1</b><span>plano anual no sistema</span></div>
         <div><b>4</b><span>participações de lucro</span></div>
-        <div><b>12</b><span>sábados presenciais</span></div>
-        <div><b>12</b><span>encontros online</span></div>
+        <div><b>3</b><span>imersões presenciais</span></div>
+        <div><b>21</b><span>encontros online</span></div>
       </div>
     </div>
   </div>
@@ -289,18 +291,18 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
   <div class="corner-tl" aria-hidden="true"></div>
   <div class="wrap duas reveal">
     <div>
-      <div class="kicker">O encontro presencial</div>
-      <h2>Um encontro presencial <em>por mês.</em></h2>
-      <p class="lead" style="margin-top:18px">Decisão boa sai de onde existe confiança. Por isso o encontro é presencial, das 14h às 20h: trabalho de verdade, esporte e mesa farta.</p>
-      <p style="margin-top:14px">Quinze dias depois, um encontro online cobra o que cada um prometeu. Duas vezes por ano, o sábado vira um dia inteiro de GP de kart. E a cada dois meses o churrasco dá lugar ao Chef Alpha: um chef convidado, ou membros da turma, cozinhando para a mesa inteira, com degustação de pratos diferentes.</p>
+      <div class="kicker">As imersões presenciais</div>
+      <h2>Três imersões de dois dias. <em>Encontros online todo mês.</em></h2>
+      <p class="lead" style="margin-top:18px">Decisão boa sai de onde existe confiança. Por isso o ano tem três imersões presenciais, em março, junho e novembro, sempre de sexta a sábado: trabalho de verdade, mesa de negócios e o Chef Alpha na noite de sexta.</p>
+      <p style="margin-top:14px">Entre uma imersão e outra, a turma se encontra online duas vezes por mês, com aula, prestação de contas e hot seats. Na imersão de novembro, o sábado termina com o GP de kart.</p>
     </div>
-    <div class="roteiro" role="list" aria-label="Roteiro do sábado">
-      <div class="slot" role="listitem"><div class="h">14h00</div><div class="t">Chegada e café</div></div>
-      <div class="slot" role="listitem"><div class="h">14h15</div><div class="t">Aula ao vivo no sistema<span>e hot seat na sua célula de 10</span></div></div>
-      <div class="slot" role="listitem"><div class="h">16h00</div><div class="t">Vitrine Alpha<span>os membros da vez apresentam o seu negócio para a mesa</span></div></div>
-      <div class="slot" role="listitem"><div class="h">16h30</div><div class="t">Compromissos e rodada de pedidos<span>cada um sai com 3 compromissos e diz quem quer conhecer</span></div></div>
-      <div class="slot" role="listitem"><div class="h">17h00</div><div class="t">Esporte<span>beach tênis, vôlei, futebol</span></div></div>
-      <div class="slot" role="listitem"><div class="h">18h15</div><div class="t">Churrasco ou Chef Alpha<span>a cada dois meses, degustação preparada por um chef ou por membros da turma</span></div></div>
+    <div class="roteiro" role="list" aria-label="Roteiro da imersão">
+      <div class="slot" role="listitem"><div class="h">Sexta</div><div class="t">O plano na mesa<span>números na tela nas células, aula e hot seats</span></div></div>
+      <div class="slot" role="listitem"><div class="h">Sexta</div><div class="t">Vitrine Alpha<span>os membros da vez apresentam o seu negócio para a mesa</span></div></div>
+      <div class="slot" role="listitem"><div class="h">Sexta, noite</div><div class="t">Chef Alpha<span>degustação preparada por um chef ou por membros da turma</span></div></div>
+      <div class="slot" role="listitem"><div class="h">Sábado</div><div class="t">Mão na massa no sistema<span>o próximo trimestre montado ali mesmo</span></div></div>
+      <div class="slot" role="listitem"><div class="h">Sábado</div><div class="t">Compromissos e rodada de pedidos<span>cada um sai com os compromissos e diz quem quer conhecer</span></div></div>
+      <div class="slot" role="listitem"><div class="h">Sábado</div><div class="t">Esporte e churrasco<span>em novembro, o GP de kart</span></div></div>
     </div>
   </div>
 </section>
@@ -331,10 +333,10 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
     <div class="foto"><img src="chef.webp" width="1400" height="821" alt="Chef finalizando pratos de degustação" loading="lazy"></div>
     <div>
       <img class="marca-chef" src="chef-alpha.webp" width="600" height="417" alt="Chef Alpha">
-      <h2>A cada dois meses, <em>a mesa vira degustação.</em></h2>
-      <p class="lead" style="margin-top:18px">No lugar do churrasco, um chef convidado ou membros da própria turma cozinham para a mesa inteira. Pratos diferentes, servidos em degustação, para provar, comentar e descobrir junto.</p>
+      <h2>Em cada imersão, <em>a mesa vira degustação.</em></h2>
+      <p class="lead" style="margin-top:18px">Na noite de sexta de cada imersão, um chef convidado ou membros da própria turma cozinham para a mesa inteira. Pratos diferentes, servidos em degustação, para provar, comentar e descobrir junto.</p>
       <p style="margin-top:14px">Comer junto aproxima. É ali que a conversa de negócio vira relação, e a relação vira negócio.</p>
-      <div class="meses">Fevereiro · Abril · Junho · Agosto · Outubro · Dezembro</div>
+      <div class="meses">Março · Junho · Novembro</div>
     </div>
   </div>
 </section>
@@ -394,7 +396,7 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
     <div>
       <div class="kicker">Capital do Próximo Salto</div>
       <h2>Quem executa <em>ganha o próximo passo.</em></h2>
-      <p class="lead" style="margin-top:18px">No fim dos 12 meses do seu contrato, o Fabrício investe na empresa de quem executou o ano: mensalidades em dia, presença em pelo menos 10 dos 12 encontros e sistema alimentado.</p>
+      <p class="lead" style="margin-top:18px">No fim dos 12 meses do seu contrato, o Fabrício investe na empresa de quem executou o ano: mensalidades em dia, presença nas 3 imersões e em pelo menos 80% dos encontros online e sistema alimentado.</p>
       <p style="margin-top:14px">O investimento vai para o primeiro passo do ciclo seguinte: um vendedor novo, tráfego ou um agente de IA. Os detalhes são apresentados na conversa individual. O Alpha não paga presença. Paga execução.</p>
     </div>
   </div>
@@ -407,19 +409,19 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
     <h2>Tudo isso, <em>se fosse contratado separado.</em></h2>
     <div class="valor">
       <div>
-        <div class="vl-row"><span>12 encontros presenciais com o Fabrício</span><b>R$ 7.164</b></div>
-        <div class="vl-row"><span>12 encontros online de prestação de contas</span><b>R$ 3.000</b></div>
+        <div class="vl-row"><span>3 imersões presenciais de 2 dias com o Fabrício</span><b>R$ 3.582</b></div>
+        <div class="vl-row"><span>21 encontros online</span><b>R$ 5.250</b></div>
         <div class="vl-row"><span>3 conselhos individuais com o Fabrício</span><b>R$ 6.000</b></div>
         <div class="vl-row"><span>Sistema UNV Nexus Alpha, 12 meses</span><b>R$ 6.000</b></div>
         <div class="vl-row"><span>ERP Financeiro, 12 meses <em>bônus</em></span><b>R$ 3.600</b></div>
         <div class="vl-row"><span>CRM, 12 meses <em>bônus</em></span><b>R$ 4.800</b></div>
         <div class="vl-row"><span>Alpha IA: 3 processos de IA e o operador <em>bônus</em></span><b>R$ 15.000</b></div>
-        <div class="vl-row"><span>2 GPs de kart</span><b>R$ 358</b></div>
-        <p style="margin-top:14px;font-size:14px">Mais o Chef Alpha, os churrascos, o kit de boas-vindas, o cartão de membro e o Capital do Próximo Salto para quem executa o ano. Os bônus são entregues sem cobrança à parte.</p>
+        <div class="vl-row"><span>GP de kart</span><b>R$ 179</b></div>
+        <p style="margin-top:14px;font-size:14px">Mais o Chef Alpha em cada imersão, os churrascos, o kit de boas-vindas, o cartão de membro e o Capital do Próximo Salto para quem executa o ano. Os bônus são entregues sem cobrança à parte.</p>
       </div>
       <div class="vl-box">
         <div class="k">Separado, vale</div>
-        <div class="v">R$ 45.922</div>
+        <div class="v">R$ 44.411</div>
         <p>No Alpha, tudo isso cabe numa mensalidade bem menor. O investimento é apresentado na conversa individual com o Fabrício.</p>
         <a class="btn gold" href="#aplicar" style="margin-top:18px">Aplicar para uma cadeira</a>
       </div>
@@ -432,23 +434,14 @@ footer b { color: var(--navy); letter-spacing: .12em; text-transform: uppercase;
   <div class="corner-tl" aria-hidden="true"></div>
   <div class="wrap reveal">
     <div class="kicker">Calendário 2027</div>
-    <h2>Doze sábados <em>já fechados.</em></h2>
-    <p class="lead" style="margin-top:18px">Sempre aos sábados, das 14h às 20h. As datas fogem de feriado prolongado e de férias, para você bloquear a agenda do ano inteiro de uma vez.</p>
-    <div class="cal">
-      <div class="m key"><div class="mn">Janeiro</div><div class="dt">23</div><div class="te">Planejamento anual</div></div>
-      <div class="m chef"><div class="mn">Fevereiro · Chef Alpha</div><div class="dt">20</div><div class="te">Metas estruturadas</div></div>
-      <div class="m"><div class="mn">Março</div><div class="dt">13</div><div class="te">Margem e preço</div></div>
-      <div class="m chef"><div class="mn">Abril · Chef Alpha</div><div class="dt">03</div><div class="te">Despesas e caixa</div></div>
-      <div class="m kart"><div class="mn">Maio · GP de kart</div><div class="dt">15</div><div class="te">IA comercial</div></div>
-      <div class="m chef"><div class="mn">Junho · Chef Alpha</div><div class="dt">05</div><div class="te">Revisão do semestre</div></div>
-      <div class="m"><div class="mn">Julho</div><div class="dt">03</div><div class="te">Time e remuneração</div></div>
-      <div class="m chef"><div class="mn">Agosto · Chef Alpha</div><div class="dt">14</div><div class="te">Marketing e CAC</div></div>
-      <div class="m"><div class="mn">Setembro</div><div class="dt">11</div><div class="te">Ticket e recorrência</div></div>
-      <div class="m chef"><div class="mn">Outubro · Chef Alpha</div><div class="dt">02</div><div class="te">Processos e IA na operação</div></div>
-      <div class="m kart"><div class="mn">Novembro · GP de kart</div><div class="dt">06</div><div class="te">Orçamento do próximo ano</div></div>
-      <div class="m key chef"><div class="mn">Dezembro · Chef Alpha</div><div class="dt">04</div><div class="te">Fechamento do ano</div></div>
+    <h2>Três imersões <em>já fechadas.</em></h2>
+    <p class="lead" style="margin-top:18px">Sempre de sexta a sábado, longe de feriado prolongado e de férias, para você bloquear a agenda do ano de uma vez. Entre uma e outra, dois encontros online por mês.</p>
+    <div class="cal cal3">
+      <div class="m key chef"><div class="mn">Março · Imersão 1</div><div class="dt">12 e 13</div><div class="te">O ano no sistema: planejamento, metas e margem</div></div>
+      <div class="m chef"><div class="mn">Junho · Imersão 2</div><div class="dt">04 e 05</div><div class="te">Revisão do semestre e replanejamento</div></div>
+      <div class="m kart"><div class="mn">Novembro · Imersão 3</div><div class="dt">05 e 06</div><div class="te">Orçamento do próximo ano, com o GP de kart</div></div>
     </div>
-    <p class="legenda">Nos meses de GP, o encontro é o dia inteiro, a partir das 9h. Nos meses do Chef Alpha, o churrasco vira degustação. Quem entra no meio do ano tem 12 meses contados da entrada e não perde nada.</p>
+    <p class="legenda">Os encontros online começam em janeiro: dois por mês, um nos meses de imersão. Quem entra no meio do ano tem 12 meses contados da entrada e não perde nada.</p>
   </div>
 </section>
 
