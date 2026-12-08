@@ -47,7 +47,7 @@ const Briefing = ({ turmaId }: { turmaId: string }) => {
         <div className="mr-auto">
           <p className="text-xs font-bold uppercase tracking-widest text-white/60">Briefing do funil</p>
           <p className="text-lg font-extrabold">{dias.length} dias registrados · último: {rotulo(ultimo.data)}</p>
-          <p className="text-xs text-white/60">Atualizado uma vez por dia, no fim da tarde.</p>
+          <p className="text-xs text-white/60">Atualizado toda noite, por volta das 21h30.</p>
         </div>
         <div className="text-center"><p className="text-2xl font-extrabold text-emerald-300 tabular-nums">{certos}</p><p className="text-[11px] uppercase tracking-wide text-white/70">deram certo</p></div>
         <div className="text-center"><p className="text-2xl font-extrabold text-red-300 tabular-nums">{errados}</p><p className="text-[11px] uppercase tracking-wide text-white/70">deram errado</p></div>
