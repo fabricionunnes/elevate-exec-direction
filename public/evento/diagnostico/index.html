@@ -49,7 +49,7 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
 
 /* barra de progresso gamificada */
 .hud{ display:flex; align-items:center; gap:12px; margin-bottom:18px; }
-.trilha{ flex:1; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.trilha{ flex:1; display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
 .trilha i{ height:8px; border-radius:6px; background:rgba(255,255,255,.14); transition:background .3s; }
 .trilha i.ok{ background:var(--grad); } .trilha i.agora{ background:rgba(255,255,255,.45); }
 .cont{ font-family:"Bebas Neue",sans-serif; font-size:22px; color:#ffb3a6; letter-spacing:.04em; white-space:nowrap; }
@@ -67,13 +67,7 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
 .feed.on{ display:block; } .feed b{ color:#fff; }
 .prox{ display:none; margin-top:14px; } .prox.on{ display:flex; }
 
-/* cofre do resultado */
-.cofre{ position:relative; border-radius:20px; overflow:hidden; margin:6px 0 20px; }
-.borrado{ filter:blur(9px); pointer-events:none; user-select:none; background:#fff; color:var(--navy); padding:22px; }
-.borrado .n{ font-family:"Bebas Neue",sans-serif; font-size:92px; line-height:1; } .borrado p{ margin:4px 0; }
-.cadeado{ position:absolute; inset:0; display:grid; place-items:center; background:rgba(5,28,48,.35); }
-.cadeado span{ background:#fff; color:var(--navy); font-weight:800; border-radius:999px; padding:10px 18px; font-size:15px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
-.form{ background:#fff; color:var(--ink); border-radius:20px; padding:22px 20px 18px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
+.form{ background:#fff; color:var(--ink); border-radius:20px; padding:20px 18px 16px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
 .form h2{ font-size:30px; color:var(--navy); margin:0 0 4px; } .form .dica{ color:var(--mut); font-size:15px; margin:0 0 14px; }
 .campo{ margin-bottom:12px; } .campo label{ display:block; font-size:13px; font-weight:700; color:var(--navy); margin-bottom:6px; }
 .campo input{ font:inherit; font-size:16px; width:100%; padding:13px 14px; border:1.5px solid #c7d1dc; border-radius:10px; outline:none; }
@@ -118,16 +112,31 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
   <section class="tela on" id="t-ini">
     <span class="selo"><i></i>Raio-X Comercial</span>
     <h1>Qual é a <span class="r">nota</span> do comercial da sua empresa?</h1>
-    <p class="lead">Responda 5 perguntas de um clique. No final você recebe a nota de 0 a 100 e descobre <b>onde a sua empresa está deixando venda na mesa</b>.</p>
-    <div class="regras"><div><b>5</b><span>perguntas</span></div><div><b>60s</b><span>pra fazer</span></div><div><b>0 a 100</b><span>sua nota</span></div></div>
+    <p class="lead">Responda 6 perguntas rápidas, quase todas de um clique. No final você recebe a nota de 0 a 100 e descobre <b>onde a sua empresa está deixando venda na mesa</b>.</p>
+    <div class="regras"><div><b>6</b><span>perguntas</span></div><div><b>60s</b><span>pra fazer</span></div><div><b>0 a 100</b><span>sua nota</span></div></div>
     <button class="btn" id="comecar">Começar meu Raio-X</button>
     <span class="miuda">Feito pra dono de empresa. Ninguém do seu time vê suas respostas.</span>
     <div class="quem"><img src="/evento/fabricio-palestra.webp" alt="" width="52" height="52"><div><b>Criado por Fabrício Nunnes</b><span>CEO da UNV Holdings · mais de 600 empresas atendidas</span></div></div>
   </section>
 
+  <!-- 1. contato: o lead nasce aqui -->
+  <section class="tela" id="t-cont">
+    <div class="hud"><div class="trilha" id="trilha0"><i class="agora"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="cont">1/7</span></div>
+    <p class="nivel">Passo 1 · Pra quem é o Raio-X</p>
+    <h2 class="perg">Antes de começar, de quem é esse Raio-X?</h2>
+    <form class="form" id="f-contato" novalidate>
+      <div class="campo"><label for="nome">Seu nome</label><input id="nome" autocomplete="name" required></div>
+      <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
+      <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
+      <div class="erro" id="erro"></div>
+      <button class="btn" id="liberar">Começar as perguntas</button>
+      <span class="miuda">Seus dados ficam só com a UNV. Nada de spam.</span>
+    </form>
+  </section>
+
   <!-- 1 a 5. perguntas -->
   <section class="tela" id="t-perg">
-    <div class="hud"><div class="trilha" id="trilha"><i></i><i></i><i></i><i></i><i></i></div><span class="cont" id="cont">1/5</span></div>
+    <div class="hud"><div class="trilha" id="trilha"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="cont" id="cont">2/7</span></div>
     <p class="nivel" id="nivel"></p>
     <h2 class="perg" id="perg"></h2>
     <div class="opcs" id="opcs"></div>
@@ -135,23 +144,16 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
     <div class="prox" id="prox"><button class="btn" id="seguir">Próxima pergunta</button></div>
   </section>
 
-  <!-- 6. cofre: resultado travado até o contato -->
-  <section class="tela" id="t-cofre">
-    <span class="selo"><i></i>Seu Raio-X está pronto</span>
-    <h1 style="font-size:clamp(36px,8vw,52px)">Sua nota já foi <span class="r">calculada</span>.</h1>
-    <div class="cofre">
-      <div class="borrado"><small>SUA NOTA</small><div class="n">??</div><p>Vazamento 1: ••••••••••••••••</p><p>Vazamento 2: •••••••••••••</p><p>Quanto isso custa por mês: R$ ••••••</p></div>
-      <div class="cadeado"><span>Resultado bloqueado</span></div>
-    </div>
-    <form class="form" id="f-contato" novalidate>
-      <h2>Libere seu resultado</h2>
-      <p class="dica">Diga pra quem é o Raio-X e veja sua nota na hora.</p>
-      <div class="campo"><label for="nome">Seu nome</label><input id="nome" autocomplete="name" required></div>
-      <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
-      <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
-      <div class="erro" id="erro"></div>
-      <button class="btn" id="liberar">Ver minha nota</button>
-      <span class="miuda">Seus dados ficam só com a UNV. Nada de spam.</span>
+  <!-- 7. instagram -->
+  <section class="tela" id="t-insta">
+    <div class="hud"><div class="trilha"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="agora"></i></div><span class="cont">7/7</span></div>
+    <p class="nivel">Última · Sua vitrine</p>
+    <h2 class="perg">Qual o Instagram da sua empresa?</h2>
+    <form class="form" id="f-insta" novalidate>
+      <div class="campo"><label for="insta">Instagram</label><input id="insta" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@suaempresa"></div>
+      <div class="erro" id="erro-insta"></div>
+      <button class="btn" id="b-insta">Ver minha nota</button>
+      <button type="button" class="miuda" id="sem-insta" style="background:none;border:0;width:100%;cursor:pointer;text-decoration:underline;font:inherit;font-size:13.5px">Minha empresa não tem Instagram</button>
     </form>
   </section>
 
@@ -188,13 +190,22 @@ h1 .r{ background:linear-gradient(180deg,#ff5a4d,#E91D2D 55%,#CC572D); -webkit-b
 var M = window.MiniEvento; M.pixel();
 var u = M.utm(), AD = M.anuncio(), PR = M.promessa(), LEAD = M.leadSalvo();
 function $(id){ return document.getElementById(id); }
-function mostra(id){ ["t-ini","t-perg","t-cofre","t-anal","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0,0); } }
+function mostra(id){ ["t-ini","t-cont","t-perg","t-insta","t-anal","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){ window.scrollTo(0,0); } }
 
 M.api({ action:"visita", tipo:"captura_vista", slug:M.slug(), sessao:M.sessao(), lead_id:LEAD && LEAD.id, p:PR && PR.n, utm_source:u.utm_source, utm_content:u.utm_content, clique:u.fbclid ? 1 : 0 }).catch(function(){});
 
-/* perguntas: pts entra na nota (0 a 100 somando as 4 últimas); fb é o retorno na hora */
+/* medição: cada etapa vira uma linha no painel (aba Quiz), pra ver onde a pessoa para */
+function marca(etapa, resposta){
+  var l = M.leadSalvo();
+  M.api({ action:"quiz", etapa:etapa, resposta:resposta, slug:M.slug(), sessao:M.sessao(), lead_id:LEAD_ID || (l && l.id), p:PR && PR.n, utm_source:u.utm_source, utm_content:u.utm_content, clique:u.fbclid ? 1 : 0 }).catch(function(){});
+  M.eventoProprio("QuizRaioX", { etapa:etapa, promessa:PR && PR.n });
+}
+var LEAD_ID = null;
+marca("vista");
+
+/* perguntas: pts entra na nota (0 a 100 somando meta, dono e conversão); fb é o retorno na hora */
 var Q = [
- { k:"faturamento", nivel:"Pergunta 1 · O tamanho do jogo", t:"Quanto sua empresa fatura por mês?",
+ { k:"faturamento", nivel:"Pergunta 1 · O tamanho do jogo", t:"Qual a faixa de faturamento mensal da sua empresa?",
    o:[ ["ate_50","Até R$ 50 mil"], ["50_150","De R$ 50 a 150 mil"], ["150_500","De R$ 150 a 500 mil"], ["500_mais","Acima de R$ 500 mil"] ],
    fb:function(v){ return v === "ate_50" ? "<b>Anotado.</b> Nessa fase cada venda perdida pesa no caixa. Vamos ver onde ela escapa." : "<b>Anotado.</b> Nesse tamanho, um vazamento pequeno no comercial já vira dezenas de milhares por ano. Vamos achar o seu."; } },
  { k:"vendedores", nivel:"Pergunta 2 · Quem joga com você", t:"Quantas pessoas vendem na sua empresa hoje?",
@@ -214,8 +225,8 @@ var R = {}, i = 0, LETRAS = "ABCD";
 
 function pergunta(){
   var q = Q[i];
-  $("cont").textContent = (i + 1) + "/5";
-  [].forEach.call($("trilha").children, function(el, n){ el.className = n < i ? "ok" : n === i ? "agora" : ""; });
+  $("cont").textContent = (i + 2) + "/7";
+  [].forEach.call($("trilha").children, function(el, n){ el.className = n < i + 1 ? "ok" : n === i + 1 ? "agora" : ""; });
   $("nivel").textContent = q.nivel; $("perg").textContent = q.t;
   $("feed").className = "feed"; $("prox").className = "prox";
   var h = "";
@@ -228,31 +239,30 @@ function escolhe(n){
   R[q.k] = { v:o[0], pts:o.length === 3 ? o[1] : 0, txt:o[o.length - 1] };
   [].forEach.call($("opcs").children, function(b, m){ b.disabled = true; b.classList.add(m === n ? "esc" : "apaga"); });
   $("feed").innerHTML = q.fb(o[0]); $("feed").className = "feed on";
-  M.eventoProprio("QuizRaioX", { etapa:i + 1, promessa:PR && PR.n });
-  $("seguir").textContent = i < Q.length - 1 ? "Próxima pergunta" : "Ver meu resultado";
+  marca("p" + (i + 1), o[0]);
+  $("seguir").textContent = i < Q.length - 1 ? "Próxima pergunta" : "Última pergunta";
   setTimeout(function(){ $("prox").className = "prox on"; try { $("prox").scrollIntoView({ block:"nearest", behavior:"smooth" }); } catch(e){} }, 350);
 }
 $("seguir").addEventListener("click", function(){
   i++;
   if(i < Q.length) { pergunta(); try { window.scrollTo({ top:0, behavior:"smooth" }); } catch(e){} }
-  else { [].forEach.call($("trilha").children, function(el){ el.className = "ok"; }); mostra("t-cofre"); M.eventoProprio("QuizRaioX", { etapa:"cofre", promessa:PR && PR.n }); }
+  else { mostra("t-insta"); }
 });
-$("comecar").addEventListener("click", function(){ mostra("t-perg"); pergunta(); M.eventoProprio("QuizRaioX", { etapa:"inicio", promessa:PR && PR.n }); });
+$("comecar").addEventListener("click", function(){ mostra("t-cont"); marca("inicio"); });
 
-function nota(){ return (R.meta ? R.meta.pts : 0) + (R.dono ? R.dono.pts : 0) + (R.conversao ? R.conversao.pts : 0); }
-function nota100(){ return Math.round(nota()); }
+function nota100(){ return (R.meta ? R.meta.pts : 0) + (R.dono ? R.dono.pts : 0) + (R.conversao ? R.conversao.pts : 0); }
 
-/* contato */
+/* passo 1: contato. O lead nasce aqui, antes das perguntas, pra não perder quem parar no meio */
 function mTel(v){ var d = v.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"").slice(0,11); if(d.length <= 2) return d; if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2); if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6); return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7); }
 $("telefone").addEventListener("input", function(){ this.value = mTel(this.value); });
-if(LEAD){ if(LEAD.nome) $("nome").value = LEAD.nome; if(LEAD.telefone) $("telefone").value = LEAD.telefone; if(LEAD.email) $("email").value = LEAD.email; }
+var SALVO = M.leadSalvo();
+if(SALVO){ if(SALVO.nome) $("nome").value = SALVO.nome; if(SALVO.telefone) $("telefone").value = SALVO.telefone; if(SALVO.email) $("email").value = SALVO.email; }
 var ERROS = { nome:"Digite seu nome.", email_invalido:"Confira o e-mail.", telefone_invalido:"Confira o WhatsApp com DDD." };
 function resumo(){
-  var n = nota100();
-  return "Quiz Raio-X Comercial: nota " + n + "/100. Meta: " + (R.meta ? R.meta.txt : "-") + ". Sem o dono: " + (R.dono ? R.dono.txt : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao.txt : "-") + ".";
+  return "Quiz Raio-X Comercial: nota " + nota100() + "/100. Meta: " + (R.meta ? R.meta.txt : "-") + ". Sem o dono: " + (R.dono ? R.dono.txt : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao.txt : "-") + ".";
 }
 function corpo(extra){
-  var c = { action:"lead", slug:M.slug(), sessao:M.sessao(), p:PR && PR.n, nome:$("nome").value, telefone:$("telefone").value, email:$("email").value };
+  var c = { action:"lead", origem:"quiz", slug:M.slug(), sessao:M.sessao(), p:PR && PR.n, nome:$("nome").value, telefone:$("telefone").value, email:$("email").value };
   var rs = M.rastro(); for(var k0 in rs) c[k0] = rs[k0];
   for(var k in u) c[k] = u[k]; for(var k2 in AD) c[k2] = AD[k2]; for(var k3 in extra) c[k3] = extra[k3];
   return c;
@@ -261,17 +271,31 @@ $("f-contato").addEventListener("submit", function(ev){
   ev.preventDefault(); $("erro").textContent = "";
   if(!$("nome").value.trim()){ $("erro").textContent = ERROS.nome; return; }
   if($("telefone").value.replace(/\D/g,"").length < 10){ $("erro").textContent = ERROS.telefone_invalido; return; }
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("email").value.trim())){ $("erro").textContent = ERROS.email_invalido; return; }
-  var b = $("liberar"); b.disabled = true; b.textContent = "Liberando...";
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test($("email").value.trim())){ $("erro").textContent = ERROS.email_invalido; return; }
+  var b = $("liberar"); b.disabled = true; b.textContent = "Um instante...";
   M.api(corpo({})).then(function(d){
+    LEAD_ID = d.lead_id;
     M.salvaLead({ id:d.lead_id, nome:$("nome").value, telefone:$("telefone").value, email:$("email").value });
     M.eventoProprio("InscricaoMiniEvento", { passo:1, promessa:PR && PR.n, origem:"quiz" });
     if(d.novo && d.lead_id) M.evento("Lead", { content_name:"Mini-evento", promessa:PR && PR.n }, { eventID: d.lead_id + ":Lead" });
-    /* respostas no lead (segue mesmo se essa gravação falhar) */
-    M.api(corpo({ faturamento:R.faturamento && R.faturamento.v, vendedores:R.vendedores && R.vendedores.v, desafio:resumo() })).catch(function(){});
-    analisa();
-  }).catch(function(e){ $("erro").textContent = ERROS[e.code] || "Não deu certo agora. Tente de novo em instantes."; b.disabled = false; b.textContent = "Ver minha nota"; });
+    marca("contato");
+    mostra("t-perg"); pergunta();
+  }).catch(function(e){ $("erro").textContent = ERROS[e.code] || "Não deu certo agora. Tente de novo em instantes."; b.disabled = false; b.textContent = "Começar as perguntas"; });
 });
+
+/* última: Instagram, e aí grava tudo no lead e mostra o resultado */
+function fechar(insta){
+  marca("instagram", insta || "-");
+  M.api(corpo({ faturamento:R.faturamento && R.faturamento.v, vendedores:R.vendedores && R.vendedores.v, instagram:insta || "", quiz:resumo() })).catch(function(){});
+  analisa();
+}
+$("f-insta").addEventListener("submit", function(ev){
+  ev.preventDefault(); $("erro-insta").textContent = "";
+  var v = $("insta").value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@+/, "").split(/[\/?#\s]/)[0];
+  if(!/^[A-Za-z0-9._]{1,30}$/.test(v)){ $("erro-insta").textContent = "Digite o @ do Instagram, por exemplo @suaempresa."; return; }
+  $("b-insta").disabled = true; fechar("@" + v.toLowerCase());
+});
+$("sem-insta").addEventListener("click", function(){ fechar(""); });
 
 /* suspense e resultado */
 function analisa(){
@@ -308,7 +332,8 @@ function resultado(){
   else { var g = fat * 0.2; txt = "Sem medir a conversão, não dá pra saber quanto escapa entre o orçamento e o fechamento. Se fosse só 1 venda a cada 5, na sua faixa de faturamento isso seria perto de<span class=\"grande\">" + brl(g) + " por mês</span>Em 12 meses: <b>" + brl(g * 12) + "</b>. É uma simulação: quinta você calcula com o seu número real."; }
   $("res-conta").innerHTML = txt;
   $("ir-evento").href = M.seguir("/evento/");
-  M.eventoProprio("QuizRaioX", { etapa:"resultado", nota:n, promessa:PR && PR.n });
+  $("ir-evento").addEventListener("click", function(){ marca("clique_vaga"); });
+  marca("resultado", String(n));
   mostra("t-res");
 }
 })();
