@@ -7,6 +7,9 @@
 //
 // action=turma     dados públicos da turma (data, local, preço; vagas restantes só com menos de 10 sobrando)
 // action=lead      formulário da página de captura: cria/atualiza o lead em "Novo lead" (1º passo: contato; 2º: respostas)
+// action=quiz      { slug, sessao, etapa, resposta?, lead_id? } página /evento/diagnostico (Raio-X, 08/12/2026): uma linha por etapa
+//                  e sessão em miniev_eventos (tipo quiz_etapa), pra medir em qual pergunta a pessoa para; Instagram e faturamento
+//                  já vão pro lead na hora
 // action=visita    registra a visita à captura ou à página de venda (uma por sessão e por tipo), ligada ao lead quando há
 // action=checkout  cria/atualiza o lead, gera o Pix no Asaas e o link de cartão no Mercado Pago da Yasmim,
 //                  e leva o lead pra "Checkout iniciado"
@@ -182,6 +185,40 @@ async function turma(sb: SB, body: Record<string, unknown>) {
   return json({ turma: publica(t, await pagos(sb, t.id)) });
 }
 
+/** Instagram digitado pela pessoa: aceita @perfil, perfil ou link do perfil; devolve "@perfil" ou "". */
+function arroba(v: unknown) {
+  const m = so(v, 200).trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@+/, "").split(/[/?#\s]/)[0];
+  return /^[A-Za-z0-9._]{1,30}$/.test(m || "") ? "@" + m.toLowerCase() : "";
+}
+
+/** Quiz Raio-X (/evento/diagnostico, 08/12/2026, Fabrício: "tem que ter um lugar pra eu medir onde no formulário, em qual
+ *  pergunta ele para de responder"). Uma linha por etapa e sessão; responder de novo a mesma etapa só troca a resposta. */
+const ETAPAS_QUIZ = new Set(["vista", "inicio", "contato", "p1", "p2", "p3", "p4", "p5", "instagram", "resultado", "clique_vaga"]);
+async function quizEtapa(sb: SB, body: Record<string, unknown>, agente: string) {
+  if (!agente || ROBO.test(agente)) return json({ ok: true });
+  if (/^(meta|facebook|instagram|fb|ig)$/i.test(so(body.utm_source, 80)) && !body.clique) return json({ ok: true });
+  const etapa = so(body.etapa, 20);
+  if (!ETAPAS_QUIZ.has(etapa)) return json({ ok: false }, 400);
+  const t = await turmaPorSlug(sb, body.slug);
+  if (!t) return json({ ok: false });
+  const sessao = so(body.sessao, 60);
+  if (!sessao) return json({ ok: false });
+  const leadId = uuidOk(body.lead_id) ? String(body.lead_id) : null;
+  const resposta = so(body.resposta, 200) || null;
+  const dados = { etapa, resposta, p: so(body.p, 4) || null, utm_content: limpo(body.utm_content) || null };
+  const { data: ja } = await sb.from("miniev_eventos").select("id").eq("turma_id", t.id).eq("tipo", "quiz_etapa").eq("sessao", sessao).eq("dados->>etapa", etapa).limit(1);
+  if (ja?.length) await sb.from("miniev_eventos").update({ dados, ...(leadId ? { lead_id: leadId } : {}) }).eq("id", ja[0].id);
+  else await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "quiz_etapa", sessao, lead_id: leadId, dados });
+  // o que a pessoa já respondeu fica no lead mesmo se ela parar no meio
+  if (leadId && (etapa === "p1" || etapa === "instagram")) {
+    const upd: Record<string, unknown> = {};
+    if (etapa === "p1" && FAIXAS[so(body.resposta, 20)]) upd.estimated_revenue = FAIXAS[so(body.resposta, 20)].min || null;
+    if (etapa === "instagram" && arroba(body.resposta)) upd.instagram = arroba(body.resposta);
+    if (Object.keys(upd).length) await sb.from("crm_leads").update(upd).eq("id", leadId).eq("pipeline_id", PIPELINE);
+  }
+  return json({ ok: true });
+}
+
 async function visita(sb: SB, body: Record<string, unknown>, agente: string) {
   if (!agente || ROBO.test(agente)) return json({ ok: true });
   // revisão de anúncio do Meta abre o link com as marcações do anúncio mas sem o identificador de clique: não é visita de gente
@@ -270,6 +307,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
   const t = await turmaPorSlug(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
   const a = { nome: so(body.nome, 120), telefone: digitos(body.telefone), email: so(body.email, 160).toLowerCase(), desafio: so(body.desafio, 800) };
+  const instagram = arroba(body.instagram), quiz = so(body.quiz, 800);
   if (a.nome.length < 2) return json({ error: "nome" }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(a.email)) return json({ error: "email_invalido" }, 400);
   const k = chaveTel(a.telefone);
@@ -278,17 +316,17 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
   const phone = a.telefone.replace(/^55(?=\d{10,11}$)/, "");
   const r = rastreio(body);
   const p = so(body.p, 4);
-  const respostas = faixa || vend || a.desafio
-    ? [`RESPOSTAS DO FORMULÁRIO (${quando()})`, faixa ? `Faturamento mensal: ${faixa.rotulo}` : "", vend ? `Vendedores: ${vend}` : "", a.desafio ? `Maior desafio comercial: ${a.desafio}` : ""].filter(Boolean).join("\n")
+  const respostas = faixa || vend || a.desafio || quiz
+    ? [`RESPOSTAS DO FORMULÁRIO (${quando()})`, faixa ? `Faturamento mensal: ${faixa.rotulo}` : "", vend ? `Vendedores: ${vend}` : "", a.desafio ? `Maior desafio comercial: ${a.desafio}` : "", quiz ? quiz : "", instagram ? `Instagram: ${instagram}` : ""].filter(Boolean).join("\n")
     : "";
   let l = await acharLead(sb, k, a.email);
   let novo = false;
   if (!l) {
     const nota = [`INSCRIÇÃO NO MINI-EVENTO pelo site (${quando()}) · ${t.nome}${p ? ` · promessa ${p}` : ""}`, respostas].filter(Boolean).join("\n\n");
     const { data: criado, error } = await sb.from("crm_leads").insert({
-      name: a.nome, phone, email: a.email, pipeline_id: PIPELINE, stage_id: respostas ? ETAPA.completo : ETAPA.novo, origin_id: ORIGEM, origin: "Site /evento/inscricao",
+      name: a.nome, phone, email: a.email, pipeline_id: PIPELINE, stage_id: respostas ? ETAPA.completo : ETAPA.novo, origin_id: ORIGEM, origin: so(body.origem, 20) === "quiz" ? "Site /evento/diagnostico (quiz)" : "Site /evento/inscricao",
       opportunity_value: t.preco_cents / 100, entered_pipeline_at: new Date().toISOString(), notes: nota,
-      main_pain: a.desafio || null, estimated_revenue: faixa?.min || null,
+      main_pain: a.desafio || null, estimated_revenue: faixa?.min || null, instagram: instagram || null,
       utm_source: r.utm_source || "site", utm_medium: r.utm_medium, utm_campaign: r.utm_campaign || "mini-evento", utm_content: r.utm_content, utm_term: r.utm_term,
       fbclid: r.fbclid, ad_name: r.utm_content, adset_name: r.utm_term, campaign_name: r.utm_campaign,
       meta_ad_id: r.meta_ad_id, meta_adset_id: r.meta_adset_id, meta_campaign_id: r.meta_campaign_id,
@@ -299,13 +337,14 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
     await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content } });
     await leadNoMeta(l.id, body, req);
     if (qualificado(faixa, so(body.vendedores, 20))) await qualificadoNoMeta(sb, l.id, body, req);
-    await avisarFabricio(sb, [`Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
+    await avisarFabricio(sb, [so(body.origem, 20) === "quiz" ? `Lead novo no mini-evento (quiz Raio-X)` : `Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
       respostas ? "\n" + respostas.split("\n").slice(1).join("\n") : "", `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
   } else if (respostas || a.nome) {
     const upd: Record<string, unknown> = { name: a.nome, email: a.email };
     if (respostas) upd.notes = l.notes ? `${respostas}\n\n${l.notes}` : respostas;
     if (a.desafio) upd.main_pain = a.desafio;
     if (faixa) upd.estimated_revenue = faixa.min || null;
+    if (instagram) upd.instagram = instagram;
     // 2º passo preenchido: sai de "Novo lead" e vai pra "Formulário completo" (quem já avançou não volta)
     const completou = !!respostas && l.stage_id === ETAPA.novo;
     if (completou) upd.stage_id = ETAPA.completo;
@@ -1192,6 +1231,7 @@ Deno.serve(async (req) => {
       case "turma": return await turma(sb, body);
       case "lead": return await lead(sb, body, req);
       case "visita": return await visita(sb, body, req.headers.get("user-agent") || "");
+      case "quiz": return await quizEtapa(sb, body, req.headers.get("user-agent") || "");
       case "checkout": return await checkout(sb, body, req);
       case "status": return await status(sb, body);
       case "preparo_abrir": return await preparoAbrir(sb, body);
