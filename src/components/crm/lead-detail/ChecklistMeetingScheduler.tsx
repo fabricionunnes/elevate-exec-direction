@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { notifyCrmActivityViaWhatsApp } from "@/lib/crm/notifyActivityWhatsApp";
 import { getPublicBaseUrl } from "@/lib/publicDomain";
 import { moveLeadByMeeting } from "./moveLeadByMeeting";
 import { Button } from "@/components/ui/button";
@@ -347,19 +346,7 @@ export function ChecklistMeetingScheduler({
           google_calendar_user_id: selectedStaffUserId || null,
         } as any);
 
-        // Send WhatsApp notification to responsible staff
-        const responsibleId = selectedStaff?.id || staffData?.id;
-        if (responsibleId) {
-          notifyCrmActivityViaWhatsApp({
-            staffId: responsibleId,
-            leadId,
-            leadName,
-            activityTitle: meetingTitle,
-            activityType: "meeting",
-            scheduledAt: startDateTimeISO,
-          });
-        }
-
+        // Aviso no WhatsApp sai na hora agendada (crm-activity-notifications), não no agendamento.
         const { data: insertedActivity } = await supabase
           .from("crm_activities")
           .select("id")
