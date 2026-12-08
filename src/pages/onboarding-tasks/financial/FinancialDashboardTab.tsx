@@ -252,7 +252,8 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
           const inicioMes = `${monthStr}-01`;
           const [{ data: cobAntigas }, { data: fatAntigas }] = await Promise.all([
             supabase.from("company_recurring_charges").select("company_id").in("company_id", candidatos).lt("created_at", inicioMes),
-            supabase.from("company_invoices").select("company_id").in("company_id", candidatos).lt("due_date", inicioMes),
+            // fatura cancelada não prova que já era cliente (08/12/2026: Brasil Importex com parcelas lançadas no ano errado e canceladas)
+            supabase.from("company_invoices").select("company_id").in("company_id", candidatos).lt("due_date", inicioMes).neq("status", "cancelled"),
           ]);
           const jaEraCliente = new Set([...(cobAntigas || []), ...(fatAntigas || [])].map((r: any) => r.company_id));
           jaEraCliente.forEach((cid) => addedByCompany.delete(cid));
