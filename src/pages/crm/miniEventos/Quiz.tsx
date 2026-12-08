@@ -11,7 +11,7 @@ interface Ev { sessao: string; lead_id: string | null; em: string; dados: { etap
 interface Lead { id: string; name: string; phone: string | null; instagram: string | null }
 
 const ETAPAS: [string, string][] = [
-  ["vista", "Abriu a página"], ["inicio", "Clicou em começar"], ["contato", "Deixou o contato (lead no CRM)"],
+  ["vista", "Abriu a página"], ["contato", "Deixou o contato (lead no CRM)"],
   ["p1", "1. Faixa de faturamento"], ["p2", "2. Quantos vendem"], ["p3", "3. Sabe se bate a meta"], ["p4", "4. Vendas sem o dono"],
   ["p5", "5. Conversão de propostas"], ["instagram", "6. Instagram"], ["resultado", "Viu a nota"], ["clique_vaga", "Clicou em \"Quero minha vaga\""],
 ];
