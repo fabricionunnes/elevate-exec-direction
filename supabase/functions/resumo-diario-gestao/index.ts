@@ -494,6 +494,17 @@ async function processCompany(
   return { processed: true, has_data: !!metrics?.hasToday, sent_to: live ? "grupo_gestao" : "fabricio_preview", ok };
 }
 
+// Cliente com menos de 15 dias de UNV não recebe o resumo nem a cobrança de indicadores (Fabrício, 08/12/2026:
+// "só pode ser iniciada quando a empresa fizer 15 dias com a gente, antes disso não faz sentido"; a Brasil Importex
+// foi cobrada no primeiro dia). Conta do início do contrato; sem ele, do cadastro da empresa.
+const CARENCIA_DIAS = 15;
+function diasDeCasa(c: { contract_start_date?: string | null; created_at?: string | null }): number {
+  const ini = String(c.contract_start_date || c.created_at || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) return CARENCIA_DIAS;
+  return Math.floor((Date.parse(brToday() + "T12:00:00Z") - Date.parse(ini + "T12:00:00Z")) / 86400000);
+}
+const carenciaMsg = (c: any) => `cliente com ${diasDeCasa(c)} dias de UNV: o resumo começa com ${CARENCIA_DIAS}`;
+
 const json = (b: any, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 
@@ -554,7 +565,7 @@ Deno.serve(async (req) => {
     const dateBR = brToday();
     const holiday = isBrazilHoliday(dateBR);
 
-    let companyQuery = supabase.from("onboarding_companies").select("id, name").eq("status", "active");
+    let companyQuery = supabase.from("onboarding_companies").select("id, name, contract_start_date, created_at").eq("status", "active");
     if (body.companyId) companyQuery = companyQuery.eq("id", body.companyId);
     const { data: companies } = await companyQuery;
 
@@ -578,6 +589,7 @@ Deno.serve(async (req) => {
       const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
       if (!bearer || bearer !== Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")) return json({ ok: false, error: "não autorizado" }, 401);
       if (!planilhaCos.has(c.id)) return json({ ok: true, mode: "apos_planilha", skipped: "planilha diária desligada" });
+      if (diasDeCasa(c) < CARENCIA_DIAS) return json({ ok: true, mode: "apos_planilha", skipped: carenciaMsg(c) });
       if (!s.enabled) return json({ ok: true, mode: "apos_planilha", skipped: "resumo desligado no painel" });
       if (s.morning) return json({ ok: true, mode: "apos_planilha", skipped: "resumo matinal: sai amanhã cedo" });
       if (!group) return json({ ok: true, mode: "apos_planilha", skipped: "sem grupo de gestão" });
@@ -600,6 +612,7 @@ Deno.serve(async (req) => {
         const s = cfg.get(c.id) || defCfg();
         if (!s.enabled) continue;
         if (!dueAgora(s.sendTime)) continue;
+        if (diasDeCasa(c) < CARENCIA_DIAS) { results.push({ company: c.name, skipped: carenciaMsg(c) }); continue; }
         const okDay = s.morning ? (dow >= 1 && dow <= 6) : (dow >= 1 && dow <= 5);
         if (!okDay) { results.push({ company: c.name, skipped: "fora do dia da semana", morning: s.morning, dow }); continue; }
         if (already.has(c.id)) { results.push({ company: c.name, skipped: "já enviado hoje" }); continue; }
@@ -628,6 +641,7 @@ Deno.serve(async (req) => {
     for (const c of (companies || [])) {
       const s = cfg.get(c.id) || defCfg();
       if (!s.enabled) { results.push({ company: c.name, skipped: "desligada no painel" }); continue; }
+      if (live && diasDeCasa(c) < CARENCIA_DIAS) { results.push({ company: c.name, skipped: carenciaMsg(c) }); continue; }
       if (forceMorning !== s.morning) { results.push({ company: c.name, skipped: forceMorning ? "não é matinal" : "matinal próprio" }); continue; }
       const group = gestaoGroups.get(c.id);
       if (!group) { results.push({ company: c.name, skipped: "sem grupo de gestão" }); continue; }
