@@ -678,11 +678,11 @@ export const productDetails: Record<string, ProductDetail> = {
     color: "bg-amber-500",
     price: "R$ 1.500",
     priceType: "/mês",
-    description: "12 meses focados no lucro líquido da empresa: um encontro presencial por mês, sistema próprio e mesa de negócios.",
+    description: "12 meses focados no lucro líquido da empresa: 3 imersões presenciais de 2 dias, encontros online todo mês, sistema próprio e mesa de negócios.",
     deliverables: [
-      "12 encontros presenciais mensais aos sábados, das 14h às 20h, em local informado pela CONTRATADA, conforme o calendário da turma",
-      "12 encontros online mensais de prestação de contas",
-      "2 GPs de kart no ano, em dia inteiro com almoço, no lugar de 2 encontros presenciais",
+      "3 imersões presenciais de 2 dias (sexta e sábado), em local informado pela CONTRATADA, conforme o calendário da turma",
+      "2 encontros online por mês (1 nos meses de imersão), com aula, prestação de contas e hot seats",
+      "Chef Alpha em cada imersão e um GP de kart no ano, dentro de uma das imersões",
       "3 conselhos individuais de 45 minutos com Fabrício Nunes, nos meses 1, 6 e 11",
       "Acesso ao sistema UNV Nexus Alpha durante a vigência",
       "Mesa de negócios: células, rodada de pedidos, um a um mensal, Vitrine Alpha e placar de negócios",
@@ -721,7 +721,7 @@ export const productDetails: Record<string, ProductDetail> = {
     notFor: [
       "Quem fatura menos de R$ 100 mil por mês",
       "Quem não vai alimentar o sistema",
-      "Quem não pode estar em um encontro presencial por mês"
+      "Quem não pode estar nas 3 imersões presenciais do ano"
     ]
   },
   // Descontinuado: fora do site, mantido só pelo histórico interno (ver discontinuedProductIds).

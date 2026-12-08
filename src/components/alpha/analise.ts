@@ -20,7 +20,7 @@ export type ExtrasAlpha = {
   inicio: string | null;
   /** Fechamentos, presenças e saltos de todos os anos: o ciclo de 12 meses de quem entra no meio do ano cruza dois anos. */
   fechamentosTodos: (Fechamento & { ano: number })[];
-  presencasTodas: { ano: number; mes: number; presente_presencial: boolean | null }[];
+  presencasTodas: { ano: number; mes: number; presente_presencial: boolean | null; presente_online?: boolean | null; onlines_presente?: number | null }[];
   saltos: (Salto & { ano: number })[];
 };
 export const EXTRAS_VAZIO: ExtrasAlpha = { fechamentos: [], acoes: [], negocios: [], cobrancas: null, pronto: false, inicio: null, fechamentosTodos: [], presencasTodas: [], saltos: [] };
@@ -188,7 +188,8 @@ export function saude(d: DadosAlpha, r: Resumo, x: ExtrasAlpha, hoje = new Date(
 
 /* ---------- Capital do Próximo Salto ---------- */
 export const CAPITAL_VALOR = 6000;
-export const PRESENCA_MINIMA = 10;
+export const PRESENCA_MINIMA_ONLINE = 0.8; // 80% dos encontros online do ciclo; os presenciais são todos obrigatórios
+const MESES_IMERSAO = [3, 6, 11];
 export type Criterio = { k: string; nome: string; ok: boolean; risco: boolean; feito: string; regra: string };
 /** Os três critérios contados nos 12 meses do contrato do membro, não no ano do calendário. */
 export function criteriosCapital(x: ExtrasAlpha, hoje = new Date()): { criterios: Criterio[]; estado: "garantido" | "caminho" | "risco" | "fora"; ciclo: Ciclo } {
@@ -204,14 +205,19 @@ export function criteriosCapital(x: ExtrasAlpha, hoje = new Date()): { criterios
   const passados = sit.filter((s) => s !== "futuro").length;
   const noPrazo = sit.filter((s) => s === "fechado").length;
   const perdidos = sit.filter((s) => s === "atrasado" || s === "fechado_fora").length;
-  const doCiclo = x.presencasTodas.filter((p) => p.presente_presencial != null && mesDoCiclo(ciclo, p.ano, p.mes) > 0);
-  const presencas = doCiclo.filter((p) => p.presente_presencial === true).length;
-  const faltas = doCiclo.filter((p) => p.presente_presencial === false).length;
-  const faltasPossiveis = 12 - PRESENCA_MINIMA;
+  // Presença (08/12/2026): as 3 imersões presenciais e pelo menos 80% dos encontros online do ciclo.
+  const doCiclo = x.presencasTodas.filter((p) => mesDoCiclo(ciclo, p.ano, p.mes) > 0);
+  const faltasPresencial = doCiclo.filter((p) => MESES_IMERSAO.includes(p.mes) && p.presente_presencial === false).length;
+  const presencasPresencial = doCiclo.filter((p) => MESES_IMERSAO.includes(p.mes) && p.presente_presencial === true).length;
+  const onlineTotal = ciclo.meses.reduce((t, c) => t + (MESES_IMERSAO.includes(c.mes) ? 1 : 2), 0);
+  const onlineFeitos = doCiclo.reduce((t, p) => t + (p.onlines_presente ?? (p.presente_online ? 1 : 0)), 0);
+  const onlinePassados = ciclo.meses.filter((c) => c.n < ciclo.mesAtual).reduce((t, c) => t + (MESES_IMERSAO.includes(c.mes) ? 1 : 2), 0);
+  const onlineFaltas = Math.max(0, onlinePassados - onlineFeitos);
+  const onlineFaltasPossiveis = Math.floor(onlineTotal * (1 - PRESENCA_MINIMA_ONLINE));
   const atr = x.cobrancas?.atrasadas ?? 0;
   const criterios: Criterio[] = [
     { k: "mensalidades", nome: "Mensalidades em dia", ok: atr === 0, risco: false, feito: atr === 0 ? `${x.cobrancas?.pagas ?? 0} pagas, nenhuma em atraso` : `${atr} em atraso`, regra: "As 12 mensalidades do contrato pagas em dia." },
-    { k: "presenca", nome: "Presença nos encontros", ok: faltas <= faltasPossiveis, risco: faltas === faltasPossiveis, feito: `${presencas} presenças, ${faltas} falta${faltas === 1 ? "" : "s"}`, regra: `Pelo menos ${PRESENCA_MINIMA} dos 12 encontros presenciais do seu ciclo.` },
+    { k: "presenca", nome: "Presença nos encontros", ok: faltasPresencial === 0 && onlineFaltas <= onlineFaltasPossiveis, risco: onlineFaltas === onlineFaltasPossiveis, feito: `${presencasPresencial} imersões, ${onlineFeitos} de ${onlineTotal} online`, regra: `As 3 imersões presenciais e pelo menos ${Math.ceil(onlineTotal * PRESENCA_MINIMA_ONLINE)} dos ${onlineTotal} encontros online do seu ciclo.` },
     { k: "sistema", nome: "Sistema alimentado", ok: perdidos === 0, risco: sit.some((s) => s === "aberto"), feito: `${noPrazo} de ${passados} meses fechados no prazo`, regra: "Cada mês do ciclo fechado no sistema até o dia 10 do mês seguinte." },
   ];
   const todos = criterios.every((c) => c.ok);

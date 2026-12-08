@@ -7,11 +7,11 @@ import { Panel, Tabela } from "@/components/painel-controle/ui";
 import { brl, fp } from "@/components/painel-controle/fmt";
 import type { DadosAlpha, Compromisso } from "./tipos";
 import { MESES_NOME, lucroReal, lucroPlano, despesaTotalReal, despesaTotalPlano, planoDoMes } from "./tipos";
-import { ENCONTROS, NOME_ABA, situacao, dataDoEncontro, rotuloDataEncontro, type Aba } from "./encontros";
+import { ENCONTROS, NOME_ABA, situacao, dataDoEncontro, rotuloDataEncontro, ehPresencial, onlinesDoMes, type Aba } from "./encontros";
 
 export type RegistroEncontro = {
   mes: number; data_presencial: string | null; data_online: string | null; presente_presencial: boolean | null;
-  presente_online: boolean | null; tarefas: Record<string, boolean>; ata: string | null;
+  presente_online: boolean | null; onlines_presente?: number | null; tarefas: Record<string, boolean>; ata: string | null;
 };
 
 export function EncontroMes({ d, mes, projectId, registro, onVoltar, irPara, onSalvo }: {
@@ -34,7 +34,7 @@ export function EncontroMes({ d, mes, projectId, registro, onVoltar, irPara, onS
     setReg(novo);
     const { error } = await db.from("alpha_encontros").upsert({
       project_id: projectId, ano: d.ano, mes, data_presencial: novo.data_presencial, data_online: novo.data_online,
-      presente_presencial: novo.presente_presencial, presente_online: novo.presente_online, tarefas: novo.tarefas,
+      presente_presencial: novo.presente_presencial, presente_online: novo.presente_online, onlines_presente: novo.onlines_presente ?? null, tarefas: novo.tarefas,
       ata: novo.ata, updated_at: new Date().toISOString(),
     });
     if (error) { toast.error(`Não salvou: ${error.message}`); return; }
@@ -114,11 +114,11 @@ export function EncontroMes({ d, mes, projectId, registro, onVoltar, irPara, onS
       </div>
 
       <div className="grid r2">
-        <Panel titulo="A aula do encontro" sub={`presencial das 14h às 20h${e.mes === 5 || e.mes === 11 ? " (neste mês, dia inteiro com o GP de kart)" : ""}`}>
+        <Panel titulo={ehPresencial(e.mes) ? "A imersão presencial" : "Os encontros online do mês"} sub={ehPresencial(e.mes) ? `2 dias, sexta e sábado, com o Chef Alpha na sexta à noite${e.mes === 11 ? " e o GP de kart no sábado" : ""}, mais 1 encontro online no mês` : "2 encontros online neste mês, com o tema abaixo"}>
           <div className="al-aula">
             {e.aula.map((b) => (
               <div key={b.hora + b.titulo} className="al-bloco">
-                <span className="h">{b.hora}</span>
+                <span className="h">{ehPresencial(e.mes) ? b.hora : ""}</span>
                 <div><b>{b.titulo}</b><p>{b.texto}</p></div>
               </div>
             ))}
@@ -131,10 +131,13 @@ export function EncontroMes({ d, mes, projectId, registro, onVoltar, irPara, onS
           <div className="sub">{e.ferramenta}</div>
           <div className="lbl" style={{ margin: "14px 0 6px" }}>Datas e presença</div>
           <div className="al-form" style={{ gridTemplateColumns: "1fr 1fr" }}>
-            <label>Presencial<input className="al-in" type="date" value={reg.data_presencial ?? dataCal ?? ""} onChange={(x) => salvar({ data_presencial: x.target.value || null })} /></label>
+            {ehPresencial(e.mes) && <label>Imersão (1º dia)<input className="al-in" type="date" value={reg.data_presencial ?? dataCal ?? ""} onChange={(x) => salvar({ data_presencial: x.target.value || null })} /></label>}
             <label>Online<input className="al-in" type="date" value={reg.data_online ?? ""} onChange={(x) => salvar({ data_online: x.target.value || null })} /></label>
-            <label className="al-chk"><input type="checkbox" checked={!!reg.presente_presencial} onChange={(x) => salvar({ presente_presencial: x.target.checked })} /> Esteve no presencial</label>
-            <label className="al-chk"><input type="checkbox" checked={!!reg.presente_online} onChange={(x) => salvar({ presente_online: x.target.checked })} /> Esteve no online</label>
+            {ehPresencial(e.mes) && <label className="al-chk"><input type="checkbox" checked={!!reg.presente_presencial} onChange={(x) => salvar({ presente_presencial: x.target.checked })} /> Esteve na imersão</label>}
+            <label>Encontros online de que participou<select className="al-in" value={reg.onlines_presente ?? (reg.presente_online ? 1 : "")} onChange={(x) => { const v = x.target.value === "" ? null : Number(x.target.value); salvar({ onlines_presente: v, presente_online: v == null ? null : v > 0 }); }}>
+              <option value="">Ainda não marcado</option>
+              {Array.from({ length: onlinesDoMes(e.mes) + 1 }, (_, k) => <option key={k} value={k}>{k} de {onlinesDoMes(e.mes)}</option>)}
+            </select></label>
           </div>
         </Panel>
       </div>
