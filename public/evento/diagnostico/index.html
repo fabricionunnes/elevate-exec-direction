@@ -62,16 +62,16 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .caixa.perde b{ color:var(--verm); animation:treme .45s; } .caixa.ganha b{ color:var(--verde); animation:pop .45s; }
 .delta{ position:absolute; right:0; top:100%; font-family:"Bebas Neue",sans-serif; font-size:24px; white-space:nowrap; animation:voa 1.4s ease forwards; pointer-events:none; }
 .palco{ max-width:520px; margin:0 auto; padding:18px 14px 40px; }
-.notif{ background:#fff; color:var(--ink); border-radius:18px; padding:13px 15px 15px; box-shadow:0 20px 50px rgba(0,0,0,.4); animation:desce .45s cubic-bezier(.2,.9,.3,1.2) both; }
+.notif{ background:#fff; color:var(--ink); border-radius:18px; padding:13px 15px 15px; box-shadow:0 20px 50px rgba(0,0,0,.4); animation:desce .3s cubic-bezier(.2,.9,.3,1.2) both; }
 .notif .app{ display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:#6b7c8d; text-transform:uppercase; letter-spacing:.06em; }
 .notif .app i{ width:22px; height:22px; border-radius:6px; display:grid; place-items:center; font-style:normal; color:#fff; font-size:12px; }
 .notif .app span{ margin-left:auto; font-weight:700; text-transform:none; letter-spacing:0; }
 .notif p{ margin:8px 0 0; font-size:17.5px; line-height:1.4; color:#14283a; }
 .notif p b{ color:var(--navy); }
-.pergunta{ margin:16px 2px 10px; font-weight:800; font-size:15px; color:#cfdae6; animation:entra .3s .25s both; }
+.pergunta{ margin:16px 2px 10px; font-weight:800; font-size:15px; color:#cfdae6; animation:entra .25s .03s both; }
 .ops{ display:grid; gap:9px; }
 .op{ display:block; width:100%; text-align:left; background:rgba(255,255,255,.08); color:#fff; border:1.5px solid rgba(255,255,255,.2); border-radius:14px; padding:15px 16px; font:inherit; font-size:16.5px; font-weight:800; cursor:pointer; animation:entra .3s both; transition:transform .12s, background .2s; }
-.op:nth-child(1){ animation-delay:.35s } .op:nth-child(2){ animation-delay:.42s } .op:nth-child(3){ animation-delay:.49s } .op:nth-child(4){ animation-delay:.56s }
+.op:nth-child(1){ animation-delay:.06s } .op:nth-child(2){ animation-delay:.1s } .op:nth-child(3){ animation-delay:.14s } .op:nth-child(4){ animation-delay:.18s }
 .op:active{ transform:scale(.97); }
 .op.esc{ background:#fff; color:var(--navy); border-color:#fff; }
 .ops.foi .op:not(.esc){ opacity:.25; animation:none; }
@@ -82,7 +82,7 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .efeito.ruim .v{ color:var(--verm); } .efeito.bom .v{ color:var(--verde); }
 .efeito p{ margin:0; font-size:15.5px; line-height:1.35; color:#eef3f7; font-weight:600; }
 .segue{ display:block; margin:14px auto 0; background:none; border:0; color:#9fb3c8; font:inherit; font-size:14px; font-weight:700; text-decoration:underline; cursor:pointer; }
-.texto{ display:flex; gap:8px; animation:entra .3s .35s both; } .texto input{ flex:1; min-width:0; font:inherit; font-size:16px; padding:14px; border-radius:14px; border:0; outline:none; }
+.texto{ display:flex; gap:8px; animation:entra .25s .08s both; } .texto input{ flex:1; min-width:0; font:inherit; font-size:16px; padding:14px; border-radius:14px; border:0; outline:none; }
 .texto button{ flex:0 0 auto; border:0; border-radius:14px; padding:0 18px; background:var(--grad); color:#fff; font-family:"Bebas Neue",sans-serif; font-size:22px; cursor:pointer; }
 .pular{ display:block; margin:10px auto 0; background:none; border:0; color:#b9c8d6; font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; }
 .titulo-jogo{ font-family:"Bebas Neue",sans-serif; font-size:clamp(32px,9vw,42px); line-height:1; margin:6px 0 6px; animation:entra .3s both; }
@@ -118,6 +118,10 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .ingresso b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:44px; line-height:1; white-space:nowrap; }
 .ingresso .lugar{ border-left:1px solid rgba(255,255,255,.2); padding-left:14px; min-width:0; }
 .ingresso .lugar span{ display:block; font-weight:800; font-size:14.5px; line-height:1.3; }
+.mesa .borr{ filter:blur(9px); user-select:none; }
+.zap{ margin:16px 0 14px; padding:14px; border-radius:14px; background:#eafaf1; border:1px solid #9fe3bf; color:#1d3b2c; font-size:15.5px; line-height:1.45; text-align:left; }
+.zap b{ color:#0f6b3d; }
+.zapbtn{ background:#1faa59 !important; box-shadow:0 12px 30px rgba(31,170,89,.35); }
 </style>
 </head>
 <body>
@@ -154,17 +158,12 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
   <!-- 3. resultado -->
   <section class="tela" id="t-res"><div class="revela">
     <div class="mesa" id="mesa">
-      <small>Ficou na mesa neste mês</small>
-      <span class="grande" id="r-mesa">R$ 0</span>
-      <span class="ano" id="r-ano"></span>
-      <div class="linha">
-        <div><small>Caixa possível</small><b id="r-ini"></b></div>
-        <div><small>Seu caixa no fim</small><b id="r-fim"></b></div>
-      </div>
-      <span class="nivel" id="r-nivel"></span>
+      <small>Seu resultado está pronto</small>
+      <span class="grande borr" id="r-mesa">R$ 00.000</span>
+      <span class="ano">ficaram na mesa no seu mês</span>
+      <div class="zap"><b>Acabamos de te mandar uma mensagem no WhatsApp.</b> É só responder que a gente te manda o resultado completo do seu teste: quanto ficou na mesa e por onde o dinheiro saiu.</div>
+      <a class="btn zapbtn" id="ir-zap" href="https://wa.me/5531994622556?text=Quero%20o%20resultado%20do%20meu%20teste" target="_blank" rel="noopener">Abrir o WhatsApp</a>
     </div>
-    <div class="bloco"><h3 id="r-tit">Por onde o dinheiro saiu</h3><ul class="saidas" id="r-saidas"></ul>
-      <p class="aviso">Simulação feita com as suas decisões. No evento você faz a conta com os números reais da sua empresa.</p></div>
     <div class="convite">
       <h3>Quinta você fecha essas portas, com o seu número na mesa</h3>
       <p>Evento presencial com o Fabrício Nunnes, só pra donos de empresa. Você chega com o seu jogo e sai com o plano do seu comercial montado.</p>
@@ -249,7 +248,7 @@ function escolhe(ops){
     var box = el('<div class="ops"></div>'), foi = false;
     ops.forEach(function(o){
       var b = el('<button type="button" class="op"></button>'); b.textContent = o[1];
-      b.addEventListener("click", function(){ if(foi) return; foi = true; b.classList.add("esc"); box.classList.add("foi"); vibra(15); setTimeout(function(){ resolve(o); }, 250); });
+      b.addEventListener("click", function(){ if(foi) return; foi = true; b.classList.add("esc"); box.classList.add("foi"); vibra(15); setTimeout(function(){ resolve(o); }, 110); });
       box.appendChild(b);
     });
     palco.appendChild(box);
@@ -270,7 +269,12 @@ function efeito(pct, texto, rotulo){
   palco.appendChild(box); try { box.scrollIntoView({ behavior:"smooth", block:"end" }); } catch(e){}
   mexeCaixa(v);
   if(v < 0 && rotulo) SAIDAS.push([rotulo, -v, texto]);
-  return espera(2300);
+  // segue sozinho rápido; um toque na tela pula na hora
+  return new Promise(function(ok){
+    var feito = false;
+    function vai(){ if(feito) return; feito = true; palco.removeEventListener("click", vai); ok(); }
+    setTimeout(vai, 1300); setTimeout(function(){ palco.addEventListener("click", vai); }, 150);
+  });
 }
 
 function jogo(){
@@ -353,29 +357,24 @@ function resumo(){
   return "Jogo Um dia na sua empresa: ficou na mesa " + brl(perdido()) + "/mês; nota " + nota() + "/100. Meta: " + (R.meta ? R.meta[1] : "-") + ". Orçamento sem retorno: " + (R.followup ? R.followup[1] : "-") + ". Sem o dono: " + (R.dono ? R.dono[1] : "-") + ". Desconto de 15%: " + (R.desconto ? R.desconto[1] : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao[1] : "-") + ".";
 }
 function fimDoDia(){
-  M.api(corpo({ faturamento:R.faturamento && R.faturamento[0], vendedores:R.vendedores && R.vendedores[0], instagram:R.insta || "", quiz:resumo() })).catch(function(){});
+  M.api(corpo({ faturamento:R.faturamento && R.faturamento[0], vendedores:R.vendedores && R.vendedores[0], instagram:R.insta || "", quiz:resumo(), resultado:pacote() })).catch(function(){});
   limpa(); relogio("23:59", "Fim do dia");
   palco.appendChild(el('<div class="virada"><b>Fim do dia.</b><span>Fechando o caixa do mês...</span></div>'));
-  return espera(1900).then(resultado);
+  return espera(1100).then(resultado);
+}
+function pacote(){
+  var agrup = {}; SAIDAS.forEach(function(x){ agrup[x[0]] = (agrup[x[0]] || 0) + x[1]; });
+  var itens = Object.keys(agrup).map(function(k){ return [k, agrup[k]]; }).sort(function(a, b){ return b[1] - a[1]; });
+  var n = nota();
+  return { perda:perdido(), itens:itens, nota:n, nivel:n < 50 ? "Comercial no improviso" : n < 75 ? "Comercial em construção" : "Comercial estruturado" };
 }
 function resultado(){
   mostra("t-res");
-  var perda = perdido(), n = nota();
-  anima($("r-mesa"), 0, perda);
-  $("r-ano").textContent = "Em 12 meses: " + brl(perda * 12);
-  $("r-ini").textContent = brl(FAT); $("r-fim").textContent = brl(CAIXA);
-  var nv = n < 50 ? ["Comercial no improviso", "#e0262f"] : n < 75 ? ["Comercial em construção", "#d98e00"] : ["Comercial estruturado", "#1a9e62"];
-  $("r-nivel").textContent = nv[0]; $("r-nivel").style.background = nv[1];
-  var cores = ["#E91D2D","#ffc83d","#22c77a","#082B48","#ff8f7a"];
-  for(var c = 0; c < 24; c++){ var e = document.createElement("i"); e.className = "confete"; e.style.left = Math.random() * 100 + "%"; e.style.background = cores[c % 5]; e.style.animationDelay = Math.random() * .5 + "s"; $("mesa").appendChild(e); }
+  $("r-mesa").textContent = brl(perdido() || 38900);
   vibra([30, 60, 30]);
-  var agrup = {}; SAIDAS.forEach(function(s){ agrup[s[0]] = (agrup[s[0]] || 0) + s[1]; });
-  var lista = Object.keys(agrup).map(function(k){ return [k, agrup[k]]; }).sort(function(a, b){ return b[1] - a[1]; });
-  if(!lista.length){ $("r-tit").textContent = "Seu dia foi limpo"; $("r-saidas").innerHTML = '<li><b>R$ 0</b><span><em>Nenhuma porta aberta</em>Seu comercial é acima da média. O próximo salto vem de escala com método.</span></li>'; }
-  else $("r-saidas").innerHTML = lista.map(function(s, i){ return '<li style="animation-delay:' + (i * .1) + 's"><b>-' + brl(s[1]) + '</b><span><em>' + M.esc(s[0]) + '</em>por mês</span></li>'; }).join("");
   $("ir-evento").href = M.seguir("/evento/checkout/");
   $("ir-evento").addEventListener("click", function(){ marca("clique_vaga"); });
-  marca("resultado", String(n));
+  marca("resultado", String(nota()));
 }
 });
 </script>
