@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { addBusinessDays, ensureBusinessDay } from "@/lib/businessDays";
-import { notifyCrmActivityViaWhatsApp } from "@/lib/crm/notifyActivityWhatsApp";
 import type { Json } from "@/integrations/supabase/types";
 interface StageAction {
   id: string;
@@ -125,20 +124,7 @@ export async function createStageActivities(
       return;
     }
 
-    // Send WhatsApp notifications for each activity to the responsible staff
-    if (staffId && leadData) {
-      for (const activity of activities) {
-        notifyCrmActivityViaWhatsApp({
-          staffId: activity.responsible_staff_id || staffId,
-          leadId,
-          leadName: leadData.name || "Lead",
-          activityTitle: activity.title,
-          activityType: activity.type,
-          scheduledAt: activity.scheduled_at,
-        });
-      }
-    }
-
+    // Aviso no WhatsApp sai na hora agendada (crm-activity-notifications), não no agendamento.
     // Create notification for the responsible staff member
     if (staffId && leadData && stageData) {
       const activityCount = actions.length;
