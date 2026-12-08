@@ -12,6 +12,7 @@
 //      substitui o anterior. NUNCA passa por cima de lançamento manual nem mexe em indicador que já vem
 //      de integração (ex.: Atendimentos da Trilobit, sincronizado do CRM da T-Novas);
 //   4. vendedor que ainda não existe na empresa é cadastrado.
+//   5. mensagem de gente da equipe UNV (consultor, gestão) é ignorada: não é vendedor do cliente.
 // Log em grupo_relatorio_log (uma linha por mensagem), estado em grupo_relatorio_estado.
 // Corpo: { dry?: true, company_id?: uuid, desde?: ISO } — dry só mostra o que lançaria.
 import { createClient } from "@supabase/supabase-js";
@@ -69,6 +70,16 @@ Deno.serve(async (req) => {
   const grupos: any[] = await gr.json();
   if (!grupos.length) return json({ ok: true, grupos: 0 });
 
+  // Equipe UNV (consultor, gestão) posta relatório e fechamento do mês nos grupos: NUNCA é vendedor do cliente
+  // (Fabrício, 08/12/2026: a consultora Natállia virou "vendedora" em 8 empresas e o fechamento do mês
+  // entrou como venda de um dia só). Casa pelos 8 últimos dígitos do telefone (com ou sem o 9) e pelo nome completo.
+  const { data: equipe } = await supabase.from("onboarding_staff").select("name, phone");
+  const fim8 = (t: unknown) => { const d = String(t ?? "").split("@")[0].replace(/\D/g, ""); return d.length >= 10 ? d.slice(-8) : ""; };
+  const fonesEquipe = new Set((equipe || []).map((s: any) => fim8(s.phone)).filter(Boolean));
+  const nomesEquipe = new Set((equipe || []).map((s: any) => norm(s.name)).filter((n: string) => n.includes(" ")));
+  const daEquipe = (fone: unknown, ...nomes: unknown[]) =>
+    (!!fim8(fone) && fonesEquipe.has(fim8(fone))) || nomes.some((n) => nomesEquipe.has(norm(n)));
+
   const { data: estados } = await supabase.from("grupo_relatorio_estado").select("group_jid, ultimo_ts").in("group_jid", grupos.map((g) => g.group_jid));
   const ultimoDe = new Map((estados || []).map((e: any) => [e.group_jid, e.ultimo_ts]));
   const padrao = body?.desde || new Date(Date.now() - 2 * 86400000).toISOString(); // 1ª leitura: 2 dias
@@ -85,7 +96,8 @@ Deno.serve(async (req) => {
     if (!msgs.length) continue;
     const candidatas = msgs.filter((m) => {
       const t = String(m.message_text || "");
-      return t.length >= 25 && /\d/.test(t) && PARECE_RELATORIO.test(t) && !/^\(áudio\)/i.test(t.trim());
+      return t.length >= 25 && /\d/.test(t) && PARECE_RELATORIO.test(t) && !/^\(áudio\)/i.test(t.trim()) &&
+        !daEquipe(m.sender_jid, m.sender_name);
     });
 
     let cortou = false;
@@ -124,6 +136,10 @@ Deno.serve(async (req) => {
         }
         // vendedor: nome igual, depois primeiro nome único; senão cadastra
         const pessoa = String(r.pessoa || m.sender_name || "").trim().slice(0, 80) || "Equipe";
+        if (daEquipe(null, pessoa)) {
+          if (!dry) await supabase.from("grupo_relatorio_log").upsert({ group_jid: g.group_jid, company_id: g.company_id, message_id: m.message_id, vendedor: pessoa, data_ref: dataOk, ignorado: "pessoa da equipe UNV" }, { onConflict: "message_id" });
+          continue;
+        }
         const np = norm(pessoa), p1 = np.split(" ")[0];
         let sp: any = vend.find((v) => norm(v.name) === np) || null;
         if (!sp) { const porPrimeiro = vend.filter((v) => norm(v.name).split(" ")[0] === p1); if (porPrimeiro.length === 1) sp = porPrimeiro[0]; }
