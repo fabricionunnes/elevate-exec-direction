@@ -37,8 +37,6 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .marca{ display:flex; align-items:center; gap:12px; margin-bottom:16px; }
 .marca img{ width:48px; height:48px; border-radius:50%; object-fit:cover; object-position:50% 12%; border:2px solid #E91D2D; }
 .marca b{ display:block; font-size:15px; } .marca span{ font-size:13px; color:#9fb3c8; }
-.capa{ border-radius:18px; overflow:hidden; position:relative; height:150px; background:#0b2a45 url(/evento/fabricio-palestra.webp) center 22%/cover; margin-bottom:-28px; }
-.capa:after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg,transparent 30%,rgba(5,28,48,.92)); }
 .cartao{ position:relative; background:#fff; color:var(--ink); border-radius:18px; padding:20px 18px 16px; box-shadow:0 30px 70px rgba(0,0,0,.45); }
 .cartao h1{ font-size:clamp(30px,8vw,40px); color:var(--navy); margin:0 0 6px; line-height:1; }
 .cartao p.d{ color:var(--mut); font-size:15.5px; margin:0 0 14px; }
@@ -57,7 +55,7 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .hud .av i{ position:absolute; right:0; bottom:1px; width:11px; height:11px; border-radius:50%; background:var(--verde); border:2px solid #051c30; }
 .hud .quem{ flex:1; min-width:0; } .hud .quem b{ display:block; font-size:15px; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .hud .quem span{ font-size:12px; color:#8fe0b5; }
 .placar{ display:flex; gap:6px; }
-.pl{ position:relative; text-align:center; background:rgba(255,255,255,.07); border:1px solid var(--fio); border-radius:12px; padding:5px 6px 4px; min-width:54px; }
+.pl{ position:relative; text-align:center; background:rgba(255,255,255,.07); border:1px solid var(--fio); border-radius:12px; padding:5px 6px 4px; min-width:66px; }
 .pl small{ display:block; font-size:9px; font-weight:800; letter-spacing:.08em; color:#9fb3c8; text-transform:uppercase; white-space:nowrap; }
 .pl b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:24px; line-height:1; }
 .pl.pts b{ color:var(--ouro); } .pl.vaz b{ color:#ff5a4d; }
@@ -126,6 +124,42 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .ingresso .lugar span{ display:block; font-weight:800; font-size:14.5px; line-height:1.3; }
 .convite .dados{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
 .convite .dados span{ background:#eef2f6; color:var(--navy); border-radius:999px; padding:6px 12px; font-weight:800; font-size:13.5px; }
+/* relatório trancado na abertura */
+.trancado{ position:relative; background:linear-gradient(160deg,#0d3457,#061f36); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:14px 16px 40px; margin-bottom:-26px; overflow:hidden; }
+.trancado:after{ content:""; position:absolute; left:0; right:0; top:-40%; height:40%; background:linear-gradient(180deg,transparent,rgba(120,220,255,.22),transparent); animation:varre 2.6s linear infinite; }
+@keyframes varre{ to{ top:110%; } }
+.trancado .tt{ display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800; letter-spacing:.12em; color:#9fb3c8; }
+.trancado .cad{ display:inline-flex; align-items:center; gap:6px; background:rgba(233,29,45,.18); color:#ffb3a8; border:1px solid rgba(255,90,77,.5); border-radius:999px; padding:4px 10px; letter-spacing:.06em; }
+.trancado .cad:before{ content:""; width:9px; height:9px; border:2px solid currentColor; border-radius:2px; }
+.trancado .tg{ display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:8px; margin-top:12px; }
+.trancado .tg div{ background:rgba(255,255,255,.06); border-radius:12px; padding:8px 10px; }
+.trancado small{ display:block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#8aa0b6; }
+.trancado b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:30px; line-height:1.05; color:#fff; filter:blur(7px); user-select:none; }
+.trancado b.r{ color:#ff8f7a; }
+.trancado .orgs{ display:flex; gap:6px; margin-top:10px; }
+.trancado .orgs span{ flex:1; text-align:center; font-size:11px; font-weight:800; color:#cfdae6; background:rgba(255,255,255,.06); border-radius:8px; padding:6px 2px; }
+/* scanner da conversa */
+.scan{ position:sticky; top:61px; z-index:4; padding:10px 12px; background:rgba(5,28,48,.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--fio); overflow:hidden; }
+.orgs5{ position:relative; display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.org{ text-align:center; border-radius:12px; padding:7px 2px 6px; background:rgba(255,255,255,.05); border:1px dashed rgba(255,255,255,.22); transition:background .3s,border-color .3s; }
+.org i{ display:grid; place-items:center; width:26px; height:26px; margin:0 auto 3px; border-radius:50%; font-style:normal; font-family:"Bebas Neue",sans-serif; font-size:18px; background:rgba(255,255,255,.1); color:#9fb3c8; }
+.org span{ display:block; font-size:10.5px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#b9c8d6; }
+.org.lendo{ border-style:solid; border-color:#5fd3ff; background:rgba(95,211,255,.12); animation:pulsa .5s ease infinite alternate; }
+@keyframes pulsa{ to{ box-shadow:0 0 18px rgba(95,211,255,.55); } }
+.org.ok{ border-style:solid; border-color:rgba(34,199,122,.7); background:rgba(34,199,122,.14); } .org.ok i{ background:var(--verde); color:#051c30; }
+.org.ruim{ border-style:solid; border-color:rgba(255,90,77,.8); background:rgba(255,74,61,.16); animation:treme .45s ease; } .org.ruim i{ background:#ff5a4d; color:#fff; }
+.feixe{ position:absolute; top:0; bottom:0; width:40%; left:-40%; background:linear-gradient(90deg,transparent,rgba(95,211,255,.35),transparent); pointer-events:none; }
+.feixe.vai{ animation:feixe .9s ease-in-out; }
+@keyframes feixe{ to{ left:100%; } }
+.scan .mesa{ display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:12.5px; font-weight:800; color:#b9c8d6; }
+.scan .mesa b{ font-family:"Bebas Neue",sans-serif; font-size:24px; color:#ff8f7a; filter:blur(6px); transition:filter .8s; }
+.scan .mesa b.ve{ filter:none; }
+.chute{ margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.chute div{ border-radius:14px; padding:12px 14px; background:rgba(255,255,255,.07); border:1px solid var(--fio); }
+.chute div.achou{ background:rgba(233,29,45,.16); border-color:rgba(255,90,77,.55); }
+.chute small{ display:block; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:#9fb3c8; }
+.chute b{ display:block; font-family:"Bebas Neue",sans-serif; font-size:28px; line-height:1.05; color:#fff; } .chute .achou b{ color:#ff8f7a; }
+.res-orgs{ margin-top:16px; }
 </style>
 </head>
 <body>
@@ -134,10 +168,14 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
   <!-- 1. contato -->
   <section class="tela on" id="t-form"><div class="formtela">
     <div class="marca"><img src="/evento/fabricio-palestra.webp" alt="" width="48" height="48" fetchpriority="high"><div><b>Fabrício Nunnes</b><span>UNV Holdings · mais de 600 empresas atendidas</span></div></div>
-    <div class="capa"></div>
+    <div class="trancado" aria-hidden="true">
+      <div class="tt"><span>RAIO-X COMERCIAL</span><span class="cad">Bloqueado</span></div>
+      <div class="tg"><div><small>Nota</small><b>47</b></div><div><small>Vazamentos</small><b>3</b></div><div><small>Na mesa / mês</small><b class="r">R$ 38.900</b></div></div>
+      <div class="orgs"><span>Meta</span><span>Time</span><span>Dono</span><span>Proposta</span><span>Vitrine</span></div>
+    </div>
     <form class="cartao" id="f-contato" novalidate>
-      <h1>Descubra onde sua empresa está perdendo venda</h1>
-      <p class="d">Receba o Raio-X Comercial da sua empresa: a nota do seu comercial e quanto está ficando na mesa todo mês.</p>
+      <h1>Tem dinheiro vazando do seu comercial</h1>
+      <p class="d">Em 2 minutos o Raio-X mostra onde está o vazamento e quanto ele custa por mês. Pra onde eu mando o seu?</p>
       <div class="campo"><label for="nome">Nome</label><input id="nome" autocomplete="name" required></div>
       <div class="campo"><label for="telefone">WhatsApp com DDD</label><input id="telefone" inputmode="tel" autocomplete="tel" placeholder="(31) 99999-9999" required></div>
       <div class="campo"><label for="email">E-mail</label><input id="email" type="email" autocomplete="email" required></div>
@@ -155,8 +193,18 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
       <div class="placar">
         <div class="pl pts" id="pl-pts"><small>Pontos</small><b id="v-pts">0</b></div>
         <div class="pl vaz" id="pl-vaz"><small>Vazamentos</small><b id="v-vaz">0</b></div>
-        <div class="pl mesa" id="pl-mesa"><small>R$ na mesa</small><b id="v-mesa">00.000</b></div>
       </div>
+    </div>
+    <div class="scan">
+      <div class="orgs5">
+        <div class="org" id="o-meta"><i>?</i><span>Meta</span></div>
+        <div class="org" id="o-time"><i>?</i><span>Time</span></div>
+        <div class="org" id="o-dono"><i>?</i><span>Dono</span></div>
+        <div class="org" id="o-prop"><i>?</i><span>Proposta</span></div>
+        <div class="org" id="o-vit"><i>?</i><span>Vitrine</span></div>
+        <div class="feixe" id="feixe"></div>
+      </div>
+      <div class="mesa"><span>Vazando por mês</span><b id="v-mesa">R$ 00.000</b></div>
     </div>
     <div class="chat" id="chat"></div>
   </div>
@@ -174,8 +222,9 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
         <div class="medidor"><div class="ponteiro" id="ponteiro"></div></div>
         <div class="escala"><span>0</span><span>50</span><span>100</span></div>
       </div>
+      <div class="orgs5 res-orgs" id="res-orgs"></div>
       <div class="bloco"><h3 id="res-tit">Vazamentos encontrados</h3><ul class="vaz" id="res-vaz"></ul></div>
-      <div class="bloco"><h3>Quanto fica na mesa</h3><div class="conta" id="res-conta"></div></div>
+      <div class="bloco"><h3>Quanto fica na mesa</h3><div class="conta" id="res-conta"></div><div class="chute" id="res-chute"></div></div>
       <div class="convite">
         <h3>Quinta você conserta isso com o seu número na mesa</h3>
         <p>Evento presencial com o Fabrício Nunnes, só pra donos de empresa. Você chega com o seu Raio-X e sai com o plano do seu comercial montado.</p>
@@ -239,7 +288,8 @@ $("f-contato").addEventListener("submit", function(ev){
 });
 
 /* motor da conversa */
-var chat = $("chat"), PTS = 0, VAZ = 0, MESA = 0, R = {};
+var chat = $("chat"), PTS = 0, VAZ = 0, R = {};
+var MEIO = { ate_50:35000, "50_150":100000, "150_500":300000, "500_mais":700000 };
 function rola(){ try { window.scrollTo({ top:document.body.scrollHeight, behavior:"smooth" }); } catch(e){ window.scrollTo(0, document.body.scrollHeight); } }
 function bolha(html, quem){ var d = document.createElement("div"); d.className = "msg " + (quem || "bot"); d.innerHTML = html; chat.appendChild(d); rola(); return d; }
 function bot(html, ms){
@@ -259,7 +309,16 @@ function pontos(n){ if(!n) return; var de = PTS; PTS += n; conta($("v-pts"), de,
 function vazamento(texto){
   VAZ++; $("v-vaz").textContent = VAZ; bate($("pl-vaz"), "bate"); voa($("pl-vaz"), "+1", "#ff5a4d"); vibra([40, 40, 40]);
   evento("alerta", "Vazamento detectado", texto);
-  MESA += 7000 + Math.round(Math.random() * 9000); $("v-mesa").textContent = (MESA / 1000).toFixed(3); bate($("pl-mesa"), "bate");
+}
+var ESTADO = {};
+function escaneia(id, bom, titulo, texto){
+  var o = $(id); o.classList.add("lendo"); $("feixe").classList.remove("vai"); void $("feixe").offsetWidth; $("feixe").classList.add("vai");
+  $("status").textContent = "escaneando...";
+  return espera(1000).then(function(){
+    o.classList.remove("lendo"); o.classList.add(bom ? "ok" : "ruim"); o.querySelector("i").textContent = bom ? "OK" : "!";
+    $("status").textContent = "online"; ESTADO[id] = bom;
+    if(bom) conquista(titulo); else vazamento(texto);
+  });
 }
 function conquista(texto){ evento("conquista", "Conquista desbloqueada", texto); vibra(30); }
 
@@ -298,61 +357,61 @@ function instagram(){
 /* a conversa */
 function roteiro(){
   var n = NOME ? ", " + M.esc(NOME) : "";
+  var dia = new Date().getDate();
   bot("Recebi" + n + ". Aqui é o Fabrício.", 600)
-  .then(function(){ return bot("Antes de te mandar o seu Raio-X, deixa eu achar uma coisa: <b>onde a sua empresa está deixando dinheiro na mesa</b>. Fica de olho no placar ali em cima."); })
-  .then(function(){ return bot("Pra começar, quanto a sua empresa fatura por mês, mais ou menos?"); })
+  .then(function(){ return bot("Antes de liberar o seu Raio-X, o scanner precisa passar por <b>5 pontos do seu comercial</b>. Ali em cima, cada um vai acender verde ou vermelho."); })
+  .then(function(){ return bot("Pra calibrar: quanto entra por mês na empresa, mais ou menos?"); })
   .then(function(){ return escolha([["ate_50","Até R$ 50 mil"],["50_150","De R$ 50 a 150 mil"],["150_500","De R$ 150 a 500 mil"],["500_mais","Acima de R$ 500 mil"]]); })
+  .then(function(o){ R.faturamento = o; marca("p1", o[0]); pontos(10); return bot("Calibrado. Primeiro ponto: <b>meta</b>."); })
+  .then(function(){ return bot("Hoje é dia " + dia + ". Sem abrir planilha nenhuma: você sabe quanto falta pra bater a meta deste mês?"); })
+  .then(function(){ return escolha([["sabe","Sei de cabeça"],["fim","Teria que olhar, só sei no fim do mês"],["sem","A gente não tem meta definida"]]); })
   .then(function(o){
-    R.faturamento = o; marca("p1", o[0]); pontos(10);
-    return bot(o[0] === "ate_50" ? "Nessa fase cada venda perdida pesa no caixa. Bora ver onde ela escapa." : "Nesse tamanho, um vazamento pequeno no comercial já vira dezenas de milhares por ano. Vamos caçar o seu.");
+    R.meta = o; marca("p3", o[0]); pontos({ sabe:35, fim:15, sem:0 }[o[0]]);
+    return escaneia("o-meta", o[0] === "sabe", "Placar na mão. Você sabe onde está no mês.", o[0] === "fim" ? "Mês no escuro: quando você descobre, não dá mais pra virar." : "Sem meta: o time trabalha no conforto.");
   })
-  .then(function(){ return bot("E quem vende aí hoje?"); })
+  .then(function(){ return bot("Segundo ponto: <b>time</b>. Quem vende aí hoje?"); })
   .then(function(){ return escolha([["so_eu","Só eu"],["1_3","Eu e mais 1 a 3 pessoas"],["4_10","Um time de 4 a 10"],["10_mais","Mais de 10 vendedores"]]); })
   .then(function(o){
-    R.vendedores = o; marca("p2", o[0]);
-    if(o[0] === "so_eu"){ vazamento("Teto na agenda: a empresa só cresce até onde o seu tempo deixa."); return bot("Achei um. Se só você vende, o faturamento tem teto: <b>a sua agenda</b>."); }
-    pontos(10); return bot("Time montado, isso vale ponto. Agora a que separa empresa de verdade de empresa que depende do dono...");
+    R.vendedores = o; marca("p2", o[0]); if(o[0] !== "so_eu") pontos(10);
+    return escaneia("o-time", o[0] !== "so_eu", "Time montado. A venda não depende de uma pessoa só.", "Teto na agenda: a empresa só vende até onde o seu tempo deixa.");
   })
-  .then(function(){ return bot("Se você sumir uma semana inteira, o que acontece com as vendas?"); })
-  .then(function(){ return escolha([["segue","Seguem normais, o time anda sozinho"],["cai","Caem, o time desacelera"],["para","Praticamente param"]]); })
+  .then(function(){ return bot("Terceiro ponto, o que mais dói: <b>dono</b>. Imagina que você fica 7 dias sem celular. Quando volta, as vendas..."); })
+  .then(function(){ return escolha([["segue","Seguiram normais"],["cai","Caíram, o time desacelerou"],["para","Praticamente pararam"]]); })
   .then(function(o){
-    R.dono = o; marca("p4", o[0]);
-    if(o[0] === "segue"){ pontos(35); conquista("Dono que não é gargalo. Pouca empresa chega aqui."); return bot("Isso é raro. Mas ainda pode ter vazamento escondido..."); }
-    pontos(o[0] === "cai" ? 15 : 5); vazamento("Comercial dependente do dono.");
-    return bot("Vendedor que só vende quando o dono está perto é <b>figurante</b>. E isso custa caro.");
+    R.dono = o; marca("p4", o[0]); pontos({ segue:35, cai:15, para:5 }[o[0]]);
+    return escaneia("o-dono", o[0] === "segue", "Dono livre. Pouca empresa chega aqui.", "Comercial que só anda com o dono por perto.");
   })
-  .then(function(){ return bot("No dia 10 do mês, você já sabe se vai bater a meta?"); })
-  .then(function(){ return escolha([["sabe","Sei, acompanho o número toda semana"],["fim","Só descubro quando o mês fecha"],["sem","A gente nem tem meta definida"]]); })
-  .then(function(o){
-    R.meta = o; marca("p3", o[0]);
-    if(o[0] === "sabe"){ pontos(35); conquista("Previsibilidade. Você joga com o placar na mão."); return bot("Muito bom. Agora a que mais esconde dinheiro..."); }
-    pontos(o[0] === "fim" ? 15 : 0); vazamento(o[0] === "fim" ? "Mês no escuro: quando descobre, não dá mais pra corrigir." : "Sem meta: o time trabalha no conforto.");
-    return bot(o[0] === "fim" ? "Quando você descobre no fim do mês, já não dá mais pra virar o jogo. O mês vira loteria." : "Sem meta, ninguém sabe se o mês foi bom ou ruim. Nem o time, nem você.");
-  })
-  .then(function(){ return bot("De cada 10 propostas ou orçamentos que vocês mandam, quantos fecham?"); })
+  .then(function(){ return bot("Quarto ponto: <b>proposta</b>. De cada 10 orçamentos que vocês mandam, quantos viram venda?"); })
   .then(function(){ return escolha([["5_mais","5 ou mais"],["3_4","3 ou 4"],["1_2","1 ou 2"],["nao_sei","Não sei dizer"]]); })
   .then(function(o){
-    R.conversao = o; marca("p5", o[0]);
-    pontos({ "5_mais":30, "3_4":20, "1_2":10, "nao_sei":0 }[o[0]]);
-    if(o[0] === "5_mais"){ conquista("Fechador. Sua conversão está acima da média."); return bot("Conversão forte. Seu jogo é volume e previsibilidade."); }
-    vazamento(o[0] === "nao_sei" ? "Conversão invisível: o que não é medido não melhora." : "Proposta que morre depois do orçamento.");
-    return bot(o[0] === "nao_sei" ? "Esse é o vazamento mais caro de todos. Dá pra estar perdendo metade das vendas sem saber." : "Aqui tem dinheiro. <b>Só 1 proposta a mais a cada 10</b> muda o seu ano. Já te mostro a conta.");
+    R.conversao = o; marca("p5", o[0]); pontos({ "5_mais":30, "3_4":20, "1_2":10, "nao_sei":0 }[o[0]]);
+    return escaneia("o-prop", o[0] === "5_mais", "Fechador. Sua proposta converte acima da média.", o[0] === "nao_sei" ? "Conversão invisível: o que não é medido não melhora." : "Proposta que morre depois do orçamento.");
   })
-  .then(function(){ return bot("Ah, e qual o Instagram da empresa? Quero dar uma olhada antes de te mandar o resultado."); })
+  .then(function(){ return bot("Último ponto: <b>vitrine</b>. Qual o Instagram da empresa? É ali que o cliente decide se confia antes de comprar."); })
   .then(instagram)
   .then(function(insta){
-    marca("instagram", insta || "-");
-    M.api(corpo({ faturamento:R.faturamento && R.faturamento[0], vendedores:R.vendedores && R.vendedores[0], instagram:insta || "", quiz:resumo() })).catch(function(){});
-    return bot("Pronto. Seu Raio-X está montado. <b>Vou abrir.</b>", 800);
+    R.insta = insta; marca("instagram", insta || "-");
+    return escaneia("o-vit", !!insta, "Vitrine no ar.", "Vitrine apagada: o cliente procura e não encontra.");
   })
-  .then(function(){ return espera(600); })
+  .then(function(){ return bot("Scanner completo. Antes de eu destravar o número: <b>quanto você chuta</b> que está vazando do seu comercial por mês?"); })
+  .then(function(){ return escolha([["ate_5","Menos de R$ 5 mil"],["5_20","De R$ 5 a 20 mil"],["20_50","De R$ 20 a 50 mil"],["50_mais","Mais de R$ 50 mil"]]); })
+  .then(function(o){
+    R.palpite = o;
+    M.api(corpo({ faturamento:R.faturamento && R.faturamento[0], vendedores:R.vendedores && R.vendedores[0], instagram:R.insta || "", quiz:resumo() })).catch(function(){});
+    return bot("Anotado. Agora vamos ver se você acertou. <b>Destravando...</b>", 800);
+  })
+  .then(function(){ $("v-mesa").textContent = brl(vazaMes().valor); $("v-mesa").classList.add("ve"); vibra([40, 40, 80]); return espera(1600); })
   .then(revelar);
 }
+function vazaMes(){
+  var base = MEIO[R.faturamento && R.faturamento[0]] || 100000;
+  var cv = { "1_2":1.5, "3_4":3.5, "5_mais":5.5 }[R.conversao && R.conversao[0]];
+  return cv ? { valor:base / cv, medido:true } : { valor:base * 0.2, medido:false };
+}
 function nota(){ return (R.meta ? { sabe:35, fim:15, sem:0 }[R.meta[0]] : 0) + (R.dono ? { segue:35, cai:15, para:5 }[R.dono[0]] : 0) + (R.conversao ? { "5_mais":30, "3_4":20, "1_2":10, "nao_sei":0 }[R.conversao[0]] : 0); }
-function resumo(){ return "Quiz Raio-X Comercial: nota " + nota() + "/100. Meta: " + (R.meta ? R.meta[1] : "-") + ". Sem o dono: " + (R.dono ? R.dono[1] : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao[1] : "-") + "."; }
+function resumo(){ return "Quiz Raio-X Comercial: nota " + nota() + "/100. Meta: " + (R.meta ? R.meta[1] : "-") + ". Sem o dono: " + (R.dono ? R.dono[1] : "-") + ". Fecha de 10 propostas: " + (R.conversao ? R.conversao[1] : "-") + ". Chute de quanto vaza: " + (R.palpite ? R.palpite[1] : "-") + "."; }
 
 /* revelação */
-var MEIO = { ate_50:35000, "50_150":100000, "150_500":300000, "500_mais":700000 };
 function brl(v){ return "R$ " + Math.round(v).toLocaleString("pt-BR"); }
 function revelar(){
   mostra("t-res");
@@ -376,13 +435,19 @@ function resultado(){
   if(R.vendedores && R.vendedores[0] === "so_eu") vz.push(["Teto na sua agenda", "Se só você vende, a empresa cresce até onde o seu tempo deixa."]);
   if(R.conversao && R.conversao[0] === "nao_sei") vz.push(["Conversão invisível", "Sem medir quantas propostas fecham, não dá pra saber onde a venda escapa."]);
   else if(R.conversao && (R.conversao[0] === "1_2" || R.conversao[0] === "3_4")) vz.push(["Proposta que não fecha", "Boa parte do esforço de venda morre depois do orçamento, quase sempre por falta de follow-up e processo."]);
+  if(R.insta === "") vz.push(["Vitrine apagada", "Sem Instagram da empresa, o cliente procura antes de comprar e não encontra prova nenhuma."]);
   if(!vz.length) vz.push(["Escala sem método", "Seu comercial é acima da média. O próximo salto vem de processo e rotina de gestão que rodam sem você."]);
   $("res-tit").textContent = vz.length > 1 ? vz.length + " vazamentos encontrados" : "1 vazamento encontrado";
   $("res-vaz").innerHTML = vz.map(function(v, i){ return '<li style="animation-delay:' + (i * .12) + 's"><b>' + M.esc(v[0]) + "</b>" + M.esc(v[1]) + "</li>"; }).join("");
-  var fat = MEIO[R.faturamento && R.faturamento[0]] || 100000;
-  var conv = { "1_2":1.5, "3_4":3.5, "5_mais":5.5 }[R.conversao && R.conversao[0]], txt;
-  if(conv){ var ganho = fat / conv; txt = "Hoje você fecha " + R.conversao[1] + " de cada 10 propostas. Fechando <b>só 1 a mais</b>, com o mesmo volume de clientes, o faturamento sobe perto de<span class=\"grande\">" + brl(ganho) + " por mês</span>Em 12 meses: <b>" + brl(ganho * 12) + "</b>. Sem gastar 1 real a mais em marketing."; }
-  else { var g = fat * 0.2; txt = "Sem medir a conversão, não dá pra saber quanto escapa entre o orçamento e o fechamento. Se fosse só 1 venda a cada 5, na sua faixa de faturamento seria perto de<span class=\"grande\">" + brl(g) + " por mês</span>Em 12 meses: <b>" + brl(g * 12) + "</b>. É uma simulação: quinta você calcula com o seu número real."; }
+  var vm = vazaMes(), txt;
+  if(vm.medido){ txt = "Hoje você fecha " + R.conversao[1] + " de cada 10 propostas. Fechando <b>só 1 a mais</b>, com o mesmo volume de clientes, o faturamento sobe perto de<span class=\"grande\">" + brl(vm.valor) + " por mês</span>Em 12 meses: <b>" + brl(vm.valor * 12) + "</b>. Sem gastar 1 real a mais em marketing."; }
+  else { txt = "Sem medir a conversão, não dá pra saber quanto escapa entre o orçamento e o fechamento. Se fosse só 1 venda a cada 5, na sua faixa de faturamento seria perto de<span class=\"grande\">" + brl(vm.valor) + " por mês</span>Em 12 meses: <b>" + brl(vm.valor * 12) + "</b>. É uma simulação: quinta você calcula com o seu número real."; }
+  if(R.palpite){
+    var teto = { ate_5:5000, "5_20":20000, "20_50":50000, "50_mais":Infinity }[R.palpite[0]];
+    $("res-chute").innerHTML = '<div><small>Seu chute</small><b>' + M.esc(R.palpite[1].replace("Menos de ", "até ").replace("Mais de ", "+").replace("De ", "")) + '</b></div><div class="achou"><small>O Raio-X achou</small><b>' + brl(vm.valor) + '</b></div>';
+    if(vm.valor > teto) txt += "<br><br><b>É mais do que você imaginava.</b> É o tipo de vazamento que ninguém vê, porque não aparece no extrato.";
+  }
+  $("res-orgs").innerHTML = [["o-meta","Meta"],["o-time","Time"],["o-dono","Dono"],["o-prop","Proposta"],["o-vit","Vitrine"]].map(function(x){ var b = ESTADO[x[0]]; return '<div class="org ' + (b ? "ok" : "ruim") + '"><i>' + (b ? "OK" : "!") + '</i><span>' + x[1] + '</span></div>'; }).join("");
   $("res-conta").innerHTML = txt;
   $("ir-evento").href = M.seguir("/evento/checkout/");
   $("ir-evento").addEventListener("click", function(){ marca("clique_vaga"); });
