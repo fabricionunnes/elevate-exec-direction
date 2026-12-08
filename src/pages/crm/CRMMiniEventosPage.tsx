@@ -10,6 +10,7 @@ import { useCRMContext } from "./CRMLayout";
 import FunilDesenho from "./miniEventos/FunilDesenho";
 import Playbook from "./miniEventos/Playbook";
 import Respostas from "./miniEventos/Respostas";
+import Quiz from "./miniEventos/Quiz";
 import Trafego from "./miniEventos/Trafego";
 import Campeoes, { type PaginaPainel } from "./miniEventos/Campeoes";
 
@@ -79,7 +80,7 @@ const CRMMiniEventosPage = () => {
   const [erro, setErro] = useState<string | null>(null);
   const [pisca, setPisca] = useState(false);
   const [marcando, setMarcando] = useState<string | null>(null);
-  const [aba, setAba] = useState<"desenho" | "painel" | "trafego" | "respostas" | "playbook">("desenho");
+  const [aba, setAba] = useState<"desenho" | "painel" | "trafego" | "respostas" | "quiz" | "playbook">("desenho");
   const rodando = useRef(false);
 
   useEffect(() => {
@@ -218,7 +219,7 @@ const CRMMiniEventosPage = () => {
       )}
 
       <div className="flex flex-wrap gap-1.5">
-        {([["desenho", "Desenho do funil"], ["painel", "Painel ao vivo"], ["trafego", "Tráfego pago"], ["respostas", "Respostas"], ["playbook", "Playbook completo"]] as const).map(([k, r]) => (
+        {([["desenho", "Desenho do funil"], ["painel", "Painel ao vivo"], ["trafego", "Tráfego pago"], ["respostas", "Respostas"], ["quiz", "Quiz"], ["playbook", "Playbook completo"]] as const).map(([k, r]) => (
           <button key={k} onClick={() => setAba(k)} className={`rounded-lg px-4 py-2 text-sm font-extrabold uppercase tracking-wide transition-colors ${aba === k ? "bg-[#E91D2D] text-white" : "border bg-white text-[#082B48] hover:bg-slate-100"}`}>{r}</button>
         ))}
       </div>
@@ -235,6 +236,7 @@ const CRMMiniEventosPage = () => {
         }} />
       )}
       {aba === "respostas" && <Respostas turmaId={p.turma.id} inscritos={p.inscritos} />}
+      {aba === "quiz" && <Quiz turmaId={p.turma.id} />}
       {aba === "playbook" && <Playbook />}
       {aba === "trafego" && <Trafego slug={t.slug} />}
 
