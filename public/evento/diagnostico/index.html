@@ -118,6 +118,12 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
 .convite h3{ color:var(--navy); font-family:"Bebas Neue",sans-serif; font-size:34px; margin:0 0 8px; line-height:1; }
 .convite p{ margin:0 0 12px; color:#33475b; font-size:16px; }
 .convite ul{ margin:0 0 16px; padding-left:20px; color:#33475b; } .convite li{ margin:4px 0; }
+.ingresso{ display:flex; align-items:center; gap:14px; background:#082B48; color:#fff; border-radius:14px; padding:12px 16px; margin:0 0 12px; }
+.ingresso small{ display:block; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:#9fb3c8; }
+.ingresso > div:first-child{ flex:0 0 auto; }
+.ingresso b{ display:block; white-space:nowrap; font-family:"Bebas Neue",sans-serif; font-size:44px; line-height:1; }
+.ingresso .lugar{ border-left:1px solid rgba(255,255,255,.2); padding-left:14px; min-width:0; }
+.ingresso .lugar span{ display:block; font-weight:800; font-size:14.5px; line-height:1.3; }
 .convite .dados{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
 .convite .dados span{ background:#eef2f6; color:var(--navy); border-radius:999px; padding:6px 12px; font-weight:800; font-size:13.5px; }
 </style>
@@ -175,7 +181,8 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
         <p>Evento presencial com o Fabrício Nunnes, só pra donos de empresa. Você chega com o seu Raio-X e sai com o plano do seu comercial montado.</p>
         <div class="dados"><span>Quinta 10/12</span><span>14h às 21h</span><span>Alphaville, Nova Lima</span><span>Presencial</span></div>
         <ul><li>Diagnóstico do seu funil com os seus números</li><li>Meta, rotina do time e funil definidos</li><li>Mesa com outros empresários acima de R$ 50 mil por mês</li></ul>
-        <a class="btn" id="ir-evento" href="/evento/">Quero minha vaga</a>
+        <div class="ingresso"><div><small>Ingresso</small><b>R$ 97</b></div><div class="lugar"><small>Local</small><span>Alphaville, Nova Lima</span><span>Quinta 10/12 · 14h às 21h</span></div></div>
+        <a class="btn" id="ir-evento" href="/evento/checkout/">Quero minha vaga</a>
         <span class="miuda">Inscrições até quarta, 09/12, às 18h. Vagas limitadas.</span>
       </div>
     </div>
@@ -377,7 +384,7 @@ function resultado(){
   if(conv){ var ganho = fat / conv; txt = "Hoje você fecha " + R.conversao[1] + " de cada 10 propostas. Fechando <b>só 1 a mais</b>, com o mesmo volume de clientes, o faturamento sobe perto de<span class=\"grande\">" + brl(ganho) + " por mês</span>Em 12 meses: <b>" + brl(ganho * 12) + "</b>. Sem gastar 1 real a mais em marketing."; }
   else { var g = fat * 0.2; txt = "Sem medir a conversão, não dá pra saber quanto escapa entre o orçamento e o fechamento. Se fosse só 1 venda a cada 5, na sua faixa de faturamento seria perto de<span class=\"grande\">" + brl(g) + " por mês</span>Em 12 meses: <b>" + brl(g * 12) + "</b>. É uma simulação: quinta você calcula com o seu número real."; }
   $("res-conta").innerHTML = txt;
-  $("ir-evento").href = M.seguir("/evento/");
+  $("ir-evento").href = M.seguir("/evento/checkout/");
   $("ir-evento").addEventListener("click", function(){ marca("clique_vaga"); });
   marca("resultado", String(n));
 }
