@@ -89,7 +89,12 @@ export function useWhatsAppConversations(options: UseWhatsAppConversationsOption
     try {
       if (!loadedOnce.current) setLoading(true);
 
-      const pagina = (from: number, to: number) => {
+      // Paginação por cursor (08/12/2026): antes era .range(from, to) e, com OFFSET de 15 mil, o banco montava
+      // as 15 mil conversas puladas (com contato, lead etc.) só pra descartar: ~480 ms por lote no fim da
+      // carteira. Agora cada lote pede "as próximas depois da última que já veio", pelo índice
+      // idx_crm_wa_conv_lista (last_message_at desc nulls last, id) where pessoal = false: ~40 ms por lote.
+      type Cursor = { at: string | null; id: string } | null;
+      const pagina = (tamanho: number, cursor: Cursor) => {
         let query = supabase
           .from('crm_whatsapp_conversations')
           .select(`
@@ -105,7 +110,13 @@ export function useWhatsAppConversations(options: UseWhatsAppConversationsOption
           .eq('pessoal', false)
           .order('last_message_at', { ascending: false, nullsFirst: false })
           .order('id', { ascending: true })
-          .range(from, to);
+          .limit(tamanho);
+
+        if (cursor) {
+          query = cursor.at
+            ? query.or(`last_message_at.lt."${cursor.at}",and(last_message_at.eq."${cursor.at}",id.gt.${cursor.id}),last_message_at.is.null`)
+            : query.is('last_message_at', null).gt('id', cursor.id);
+        }
 
         if (options.instanceId) query = query.eq('instance_id', options.instanceId);
         if (options.status) query = query.eq('status', options.status);
@@ -117,7 +128,7 @@ export function useWhatsAppConversations(options: UseWhatsAppConversationsOption
       // na hora e o resto da carteira entra em segundo plano, sem travar a tela.
       const PRIMEIRA = 300;
       const LOTE = 1000;
-      const { data: inicio, error: erroInicio } = await pagina(0, PRIMEIRA - 1);
+      const { data: inicio, error: erroInicio } = await pagina(PRIMEIRA, null);
       if (erroInicio) throw erroInicio;
       if (minhaCarga !== cargaAtual.current) return;
 
@@ -131,17 +142,21 @@ export function useWhatsAppConversations(options: UseWhatsAppConversationsOption
       loadedOnce.current = true;
       setLoading(false);
 
-      let from = (inicio || []).length;
-      let continuar = from >= PRIMEIRA;
-      while (continuar) {
-        const { data: lote, error: erroLote } = await pagina(from, from + LOTE - 1);
+      const cursorDe = (linhas: any[]): Cursor => {
+        const ult = linhas[linhas.length - 1];
+        return ult ? { at: ult.last_message_at ?? null, id: String(ult.id) } : null;
+      };
+      let cursor = cursorDe(inicio || []);
+      let continuar = (inicio || []).length >= PRIMEIRA;
+      while (continuar && cursor) {
+        const { data: lote, error: erroLote } = await pagina(LOTE, cursor);
         if (erroLote) throw erroLote;
         if (minhaCarga !== cargaAtual.current) return;
         if (!lote || lote.length === 0) break;
         juntar(lote);
         if (!refazendo) setConversations(ordenarPorUltima(Array.from(porId.values())) as any);
         if (lote.length < LOTE) break;
-        from += LOTE;
+        cursor = cursorDe(lote);
       }
       if (refazendo && minhaCarga === cargaAtual.current) setConversations(ordenarPorUltima(Array.from(porId.values())) as any);
     } catch (err) {
