@@ -113,6 +113,7 @@ interface Lead {
   email: string | null;
   document: string | null;
   company: string | null;
+  trade_name?: string | null;
   role: string | null;
   city: string | null;
   state: string | null;
@@ -1090,9 +1091,13 @@ export const CRMLeadDetailPage = () => {
           </Avatar>
 
           <div className="min-w-0 flex-1">
-            {lead.company && (
-              <span className="text-[10px] sm:text-[11px] text-primary/70 uppercase tracking-wide block truncate font-medium">
-                {lead.company}
+            {/* Nome fantasia primeiro; a razão social só aparece quando o fantasia está vazio (08/12/2026) */}
+            {(lead.trade_name?.trim() || lead.company) && (
+              <span
+                className="text-[10px] sm:text-[11px] text-primary/70 uppercase tracking-wide block truncate font-medium"
+                title={lead.trade_name?.trim() && lead.company ? lead.company : undefined}
+              >
+                {lead.trade_name?.trim() || lead.company}
               </span>
             )}
             <h1 className="text-base sm:text-lg font-bold leading-tight truncate">{lead.name}</h1>
