@@ -334,7 +334,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
     if (error || !criado) { console.error("[mini-evento] lead", error); return json({ error: "falha_lead" }, 500); }
     l = criado; novo = true;
     await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
-    await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content } });
+    await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content, origem: so(body.origem, 20) || null } });
     await leadNoMeta(l.id, body, req);
     if (qualificado(faixa, so(body.vendedores, 20))) await qualificadoNoMeta(sb, l.id, body, req);
     await avisarFabricio(sb, [so(body.origem, 20) === "quiz" ? `Lead novo no mini-evento (quiz Raio-X)` : `Lead novo no mini-evento`, `${a.nome}`, zap(a.telefone), a.email, p ? `Promessa ${p}` : "", r.utm_content ? `Anúncio: ${r.utm_content}` : "Origem: " + (r.utm_source || "site"),
@@ -356,7 +356,100 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
       await avisarFabricio(sb, [`Formulário completo: ${a.nome}`, zap(a.telefone), respostas.split("\n").slice(1).join("\n"), `\n${SITE}/#/crm/leads/${l.id}`].filter(Boolean).join("\n"));
     }
   }
+  const res = so(body.origem, 20) === "quiz" ? quizRes(body.resultado) : null;
+  if (res) { try { await quizFim(sb, t, l.id, res); } catch (e) { console.error("[mini-evento] quiz fim", e); } }
   return json({ lead_id: l.id, novo });
+}
+
+// ── Jogo "Um dia na sua empresa" no WhatsApp (Fabrício, 08/12/2026) ──────────────────────────────
+// Terminou o jogo: a primeira mensagem sai na hora e o agente fica em pausa nessa conversa.
+// O lead respondeu: o gatilho miniev_quiz_on_wa_inbound chama quiz_resposta, que manda o resultado
+// e devolve a conversa pro agente do mini-evento. Quem parou no meio recebe a abordagem comum depois de QUIZ_ESPERA_MIN.
+const QUIZ_ESPERA_MIN = 20;
+type QuizRes = { perda: number; itens: [string, number][]; nota: number; nivel: string };
+function quizRes(v: unknown): QuizRes | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as any, teto = (x: unknown) => Math.max(0, Math.min(5e6, Math.round(Number(x) || 0)));
+  const itens = (Array.isArray(o.itens) ? o.itens : []).slice(0, 8)
+    .map((i: any) => [so(i?.[0], 60), teto(i?.[1])] as [string, number]).filter((i: [string, number]) => i[0] && i[1] > 0);
+  return { perda: teto(o.perda), itens, nota: Math.max(0, Math.min(100, Math.round(Number(o.nota) || 0))), nivel: so(o.nivel, 40) };
+}
+const reais = (v: number) => "R$ " + Math.round(v).toLocaleString("pt-BR");
+const dormir = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+function textosQuizAbre(nome: string): string[] {
+  return [
+    `Oi${nome ? `, ${nome}` : ""}! Aqui é do time do Fabrício Nunnes`,
+    `Seu resultado do Um dia na sua empresa ficou pronto`,
+    `Me responde qualquer coisa aqui que eu já te mando`,
+  ];
+}
+function textosQuizResultado(nome: string, r: QuizRes, dia: string): string[] {
+  const m = [`Pronto${nome ? `, ${nome}` : ""}. Aqui está o seu resultado`];
+  if (r.perda > 0) m.push(`No seu dia ficaram ${reais(r.perda)} na mesa por mês\nEm 12 meses isso dá ${reais(r.perda * 12)}`);
+  else m.push(`Seu dia foi limpo, nenhuma porta aberta. Seu comercial está acima da média`);
+  if (r.itens.length) {
+    m.push(`Por onde o dinheiro saiu\n\n${r.itens.map((i) => `- ${i[0]}, ${reais(i[1])} por mês`).join("\n")}`);
+    m.push(`O maior vazamento foi ${r.itens[0][0].charAt(0).toLowerCase() + r.itens[0][0].slice(1)}. É exatamente o tipo de coisa que a gente resolve ${dia}, no evento, com os números da sua empresa na mesa`);
+    m.push(`Desses, qual você sente que mais pesa aí hoje?`);
+  } else m.push(`O próximo salto aí vem de escala com método. É disso que a gente fala ${dia}, no evento. O que mais te incomoda hoje no comercial?`);
+  return m;
+}
+async function mandarVarias(sb: SB, a: { leadId: string; nome: string; telefone: string; textos: string[]; soConversaNova: boolean }) {
+  const r = await mandarWhatsApp(sb, { leadId: a.leadId, nome: a.nome, telefone: a.telefone, texto: a.textos[0], soConversaNova: a.soConversaNova });
+  if (!r.ok) return r;
+  for (const tx of a.textos.slice(1)) {
+    await dormir(1300);
+    const x = await mandarWhatsApp(sb, { leadId: a.leadId, nome: a.nome, telefone: a.telefone, texto: tx, soConversaNova: false });
+    if (!x.ok) console.error("[mini-evento] mensagem seguinte", x.motivo);
+  }
+  return r;
+}
+async function agenteNaConversa(sb: SB, conversa: string, ligado: boolean) {
+  const { error } = await sb.from("crm_ai_agent_conversation_overrides")
+    .upsert({ agent_id: AGENTE, conversation_id: conversa, channel: "whatsapp", enabled: ligado, reply_mode: "auto", locked: true }, { onConflict: "conversation_id,channel" });
+  if (error) console.error("[mini-evento] agente na conversa", error);
+}
+function diaDoEvento(t: any) {
+  const [, mes, dia] = String(t.data_evento || "").split("-");
+  if (!dia) return "no evento";
+  return `${["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"][new Date(`${t.data_evento}T12:00:00-03:00`).getDay()]} ${dia}/${mes}`;
+}
+async function quizFim(sb: SB, t: any, leadId: string, res: QuizRes) {
+  await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "quiz_resultado", lead_id: leadId, dados: res });
+  const { data: antes } = await sb.from("miniev_eventos").select("tipo, dados").eq("turma_id", t.id).eq("lead_id", leadId).in("tipo", ["whatsapp_abordado", "whatsapp_pulado"]);
+  if ((antes || []).some((e: any) => e.tipo === "whatsapp_pulado" || e.dados?.quiz)) return;   // contato do Fabrício ou já avisado
+  const { data: paga } = await sb.from("miniev_inscricoes").select("id").eq("turma_id", t.id).eq("lead_id", leadId).eq("status", "pago").limit(1);
+  if (paga?.length) return;
+  const { data: l } = await sb.from("crm_leads").select("name, phone").eq("id", leadId).maybeSingle();
+  if (!l?.phone) return;
+  const r = await mandarVarias(sb, { leadId, nome: l.name, telefone: l.phone, textos: textosQuizAbre(primeiroNome(l.name)), soConversaNova: !(antes || []).length });
+  if (r.ok && r.conversa) await agenteNaConversa(sb, r.conversa, false);
+  await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: r.ok ? "whatsapp_abordado" : "whatsapp_pulado", lead_id: leadId, dados: r.ok ? { conversa: r.conversa, quiz: true } : { motivo: r.motivo, quiz: true } });
+}
+async function quizResposta(sb: SB, body: Record<string, unknown>) {
+  const conversa = uuidOk(body.conversation_id) ? String(body.conversation_id) : null;
+  if (!conversa) return json({ ok: false }, 400);
+  const { data: ab } = await sb.from("miniev_eventos").select("turma_id, lead_id, em").eq("tipo", "whatsapp_abordado")
+    .eq("dados->>conversa", conversa).eq("dados->>quiz", "true").order("em", { ascending: false }).limit(1);
+  const a = ab?.[0];
+  if (!a?.lead_id) return json({ ok: true, nada: true });
+  const { data: entrou } = await sb.from("crm_whatsapp_messages").select("id").eq("conversation_id", conversa).eq("direction", "inbound").gt("created_at", a.em).limit(1);
+  if (!entrou?.length) return json({ ok: true, nada: true });
+  // trava: grava antes de mandar; se duas mensagens chegarem juntas, só a primeira manda
+  const { data: eu } = await sb.from("miniev_eventos").insert({ turma_id: a.turma_id, tipo: "quiz_resultado_enviado", lead_id: a.lead_id, dados: { conversa } }).select("id").single();
+  const { data: fila } = await sb.from("miniev_eventos").select("id").eq("tipo", "quiz_resultado_enviado").eq("lead_id", a.lead_id).order("em").order("id").limit(1);
+  if (!eu || fila?.[0]?.id !== eu.id) { if (eu) await sb.from("miniev_eventos").delete().eq("id", eu.id); return json({ ok: true, ja: true }); }
+  const { data: rr } = await sb.from("miniev_eventos").select("dados").eq("tipo", "quiz_resultado").eq("lead_id", a.lead_id).order("em", { ascending: false }).limit(1);
+  const res = quizRes(rr?.[0]?.dados);
+  const { data: l } = await sb.from("crm_leads").select("name, phone").eq("id", a.lead_id).maybeSingle();
+  const { data: t } = await sb.from("miniev_turmas").select("data_evento").eq("id", a.turma_id).maybeSingle();
+  if (res && l?.phone) {
+    await dormir(2500);   // parece gente: não responde no mesmo segundo
+    const r = await mandarVarias(sb, { leadId: a.lead_id, nome: l.name, telefone: l.phone, textos: textosQuizResultado(primeiroNome(l.name), res, diaDoEvento(t)), soConversaNova: false });
+    if (!r.ok) console.error("[mini-evento] resultado do quiz", r.motivo);
+  }
+  await agenteNaConversa(sb, conversa, true);   // daqui pra frente é o agente do mini-evento
+  return json({ ok: true });
 }
 
 async function checkout(sb: SB, body: Record<string, unknown>, req: Request) {
@@ -657,7 +750,10 @@ async function abordarNovos(sb: SB) {
     // só quem entrou por esta turma: evento lead_criado dos últimos 3 dias, ainda sem abordagem registrada
     const { data: criados } = await sb.from("miniev_eventos").select("lead_id, em, dados").eq("turma_id", t.id).eq("tipo", "lead_criado")
       .gte("em", new Date(Date.now() - 3 * 86400000).toISOString()).lte("em", new Date(Date.now() - ESPERA_MIN * 60000).toISOString()).order("em").limit(200);
-    const ids = [...new Set((criados || []).map((e: any) => e.lead_id).filter(Boolean))];
+    // jogo: quem ainda pode estar jogando espera; quem terminou já recebeu a mensagem do jogo (quizFim)
+    const jogando = new Set((criados || []).filter((e: any) => e.dados?.origem === "quiz" && Date.now() - new Date(e.em).getTime() < QUIZ_ESPERA_MIN * 60000).map((e: any) => e.lead_id));
+    const doJogo = new Set((criados || []).filter((e: any) => e.dados?.origem === "quiz").map((e: any) => e.lead_id));
+    const ids = [...new Set((criados || []).map((e: any) => e.lead_id).filter((i: any) => i && !jogando.has(i)))];
     if (!ids.length) continue;
     // a promessa do anúncio em que a pessoa clicou: o link da mensagem abre a página com a mesma headline
     const promessaDe = new Map<string, string>((criados || []).filter((e: any) => /^\d{1,2}$/.test(String(e.dados?.p || ""))).map((e: any) => [e.lead_id, String(e.dados.p)]));
@@ -674,7 +770,9 @@ async function abordarNovos(sb: SB) {
       // pergunta, sem link. Quem responde cai no agente do mini-evento, que conduz até o ingresso e faz o follow-up.
       const dor = String((l as any).main_pain || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").slice(0, 140);
       const oi = `Oi${nome ? `, ${nome}` : ""}, tudo bem? Aqui é do time do Fabrício Nunnes.`;
-      const texto = dor
+      const texto = doJogo.has(l.id)
+        ? `${oi}\n\nVi que você começou o Um dia na sua empresa e parou no meio. Faltou pouco pra ver quanto dinheiro fica na mesa no seu mês\n\nSe quiser terminar, é só abrir de novo ${SITE}/evento/diagnostico/`
+        : dor
         ? `${oi}\n\nVi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Você colocou que o maior desafio hoje é "${dor}". Isso vem travando a empresa há quanto tempo?`
         : `${oi}\n\nVi sua inscrição no evento de ${semana}, dia ${dia}/${mes}, ${emCidade(t.cidade)}. Antes de te passar os detalhes, fiquei curioso: o que te fez se inscrever agora?`;
       let r: { ok: boolean; motivo?: string; conversa?: string };
@@ -1232,6 +1330,7 @@ Deno.serve(async (req) => {
       case "lead": return await lead(sb, body, req);
       case "visita": return await visita(sb, body, req.headers.get("user-agent") || "");
       case "quiz": return await quizEtapa(sb, body, req.headers.get("user-agent") || "");
+      case "quiz_resposta": return await quizResposta(sb, body);
       case "checkout": return await checkout(sb, body, req);
       case "status": return await status(sb, body);
       case "preparo_abrir": return await preparoAbrir(sb, body);
