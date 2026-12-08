@@ -12,6 +12,25 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+// Recusa esperada (regra do Instagram, não falha do sistema): volta 200 com { error } pra tela
+// mostrar o motivo. Com status 4xx o supabase-js troca a mensagem por "non-2xx status code".
+const erro = (mensagem: string) =>
+  new Response(JSON.stringify({ error: mensagem }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+function traduzErroMeta(e: any): string {
+  const code = Number(e?.code);
+  const sub = Number(e?.error_subcode);
+  const texto = String(e?.message || "");
+  if (sub === 2534022 || code === 10 || /outside of allowed window|allowed window/i.test(texto)) {
+    return "Passou de 24 horas desde a última mensagem dessa pessoa. O Instagram só libera nova mensagem quando ela responder no direct.";
+  }
+  if (code === 551 || sub === 1545041 || /not available|unavailable/i.test(texto)) {
+    return "Essa pessoa não está disponível no Instagram agora (pode ter bloqueado a conta, restringido mensagens ou desativado o perfil).";
+  }
+  if (code === 190) return "O acesso à conta do Instagram venceu. Reconecte a conta nas configurações do Atendimento.";
+  return `O Instagram recusou a mensagem: ${texto || "erro sem detalhe"}`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -42,6 +61,16 @@ Deno.serve(async (req) => {
     if (!instance || instance.status !== "active") throw new Error("Conta do Instagram desconectada — reconecte nas configurações");
     if (!contact?.instagram_user_id) throw new Error("Contato sem Instagram ID");
 
+    // O Instagram só deixa a empresa mandar DM depois que a pessoa escreveu no direct (e por 24h
+    // depois da última mensagem dela). Quem só comentou recebeu a resposta automática ao comentário
+    // e, até responder, não pode receber outra. Avisa isso em português em vez de deixar a Meta recusar.
+    const { count: recebidas } = await supabase.from("instagram_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversation.id).eq("direction", "inbound");
+    if (!recebidas) {
+      return erro("Essa pessoa ainda não respondeu no direct. Depois da resposta automática ao comentário, o Instagram só libera outra mensagem quando ela responder.");
+    }
+
     // Send API do Instagram Login (graph.instagram.com), janela de 24h de resposta
     const sendUrl = new URL(`https://graph.instagram.com/v21.0/${instance.instagram_account_id}/messages`);
     sendUrl.searchParams.set("access_token", instance.access_token);
@@ -58,7 +87,7 @@ Deno.serve(async (req) => {
     const sendData = await sendResp.json();
     if (sendData.error) {
       console.error("IG send error:", sendData.error);
-      throw new Error(sendData.error.message || "Falha ao enviar DM");
+      return erro(traduzErroMeta(sendData.error));
     }
 
     const now = new Date().toISOString();
