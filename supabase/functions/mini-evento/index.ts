@@ -1170,12 +1170,20 @@ const dowYmd = (ymd: string) => new Date(ymd + "T12:00:00Z").getUTCDay();
 const somaDias = (ymd: string, n: number) => ymdBR(Date.parse(ymd + "T12:00:00-03:00") + n * 86400000);
 const rotuloDia = (ymd: string) => `${DIAS_SEMANA[dowYmd(ymd)]}, ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 const diaDeCall = (ymd: string) => { const w = dowYmd(ymd); return w >= 1 && w <= 5 && !FERIADOS_CALL.has(ymd); };
+// 09/12/2026 (Fabrício): "pode liberar minha agenda na sexta feira até as 21 horas e no sábado das 13 até as 17 horas".
+// Janela própria por turma e dia, em minutos do dia [abre, fecha]; a call tem que terminar até o fecha.
+// Esses dias aparecem primeiro; os dias úteis padrão só entram se sobrar pouco horário.
+type Janela = [number, number];
+const JANELAS_CALL: Record<string, Record<string, Janela>> = {
+  "bh-10dez": { "2026-12-11": [9 * 60, 21 * 60], "2026-12-12": [13 * 60, 17 * 60] },
+};
+const janelaCall = (t: any, ymd: string): Janela | undefined => JANELAS_CALL[String(t?.slug || "")]?.[ymd];
 
 async function staffFabricio(sb: SB) {
   const { data } = await sb.from("onboarding_staff").select("id, name, user_id").eq("id", DONO_FABRICIO).maybeSingle();
   return data;
 }
-async function livresCall(userId: string, ymd: string): Promise<string[] | null> {
+async function livresCall(userId: string, ymd: string, janela?: Janela): Promise<string[] | null> {
   const r = await fetch(`${SUPABASE_URL}/functions/v1/google-calendar?action=freebusy`, {
     method: "POST", headers: { Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
     body: JSON.stringify({ target_user_id: userId, date: ymd, duration_minutes: CALL_MIN }),
@@ -1184,8 +1192,9 @@ async function livresCall(userId: string, ymd: string): Promise<string[] | null>
   if (!r.ok || fb.error || !Array.isArray(fb.availableSlots)) return null;
   const limite = Date.now() + 60 * 60000;
   return (fb.availableSlots as string[]).filter((s) => {
-    const h = parseInt(s.split(":")[0], 10);
-    return h >= CALL_HORA_INI && h < CALL_HORA_FIM && Date.parse(`${ymd}T${s}:00-03:00`) >= limite;
+    const h = parseInt(s.split(":")[0], 10), min = h * 60 + parseInt(s.split(":")[1] || "0", 10);
+    const naHora = janela ? min >= janela[0] && min + CALL_MIN <= janela[1] : h >= CALL_HORA_INI && h < CALL_HORA_FIM;
+    return naHora && Date.parse(`${ymd}T${s}:00-03:00`) >= limite;
   });
 }
 /** Inícios segurados por outra pessoa agora mesmo (20 pessoas escaneiam o QR ao mesmo tempo). */
@@ -1199,15 +1208,18 @@ const bate = (ms: number, lista: number[]) => lista.some((r) => Math.abs(r - ms)
 async function diasDeCall(sb: SB, t: any, leadId: string) {
   const f = await staffFabricio(sb);
   if (!f?.user_id) return null;
-  const dias: string[] = [];
+  const hoje = ymdBR(Date.now());
+  const proprios = Object.keys(JANELAS_CALL[String(t.slug || "")] || {}).filter((x) => x >= hoje).sort();
+  const dias: string[] = [...proprios];
   let d = somaDias(String(t.data_evento), 2);
   if (d < ymdBR(Date.now())) d = ymdBR(Date.now());
-  for (let i = 0; i < 30 && dias.length < CALL_DIAS_MAX; i++, d = somaDias(d, 1)) if (diaDeCall(d)) dias.push(d);
+  for (let i = 0; i < 30 && dias.length < CALL_DIAS_MAX; i++, d = somaDias(d, 1)) if (diaDeCall(d) && !dias.includes(d)) dias.push(d);
   const pego = await reservados(sb, t.id, leadId);
-  const consulta = (ymd: string) => livresCall(f.user_id, ymd).then((h) => ({ data: ymd, rotulo: rotuloDia(ymd), horarios: h && h.filter((x) => !bate(Date.parse(`${ymd}T${x}:00-03:00`), pego)) }));
-  const res = await Promise.all(dias.slice(0, CALL_DIAS).map(consulta));
+  const consulta = (ymd: string) => livresCall(f.user_id, ymd, janelaCall(t, ymd)).then((h) => ({ data: ymd, rotulo: rotuloDia(ymd), horarios: h && h.filter((x) => !bate(Date.parse(`${ymd}T${x}:00-03:00`), pego)) }));
+  const primeiros = proprios.length || CALL_DIAS;
+  const res = await Promise.all(dias.slice(0, primeiros).map(consulta));
   const total = () => res.reduce((n, r) => n + (r.horarios?.length || 0), 0);
-  for (let i = CALL_DIAS; i < dias.length && total() < CALL_MIN_HORARIOS; i++) res.push(await consulta(dias[i]));
+  for (let i = primeiros; i < dias.length && total() < CALL_MIN_HORARIOS; i++) res.push(await consulta(dias[i]));
   if (res.every((r) => r.horarios === null)) return null;
   return res.filter((r) => r.horarios && r.horarios.length);
 }
@@ -1267,7 +1279,7 @@ async function callAgendar(sb: SB, body: Record<string, unknown>) {
   const t = await turmaPorSlug(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
   const ymd = so(body.data, 10), hora = so(body.hora, 5);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hora) || !diaDeCall(ymd)) return json({ error: "horario_invalido" }, 400);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || !/^\d{2}:\d{2}$/.test(hora) || !(diaDeCall(ymd) || janelaCall(t, ymd))) return json({ error: "horario_invalido" }, 400);
   const r = await leadDoQr(sb, t, body);
   if (r.erro) return json({ error: r.erro }, r.erro === "falha_lead" ? 500 : 400);
   const l = r.lead;
@@ -1278,7 +1290,7 @@ async function callAgendar(sb: SB, body: Record<string, unknown>) {
   if (!f?.user_id) return json({ error: "agenda_indisponivel" }, 503);
   const ini = new Date(`${ymd}T${hora}:00-03:00`), inicio = ini.toISOString();
   if (bate(ini.getTime(), await reservados(sb, t.id, l.id))) return json({ error: "horario_ocupado" }, 409);
-  const livres = await livresCall(f.user_id, ymd);
+  const livres = await livresCall(f.user_id, ymd, janelaCall(t, ymd));
   if (!livres || !livres.includes(hora)) return json({ error: "horario_ocupado" }, 409);
 
   // reserva no banco e confere quem chegou primeiro, antes de gravar na agenda Google
