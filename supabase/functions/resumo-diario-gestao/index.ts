@@ -444,6 +444,16 @@ function hourNum(hhmm: string): number {
   return h + (m || 0) / 60;
 }
 
+// Quadro da planilha diária que CHEGOU no grupo hoje e não virou número (IA sem crédito, soma que não fecha):
+// a cobrança "o quadro não chegou" acusava a gestora à toa (Zenith, 04/12/2026: "Oxe como não?"). Nesse caso
+// o grupo não recebe nada e o aviso vai só pro Fabrício (a kpi-planilha-diaria já avisa o motivo).
+async function quadroChegouSemLeitura(supabase: SupabaseClient, companyId: string): Promise<string | null> {
+  const { data } = await supabase.from("kpi_planilha_log").select("status, created_at")
+    .eq("company_id", companyId).in("status", ["erro", "bloqueada", "divergente"])
+    .gte("created_at", `${brToday()}T03:00:00Z`).order("created_at", { ascending: false }).limit(1);
+  return (data && data[0]?.status) || null;
+}
+
 // Monta e (opcionalmente) envia o resumo de UMA empresa. Usado tanto pelo modo
 // agendado (por horário) quanto pelos modos manuais (live/preview/dry).
 async function processCompany(
@@ -464,6 +474,14 @@ async function processCompany(
     // números do quadro que acabou de chegar no grupo (vale mesmo com o dia zerado)
     text = await generatePlanilhaSummary(c.name, planilha) || resumoPlanilhaSemIA(c.name, planilha);
   } else if (!metrics || !metrics.hasToday || metrics.rows.length === 0) {
+    const falhaQuadro = planilhaMode && !morning ? await quadroChegouSemLeitura(supabase, c.id) : null;
+    if (falhaQuadro) {
+      const motivo = falhaQuadro === "erro" ? "a IA não conseguiu ler a imagem" : "a soma do quadro não fechou";
+      if (!dry && live) {
+        await supabase.rpc("aviso_enviar", { p_tipo: "resumo_gestao_preview", p_texto: `*${c.name}*: o quadro de vendas chegou no grupo hoje, mas ${motivo}. O resumo de hoje não foi enviado ao grupo, pra não cobrar quem mandou o quadro. Lance os números à mão.`, p_titulo: "Resumo diário de gestão (prévia das empresas)", p_origem: "nexus", p_nivel_padrao: "hora" }).then(() => {}, () => {});
+      }
+      return { processed: true, has_data: false, ok: true, sent_to: "nenhum", skipped: `quadro chegou e não foi lido (${falhaQuadro}): grupo não cobrado` };
+    }
     text = planilhaMode && !morning ? nudgePlanilha(c.name) : await nudgeText(c.name, dayLabel);
   } else if (planilhaMode) {
     text = await generateSummary(c.name, metrics, dayLabel) || resumoSemIA(c.name, metrics, dayLabel);
