@@ -14,6 +14,8 @@ import Quiz from "./miniEventos/Quiz";
 import Briefing from "./miniEventos/Briefing";
 import Trafego from "./miniEventos/Trafego";
 import Campeoes, { type PaginaPainel } from "./miniEventos/Campeoes";
+import Comparativo from "./miniEventos/Comparativo";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 // As tabelas e funções miniev_* ainda não estão nos tipos gerados
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +35,11 @@ interface Painel {
   checkouts_abertos: { inscricao_id: string; lead_id: string | null; nome: string; telefone: string; valor: number; minutos: number }[];
   inscritos: { id: string; lead_id: string | null; nome: string; telefone: string; com_socio: boolean; socio_nome: string | null; pessoas?: number; acompanhantes?: string[]; valor: number; pago_em: string; presente_em: string | null }[];
   paginas?: PaginaPainel[];
+  cruzado?: {
+    novos: number; novos_compraram: number;
+    vindos: { slug: string; nome: string; data_evento: string; leads: number; compraram: number; recompra: number }[];
+    foram: { slug: string; nome: string; data_evento: string; compraram: number }[];
+  } | null;
   recentes: { id: number; tipo: string; em: string; nome: string | null; dados: Record<string, unknown> | null }[];
   agora: string;
 }
@@ -49,6 +56,10 @@ const TIPO: Record<string, string> = {
   preparo_respondido: "respondeu o formulário do evento", whatsapp_unica: "mensagem automática da turma",
   presenca: "chegou no evento", presenca_desfeita: "presença desmarcada",
 };
+// Evento escolhido no filtro: vale pra todas as abas e fica guardado no navegador. TODOS = comparativo de todos os eventos.
+const TODOS = "__todos";
+const GUARDA = "miniev:evento";
+const diaMes = (ymd: string) => `${ymd.slice(8)}/${ymd.slice(5, 7)}`;
 const tempo = (min: number) => (min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}` : `${Math.floor(min / 1440)} d`);
 
 function Barra({ valor, meta, cor = "#082B48" }: { valor: number; meta: number; cor?: string }) {
@@ -90,12 +101,31 @@ const CRMMiniEventosPage = () => {
       setTurmas(data || []);
       const hoje = new Date().toISOString().slice(0, 10);
       const prox = [...(data || [])].reverse().find((t) => t.data_evento >= hoje) || (data || [])[0];
-      if (prox) setSlug(prox.slug); else setErro("Nenhuma turma cadastrada.");
+      let salvo: string | null = null;
+      try { salvo = localStorage.getItem(GUARDA); } catch { /* navegador sem armazenamento */ }
+      if (salvo && (salvo === TODOS || (data || []).some((t) => t.slug === salvo))) setSlug(salvo);
+      else if (prox) setSlug(prox.slug); else setErro("Nenhuma turma cadastrada.");
     });
   }, []);
 
+  const escolher = useCallback((v: string) => {
+    if (!v) return;
+    setSlug(v);
+    try { localStorage.setItem(GUARDA, v); } catch { /* segue sem guardar */ }
+  }, []);
+  const opcoesEvento = useMemo(() => [
+    { value: TODOS, label: "Todos os eventos" },
+    ...turmas.map((x) => ({ value: x.slug, label: `${diaMes(x.data_evento)}/${x.data_evento.slice(0, 4)} · ${x.nome}` })),
+  ], [turmas]);
+  const filtro = (
+    <div className="flex items-center gap-2">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Evento</span>
+      <SearchableSelect value={slug || ""} onValueChange={escolher} options={opcoesEvento} placeholder="Escolha o evento" emptyMessage="Nenhum evento com esse nome" className="h-9 w-[300px] bg-white" />
+    </div>
+  );
+
   const carregar = useCallback(async () => {
-    if (!slug || rodando.current) return;
+    if (!slug || slug === TODOS || rodando.current) return;
     rodando.current = true;
     try {
       const { data, error } = await db.rpc("miniev_painel", { p_slug: slug });
@@ -108,7 +138,7 @@ const CRMMiniEventosPage = () => {
   }, [slug]);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || slug === TODOS) return;
     setP(null); carregar();
     const t = setInterval(() => { if (!document.hidden) carregar(); }, 30000);
     return () => clearInterval(t);
@@ -180,6 +210,21 @@ const CRMMiniEventosPage = () => {
   }, [p]);
 
   if (!isMaster) return <Navigate to="/crm" replace />;
+  if (slug === TODOS) {
+    return (
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5 bg-slate-50 min-h-full">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="mr-auto">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Mini-eventos</div>
+            <h1 className="text-2xl font-extrabold text-[#082B48]">Todos os eventos</h1>
+            <p className="text-sm text-slate-600">Comparativo lado a lado. Pra ver funil, tráfego, respostas, quiz e briefing, escolha um evento no filtro.</p>
+          </div>
+          {filtro}
+        </div>
+        <Comparativo onAbrir={escolher} />
+      </div>
+    );
+  }
   if (!p || !c) {
     return (
       <div className="p-8 text-center text-slate-500">
@@ -201,11 +246,7 @@ const CRMMiniEventosPage = () => {
           <h1 className="text-2xl font-extrabold text-[#082B48]">Mini-evento · {t.cidade} · {dEv} · {t.horario}</h1>
           {t.promessa && <p className="text-sm text-slate-600">Promessa da página: {t.promessa.replace(/\*/g, "")}</p>}
         </div>
-        {turmas.length > 1 && (
-          <select className="h-9 rounded-md border bg-white px-2 text-sm" value={slug || ""} onChange={(e) => setSlug(e.target.value)}>
-            {turmas.map((x) => <option key={x.slug} value={x.slug}>{x.nome}</option>)}
-          </select>
-        )}
+        {filtro}
         <a href={`/evento/?t=${t.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-white px-3 text-sm font-semibold text-[#082B48]">
           Página de venda <ExternalLink className="h-3.5 w-3.5" />
         </a>
@@ -254,6 +295,34 @@ const CRMMiniEventosPage = () => {
       </div>
 
       <Campeoes anuncios={p.anuncios} paginas={p.paginas || []} slug={t.slug} />
+
+      {/* De onde vieram os leads deste evento: novos ou vindos de outro evento, e pra onde foram os que entraram por aqui */}
+      {p.cruzado && (
+        <div className="rounded-xl border bg-white p-4">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#082B48] mb-3">Leads novos e leads de outros eventos</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="text-xs font-bold text-slate-500">Entraram por este evento</div>
+              <div className="text-2xl font-extrabold text-[#082B48] tabular-nums">{p.cruzado.novos}</div>
+              <div className="text-xs font-semibold text-slate-500">{p.cruzado.novos_compraram} compraram ({pctTxt(pct(p.cruzado.novos_compraram, p.cruzado.novos))})</div>
+            </div>
+            {p.cruzado.vindos.map((v) => (
+              <div key={`v${v.slug}`} className="rounded-lg bg-green-50 p-3">
+                <div className="text-xs font-bold text-green-800">Vieram do evento de {diaMes(v.data_evento)}</div>
+                <div className="text-2xl font-extrabold text-[#082B48] tabular-nums">{v.leads}</div>
+                <div className="text-xs font-semibold text-slate-600">{v.compraram} compraram este ({pctTxt(pct(v.compraram, v.leads))}) · {v.recompra} já tinham comprado o de {diaMes(v.data_evento)}</div>
+              </div>
+            ))}
+            {p.cruzado.foram.map((v) => (
+              <div key={`f${v.slug}`} className="rounded-lg bg-amber-50 p-3">
+                <div className="text-xs font-bold text-amber-800">Entraram por aqui e compraram o de {diaMes(v.data_evento)}</div>
+                <div className="text-2xl font-extrabold text-[#082B48] tabular-nums">{v.compraram}</div>
+              </div>
+            ))}
+          </div>
+          {p.cruzado.vindos.length === 0 && p.cruzado.foram.length === 0 && <p className="mt-2 text-xs text-slate-500">Ninguém passou deste evento pra outro, nem veio de outro, até agora.</p>}
+        </div>
+      )}
 
       {/* Linha 2: funil */}
       <div className="rounded-xl border bg-white p-4">
