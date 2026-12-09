@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evento presencial com Fabrício Nunnes · Alphaville, Nova Lima</title>
-<meta name="description" content="Sete horas de mesa de trabalho no Alphaville, em Nova Lima, na Grande BH pra montar o comercial de 2027 da sua empresa: meta, funil e time. 25 vagas.">
+<meta name="description" content="Um dia de mesa de trabalho no Alphaville, em Nova Lima, na Grande BH pra montar o comercial de 2027 da sua empresa: meta, funil e time. Vagas limitadas.">
 <meta property="og:title" content="Evento presencial com Fabrício Nunnes · Alphaville, Nova Lima">
-<meta property="og:description" content="Monte o comercial de 2027 da sua empresa em um dia. 25 vagas.">
+<meta property="og:description" content="Monte o comercial de 2027 da sua empresa em um dia. Vagas limitadas.">
 <meta property="og:image" content="https://unvholdings.com.br/evento/og.jpg">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#082B48">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="image" href="/evento/fabricio-palestra.webp" fetchpriority="high">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
-<link rel="stylesheet" href="/evento/evento.css?v=20261202a">
+<link rel="stylesheet" href="/evento/evento.css?v=20261209a">
 <style>
 :root{ --navy2:#051c30; --fio:rgba(255,255,255,.14); }
 body{ background:#fff; }
@@ -181,10 +181,10 @@ details p{ margin:12px 0 0; color:var(--mut); font-size:16.5px; }
   <div>
     <div class="olho" style="color:#ff8f7a">Evento presencial com Fabrício Nunnes</div>
     <h1 id="promessa" class="t-media">Como fazer um <span class="r">planejamento comercial de 2027</span> que bate meta desde janeiro, mesmo sem consultoria</h1>
-    <p class="sub">Sete horas de mesa de trabalho, com o seu número na mão. Você chega com a empresa do jeito que está e sai com meta, funil e rotina do time definidos.</p>
+    <p class="sub"><span data-t="DuracaoCap">Sete horas</span> de mesa de trabalho, com o seu número na mão. Você chega com a empresa do jeito que está e sai com meta, funil e rotina do time definidos.</p>
     <div class="fatos">
       <div><b data-t="data">10/12</b><span data-t="semana">quinta-feira</span></div>
-      <div><b data-t="horario">14h às 21h</b><span>sete horas</span></div>
+      <div><b data-t="horario">14h às 21h</b><span data-t="duracao">sete horas</span></div>
       <div><b data-t="cidade">Alphaville, Nova Lima</b><span>encontro presencial</span></div>
       <div><b><span data-t="vagas">25</span> vagas</b><span>turma única</span></div>
     </div>
@@ -264,7 +264,7 @@ details p{ margin:12px 0 0; color:var(--mut); font-size:16.5px; }
     <div class="olho">Agenda do dia</div>
     <h2>Das <span data-t="horario">14h às 21h</span>, um documento pronto <span class="r">a cada bloco</span></h2>
   </div>
-  <div class="linha sobe">
+  <div class="linha sobe" data-agenda>
     <div><b>13h30</b><strong>Credenciamento</strong><i>Café e material na mesa.</i></div>
     <div><b>14h00</b><strong>Diagnóstico</strong><i>Raio-x comercial da sua empresa, ao vivo.</i></div>
     <div><b>15h30</b><strong>Meta de 2027</strong><i>Desdobrada por mês, canal e vendedor.</i></div>
@@ -298,7 +298,7 @@ details p{ margin:12px 0 0; color:var(--mut); font-size:16.5px; }
     <div class="preco" data-t="preco">R$ 97</div>
     <p style="color:#9fb3c8;margin:0">por pessoa, no Pix ou no cartão</p>
     <ul>
-      <li>Sete horas presenciais com o Fabrício, <span data-t="emCidade">no Alphaville, em Nova Lima, na Grande BH</span></li>
+      <li><span data-t="DuracaoCap">Sete horas</span> presenciais com o Fabrício, <span data-t="emCidade">no Alphaville, em Nova Lima, na Grande BH</span></li>
       <li>Os quatro documentos da sua empresa preenchidos</li>
       <li>Material impresso e coffee</li>
       <li>Pode levar o sócio por mais <span data-t="precoSocio">R$ 48,50</span></li>
@@ -326,7 +326,7 @@ details p{ margin:12px 0 0; color:var(--mut); font-size:16.5px; }
   <a class="btn ir" href="/evento/checkout/">Garantir vaga · <span data-t="preco">R$ 97</span></a>
 </div></div>
 
-<script src="/evento/evento.js?v=20261202a"></script>
+<script src="/evento/evento.js?v=20261209a"></script>
 <script>
 (function(){
 "use strict";
@@ -368,7 +368,7 @@ cadeiras(25, null);
 
 /* faixa que corre */
 function faixa(v){
-  var itens = [v.semanaCap + " " + v.data, v.cidade, v.horario, v.vagas + " vagas", "7 horas de mesa de trabalho", "Ingresso " + v.preco], h = "";
+  var itens = [v.semanaCap + " " + v.data, v.cidade, v.horario, v.vagas + " vagas", v.horasMesa || "7 horas de mesa de trabalho", "Ingresso " + v.preco], h = "";
   for(var k = 0; k < 6; k++) itens.forEach(function(t){ h += "<span>" + M.esc(t) + "</span><i>✦</i>"; });
   $("trilho").innerHTML = h;
 }
