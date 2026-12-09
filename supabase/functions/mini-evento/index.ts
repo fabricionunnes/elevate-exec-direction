@@ -182,7 +182,17 @@ function publica(t: any, nPagos: number) {
 async function turma(sb: SB, body: Record<string, unknown>) {
   const t = await turmaPorSlug(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
-  return json({ turma: publica(t, await pagos(sb, t.id)) });
+  const pub = publica(t, await pagos(sb, t.id));
+  // Turma fechada (vagas esgotadas ou venda encerrada): manda junto a próxima turma com venda aberta, pra página avisar e levar pro checkout dela (09/12/2026).
+  let proxima: Record<string, unknown> | null = null;
+  if (!pub.aberta) {
+    const { data: seguintes } = await sb.from("miniev_turmas").select("*").eq("ativa", true).gt("data_evento", t.data_evento).order("data_evento", { ascending: true }).limit(5);
+    for (const x of seguintes || []) {
+      const px = publica(x, await pagos(sb, x.id));
+      if (px.aberta) { proxima = { slug: px.slug, data_evento: px.data_evento, horario: px.horario, cidade: px.cidade, preco_cents: px.preco_cents }; break; }
+    }
+  }
+  return json({ turma: pub, proxima });
 }
 
 /** Instagram digitado pela pessoa: aceita @perfil, perfil ou link do perfil; devolve "@perfil" ou "". */
