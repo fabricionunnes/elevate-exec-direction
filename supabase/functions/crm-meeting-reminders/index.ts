@@ -171,8 +171,18 @@ async function rodar(dry: boolean) {
         ? (await supabase.from("onboarding_staff").select("name").eq("id", act.responsible_staff_id || lead.closer_staff_id || lead.owner_staff_id).maybeSingle()).data : null;
       const texto = render(regra.message, variaveis(lead, act, resp, agora));
       if (dry) { saida.push({ regra: regra.name, lead: lead.name, reuniao: act.scheduled_at, status: "enviaria", phone, texto }); continue; }
+      // Trava ANTES de mandar: se o registro não gravar, não manda. Em 09/12/2026 o Edeval recebeu o lembrete
+      // 9 vezes, uma a cada 5 min: a reunião foi remarcada, o registro novo esbarrava no antigo e o erro passava calado.
+      const { data: trava, error: errTrava } = await supabase.from("crm_meeting_reminder_runs")
+        .insert({ reminder_id: regra.id, activity_id: act.id, lead_id: lead.id, status: "sent", phone, message: texto }).select("id").single();
+      if (errTrava || !trava) {
+        console.error("crm-meeting-reminders: registro não gravou, lembrete NÃO enviado", lead.id, errTrava?.message);
+        saida.push({ regra: regra.name, lead: lead.name, status: "bloqueado", error: errTrava?.message || "sem registro" });
+        continue;
+      }
       const r = await enviar(inst, phone, texto);
-      await registrar(r.ok ? "sent" : "failed", { phone, instance_label: r.label, message: texto, error: r.ok ? null : r.error });
+      await supabase.from("crm_meeting_reminder_runs").update({ status: r.ok ? "sent" : "failed", instance_label: r.label, error: r.ok ? null : r.error }).eq("id", trava.id);
+      saida.push({ regra: regra.name, lead: lead.name, status: r.ok ? "sent" : "failed", phone });
       if (r.ok) {
         await registrarNoAtendimento(lead, phone, inst, texto, r.remoteId || null);
         await supabase.rpc("crm_meeting_reminder_touch", { p_id: regra.id }).then(() => {}, () => {});
