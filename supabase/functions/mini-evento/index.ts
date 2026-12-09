@@ -161,6 +161,14 @@ async function turmaPorSlug(sb: SB, slug: unknown) {
   const { data } = s ? await q.eq("slug", s).maybeSingle() : await q.order("data_evento", { ascending: true }).limit(1).maybeSingle();
   return data;
 }
+/** Turma pra quem está entrando agora (cadastro): se a pedida já fechou, cai na próxima com venda aberta, pra o lead nascer na turma que ainda vende (09/12/2026). */
+async function turmaDeEntrada(sb: SB, slug: unknown) {
+  const t = await turmaPorSlug(sb, slug);
+  if (!t || publica(t, await pagos(sb, t.id)).aberta) return t;
+  const { data: seguintes } = await sb.from("miniev_turmas").select("*").eq("ativa", true).gt("data_evento", t.data_evento).order("data_evento", { ascending: true }).limit(5);
+  for (const x of seguintes || []) if (publica(x, await pagos(sb, x.id)).aberta) return x;
+  return t;
+}
 /** Vagas ocupadas: soma as pessoas de cada ingresso pago (pacotes de 2 e 3). Erro de leitura estoura, pra nunca vender com contagem zerada. */
 async function pagos(sb: SB, turmaId: string): Promise<number> {
   const { data, error } = await sb.from("miniev_inscricoes").select("pessoas").eq("turma_id", turmaId).eq("status", "pago").limit(1000);
@@ -314,7 +322,7 @@ async function leadNoMeta(leadId: string, body: Record<string, unknown>, req: Re
 }
 
 async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
-  const t = await turmaPorSlug(sb, body.slug);
+  const t = await turmaDeEntrada(sb, body.slug);
   if (!t) return json({ error: "turma_nao_encontrada" }, 404);
   const a = { nome: so(body.nome, 120), telefone: digitos(body.telefone), email: so(body.email, 160).toLowerCase(), desafio: so(body.desafio, 800) };
   const instagram = arroba(body.instagram), quiz = so(body.quiz, 800);
