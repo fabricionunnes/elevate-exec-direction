@@ -60,12 +60,37 @@ function preencher(t){
     promessa: t.promessa || "", emCidade: emCidade(t.cidade), EmCidade: emCidade(t.cidade).replace(/^./, function(c){ return c.toUpperCase(); })
   };
   v.local = t.local_nome || v.EmCidade;
+  /* duração, período e prazo saem do horário e da data da turma: nada de "sete horas" ou "quinta" fixo na página (09/12/2026) */
+  var hh = String(t.horario || "").match(/(\d{1,2})h.*?(\d{1,2})h/), ini = hh ? +hh[1] : 14, nh = hh ? Math.max(1, +hh[2] - +hh[1]) : 7;
+  var EXT = ["", "uma hora", "duas horas", "três horas", "quatro horas", "cinco horas", "seis horas", "sete horas", "oito horas", "nove horas", "dez horas", "onze horas", "doze horas"];
+  v.duracao = EXT[nh] || (nh + " horas"); v.DuracaoCap = v.duracao.charAt(0).toUpperCase() + v.duracao.slice(1);
+  v.horasMesa = nh + " horas de mesa de trabalho";
+  v.periodo = ini >= 12 ? "a tarde e a noite" : "o dia inteiro";
+  v.semanaCurta = v.semanaCap.replace("-feira", "");
+  if(t.venda_ate){ var va = new Date(t.venda_ate), pz = dataExtenso(va.getFullYear() + "-" + ("0" + (va.getMonth()+1)).slice(-2) + "-" + ("0" + va.getDate()).slice(-2)); v.vendaAte = pz.semana.replace("-feira", "") + ", " + pz.curto + ", às " + va.getHours() + "h" + (va.getMinutes() ? ("0" + va.getMinutes()).slice(-2) : ""); }
+  /* agenda do dia por turma; sem agenda cadastrada, fica a que está escrita na página */
+  var ag = AGENDAS[t.slug], cx = document.querySelector("[data-agenda]");
+  if(ag && cx) cx.innerHTML = ag.map(function(a, i){ return "<div" + (i === ag.length - 1 ? ' style="padding-bottom:0"' : "") + "><b>" + esc(a[0]) + "</b><strong>" + esc(a[1]) + "</strong><i>" + esc(a[2]) + "</i></div>"; }).join("");
   Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function(el){ var k = el.getAttribute("data-t"); if(v[k] !== undefined && v[k] !== null) el.textContent = v[k]; });
   /* vagas restantes só aparecem quando o servidor manda o número (menos de 10 sobrando) */
   var sabe = t.restantes !== null && t.restantes !== undefined;
   Array.prototype.forEach.call(document.querySelectorAll("[data-resta]"), function(el){ el.style.display = (el.getAttribute("data-resta") === "sim") === sabe ? "" : "none"; });
   return v;
 }
+
+/* Agenda do dia de cada turma (slug). A de 10/12, das 14h às 21h, é a que está escrita na página de venda. */
+var AGENDAS = {
+  "mansao-19dez": [
+    ["08h30", "Credenciamento", "Café e material na mesa."],
+    ["09h00", "Diagnóstico", "Raio-x comercial da sua empresa, ao vivo."],
+    ["10h30", "Meta de 2027", "Desdobrada por mês, canal e vendedor."],
+    ["12h00", "Almoço", "Conversa de mesa com os outros empresários."],
+    ["13h30", "Funil e captação", "Canais, rotina e onde entra a IA."],
+    ["15h00", "Conversão", "Roteiro de venda, retorno ao cliente e ritual de gestão do time."],
+    ["16h15", "Café", "Pausa e troca entre as mesas."],
+    ["16h45", "Casos reais e próximos passos", "O que fazer na segunda de manhã."]
+  ]
+};
 
 /* As 10 promessas do teste. O anúncio manda ?p=N e a página repete a mesma headline (o que a pessoa clicou é o que ela lê). */
 var PROMESSAS = {
@@ -79,7 +104,15 @@ var PROMESSAS = {
   8:  ["Sua empresa está perdendo venda. Você sabe onde?", "Como achar onde sua empresa perde venda com um *diagnóstico comercial,* mesmo sem consultoria"],
   9:  ["Sistema escala. Improviso não.", "Como criar uma *máquina de vendas* que bate meta toda semana, sem depender do dono"],
   10: ["Sem palco. Sem plateia de 500 pessoas.", "Como *25 empresários de BH* vão montar o comercial de 2027 em uma *sala fechada,* sem parar a empresa"],
-  11: ["Time parado é time sem lead.", "Como *lotar seu time comercial de leads qualificados* e bater meta todo mês, mesmo sem aumentar a verba"]
+  11: ["Time parado é time sem lead.", "Como *lotar seu time comercial de leads qualificados* e bater meta todo mês, mesmo sem aumentar a verba"],
+  /* 12 a 18 (09/12/2026): escritas a partir das falas de clientes em 64 reuniões de vendas; o gancho é a frase do cliente */
+  12: ["Seu time tem comissão. O que falta é cobrança.", "Como ter um *time de vendas cobrado todo dia* e bater meta todo mês, mesmo sem você ter tempo"],
+  13: ["Quase 200 leads e nenhum comparecimento.", "Como fazer o *lead que chega virar venda* e parar de só gastar com tráfego, mesmo sem trocar de agência"],
+  14: ["Um mês bate a meta. Depois passa dois, três sem bater.", "Como acabar com a *montanha-russa nas vendas* e bater meta todo mês, mesmo sem aumentar o time"],
+  15: ["Na sua empresa ainda é você pra tudo?", "Como deixar de ser o *apagador de incêndio* e fazer o comercial funcionar sozinho, mesmo sem gerente"],
+  16: ["Você treina o vendedor, ele sai e te deixa na mão.", "Como *contratar vendedor* que fica e bate meta, mesmo sem achar gente pronta no mercado"],
+  17: ["Fala o preço, o cliente some.", "Como *vender sem brigar por preço,* mesmo com o concorrente cobrando mais barato"],
+  18: ["Só um liga pra cliente. Os outros só tiram pedido.", "Como transformar *tirador de pedido em vendedor* que busca cliente novo, mesmo sem trocar o time"]
 };
 /* promessa da visita: vem em ?p= e fica guardada pra seguir da captura até o checkout */
 function promessaN(){

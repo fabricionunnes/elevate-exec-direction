@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- fonte carrega sem travar a abertura da página -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/evento/evento.css?v=20261202a">
+<link rel="stylesheet" href="/evento/evento.css?v=20261209a">
 <style>
 :root{ --navy2:#051c30; --fio:rgba(255,255,255,.12); --verde:#22c77a; --ouro:#ffc83d; --verm:#ff5a4d; }
 html,body{ background:var(--navy2); }
@@ -163,21 +163,22 @@ body{ color:#fff; min-height:100vh; overflow-x:hidden; }
       <div class="zap"><b>Acabamos de te mandar uma mensagem no WhatsApp.</b> É só responder que a gente te manda o resultado completo do seu teste: quanto ficou na mesa e por onde o dinheiro saiu.</div>
     </div>
     <div class="convite">
-      <h3>Quinta você fecha essas portas, com o seu número na mesa</h3>
+      <h3><span data-t="semanaCurta">Quinta</span> você fecha essas portas, com o seu número na mesa</h3>
       <p>Evento presencial com o Fabrício Nunnes, só pra donos de empresa. Você chega com o seu jogo e sai com o plano do seu comercial montado.</p>
       <ul><li>Diagnóstico do seu funil com os seus números</li><li>Meta, rotina do time e funil definidos</li><li>Mesa com outros empresários acima de R$ 50 mil por mês</li></ul>
-      <div class="ingresso"><div><small>Ingresso</small><b>R$ 97</b></div><div class="lugar"><small>Local</small><span>Alphaville, Nova Lima</span><span>Quinta 10/12 · 14h às 21h</span></div></div>
+      <div class="ingresso"><div><small>Ingresso</small><b data-t="preco">R$ 97</b></div><div class="lugar"><small>Local</small><span data-t="cidade">Alphaville, Nova Lima</span><span><span data-t="semanaCurta">Quinta</span> <span data-t="data">10/12</span> · <span data-t="horario">14h às 21h</span></span></div></div>
       <a class="btn" id="ir-evento" href="/evento/checkout/">Quero minha vaga</a>
-      <span class="miuda">Inscrições até quarta, 09/12, às 18h. Vagas limitadas.</span>
+      <span class="miuda">Inscrições até <span data-t="vendaAte">quarta, 09/12, às 18h</span>. Vagas limitadas.</span>
     </div>
   </div></section>
 
 </main>
-<script src="/evento/evento.js?v=20261202a" defer></script>
+<script src="/evento/evento.js?v=20261209a" defer></script>
 <script>
 document.addEventListener("DOMContentLoaded", function(){
 "use strict";
 var M = window.MiniEvento; M.pixel();
+M.api({ action:"turma", slug:M.slug() }).then(function(d){ M.preencher(d.turma); }).catch(function(){});
 var u = M.utm(), AD = M.anuncio(), PR = M.promessa(), SALVO = M.leadSalvo();
 function $(id){ return document.getElementById(id); }
 function mostra(id){ ["t-form","t-jogo","t-res"].forEach(function(t){ $(t).classList.toggle("on", t === id); }); window.scrollTo(0,0); }
