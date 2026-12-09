@@ -11,7 +11,29 @@ var MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agos
 function qp(n){ try { return new URLSearchParams(location.search).get(n) || undefined; } catch(e){ return undefined; } }
 function api(body){
   return fetch(FN, { method:"POST", headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + ANON, "apikey": ANON }, body: JSON.stringify(body) })
-    .then(function(r){ return r.json().then(function(d){ if(!r.ok || d.error){ var e = new Error(d && d.error || r.status); e.code = d && d.error; e.detalhe = d && d.detalhe; throw e; } return d; }); });
+    .then(function(r){ return r.json().then(function(d){ if(!r.ok || d.error){ var e = new Error(d && d.error || r.status); e.code = d && d.error; e.detalhe = d && d.detalhe; throw e; } if(body && body.action === "turma") avisoProxima(d); return d; }); });
+}
+/* Turma fechada com outra aberta: avisa que as vagas acabaram e leva pro checkout da próxima (09/12/2026).
+   Só nas páginas de entrada (captura, venda e checkout); quem já pagou (obrigado, preparo, call) não vê. */
+function avisoProxima(d){
+  try {
+    if(!d || !d.turma || d.turma.aberta || !d.proxima || document.getElementById("mevProx")) return;
+    if(/\/evento\/(obrigado|preparo|call|diagnostico)\b/.test(location.pathname)) return;
+    var a = dataExtenso(d.turma.data_evento), n = dataExtenso(d.proxima.data_evento), pn = null;
+    try { pn = qp("p") || sessionStorage.getItem("unv_miniev_p"); } catch(e){}
+    var href = "/evento/checkout/?t=" + encodeURIComponent(d.proxima.slug) + (pn && /^\d+$/.test(pn) ? "&p=" + pn : "");
+    var motivo = d.turma.esgotado ? "As vagas do dia " + a.curto + " acabaram." : "As vendas do dia " + a.curto + " encerraram.";
+    var x = document.createElement("div"); x.id = "mevProx";
+    x.setAttribute("style", "position:fixed;inset:0;z-index:99999;background:rgba(4,16,28,.93);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Helvetica,Arial,sans-serif");
+    x.innerHTML = '<div style="background:#fff;color:#082B48;max-width:460px;width:100%;border-radius:18px;padding:34px 26px 28px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)">' +
+      '<div style="font-size:12px;letter-spacing:2.5px;text-transform:uppercase;font-weight:700;color:#F40505;margin-bottom:12px">Turma lotada</div>' +
+      '<div style="font-size:26px;line-height:1.15;font-weight:800;margin-bottom:12px">' + esc(motivo) + '</div>' +
+      '<div style="font-size:17px;line-height:1.45;margin-bottom:22px">A próxima turma é <b>' + esc(n.semana) + ', ' + esc(n.curto) + '</b>, das ' + esc(String(d.proxima.horario || "").replace(/^(\d+h\S*)\s+às\s+/, "$1 às ")) + ', ' + esc(emCidade(d.proxima.cidade)) + '.</div>' +
+      '<a href="' + href + '" style="display:block;background:#F40505;color:#fff;text-decoration:none;font-weight:800;font-size:17px;padding:17px 14px;border-radius:12px">Garantir minha vaga no dia ' + esc(n.curto) + '</a>' +
+      '<div style="font-size:13px;color:#5b6b7a;margin-top:14px">São só ' + esc(String(d.turma.vagas)) + ' cadeiras por turma.</div></div>';
+    (document.body || document.documentElement).appendChild(x);
+    eventoProprio("TurmaLotadaVista", { de: d.turma.slug, para: d.proxima.slug });
+  } catch(e){}
 }
 function sessao(){
   try { var s = localStorage.getItem("unv_miniev_sessao"); if(!s){ s = Date.now().toString(36) + Math.random().toString(36).slice(2,10); localStorage.setItem("unv_miniev_sessao", s); } return s; }
