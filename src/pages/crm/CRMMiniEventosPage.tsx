@@ -71,14 +71,18 @@ function Barra({ valor, meta, cor = "#082B48" }: { valor: number; meta: number; 
 }
 
 function Placar({ rotulo, valor, meta, texto, cor }: { rotulo: string; valor: number; meta?: number; texto?: string; cor?: string }) {
+  // número sempre em uma linha só e dentro do card: quanto mais comprido o texto, menor a letra (09/12/2026)
+  const txt = texto ?? valor.toLocaleString("pt-BR");
+  const larg = txt.length + (meta !== undefined ? meta.toLocaleString("pt-BR").length * 0.6 + 1 : 0);
+  const tam = larg > 11 ? "text-lg sm:text-xl" : larg > 8 ? "text-xl sm:text-2xl" : "text-2xl sm:text-3xl";
   return (
-    <div className="rounded-xl border bg-white p-4">
+    <div className="flex min-w-0 flex-col rounded-xl border bg-white p-4">
       <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{rotulo}</div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-3xl font-extrabold text-[#082B48] tabular-nums" style={cor ? { color: cor } : undefined}>{texto ?? valor.toLocaleString("pt-BR")}</span>
+      <div className="mt-1 flex h-9 min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+        <span className={`${tam} font-extrabold leading-9 text-[#082B48] tabular-nums`} style={cor ? { color: cor } : undefined}>{txt}</span>
         {meta !== undefined && <span className="text-sm text-slate-400">/ {meta.toLocaleString("pt-BR")}</span>}
       </div>
-      {meta !== undefined && <div className="mt-2"><Barra valor={valor} meta={meta} cor={valor >= meta ? "#16a34a" : "#082B48"} /></div>}
+      <div className="mt-2 h-2">{meta !== undefined && <Barra valor={valor} meta={meta} cor={valor >= meta ? "#16a34a" : "#082B48"} />}</div>
     </div>
   );
 }

@@ -17,9 +17,9 @@ const ordena = (a: Linha, b: Linha) => b.cliques - a.cliques || b.cliques / (b.i
 
 function Metrica({ rotulo, valor }: { rotulo: string; valor: string | number }) {
   return (
-    <div className="rounded-lg bg-white/10 px-3 py-2">
-      <div className="text-xl font-extrabold tabular-nums leading-tight">{typeof valor === "number" ? valor.toLocaleString("pt-BR") : valor}</div>
-      <div className="text-[10px] font-bold uppercase tracking-wider text-white/70">{rotulo}</div>
+    <div className="min-w-0 rounded-lg bg-white/10 px-2 py-2 sm:px-3">
+      <div className="whitespace-nowrap text-base font-extrabold tabular-nums leading-tight sm:text-xl">{typeof valor === "number" ? valor.toLocaleString("pt-BR") : valor}</div>
+      <div className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/70 sm:text-[10px] sm:tracking-wider">{rotulo}</div>
     </div>
   );
 }
