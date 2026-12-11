@@ -41,6 +41,9 @@ const ANTES_DO_CHECKOUT = new Set([ETAPA.novo, ETAPA.completo, ETAPA.naoComprou,
 const ANTES_DO_PAGO = new Set([...ANTES_DO_CHECKOUT, ETAPA.checkout]);
 const ORIGEM = "e1e00000-0000-4000-8000-000000000002";
 const TAG_TURMA = "e1e00000-0000-4000-8000-000000000031";
+/** Etiqueta de cada turma (10/12/2026): quem entra pela turma de 19/12 nasce com a etiqueta dela; turma sem etiqueta própria usa a de 10/12. */
+const TAG_POR_TURMA: Record<string, string> = { "mansao-19dez": "e1e00000-0000-4000-8000-000000000034" };
+const tagDaTurma = (t: any) => TAG_POR_TURMA[String(t?.slug || "")] || TAG_TURMA;
 const TAG_PAGO = "e1e00000-0000-4000-8000-000000000032";
 const TAG_SOCIO = "e1e00000-0000-4000-8000-000000000033";
 const DONO_FABRICIO = "b1a918b1-8776-4962-898e-5d97c7cc80c1";
@@ -266,7 +269,19 @@ async function acharLead(sb: SB, k: string, email?: string) {
   const { data } = await sb.from("crm_leads").select("id, phone, email, stage_id, notes, owner_staff_id")
     .eq("pipeline_id", PIPELINE).or(ors.join(",")).order("created_at", { ascending: false }).limit(10);
   const c = data || [];
-  return c.find((l: any) => chaveTel(l.phone) === k) || (email ? c.find((l: any) => String(l.email || "").toLowerCase() === email) : null) || null;
+  const achado = c.find((l: any) => chaveTel(l.phone) === k) || (email ? c.find((l: any) => String(l.email || "").toLowerCase() === email) : null) || null;
+  if (achado) return achado;
+  // Telefone diferente do cadastro (10/12/2026: Kelly e Guilherme leram o QR com outro número e viraram lead duplicado):
+  // procura também no telefone da inscrição e nos telefones extras do lead.
+  const { data: insc } = await sb.from("miniev_inscricoes").select("lead_id, telefone").ilike("telefone", `%${k.slice(-8)}`).not("lead_id", "is", null).order("criado_em", { ascending: false }).limit(10);
+  let id: string | null = (insc || []).find((i: any) => chaveTel(i.telefone) === k)?.lead_id || null;
+  if (!id) {
+    const { data: extras } = await sb.from("crm_leads").select("id, extra_phones").eq("pipeline_id", PIPELINE).not("extra_phones", "is", null).order("created_at", { ascending: false }).limit(500);
+    id = (extras || []).find((l: any) => (l.extra_phones || []).some((p: string) => chaveTel(p) === k))?.id || null;
+  }
+  if (!id) return null;
+  const { data: l } = await sb.from("crm_leads").select("id, phone, email, stage_id, notes, owner_staff_id").eq("id", id).eq("pipeline_id", PIPELINE).maybeSingle();
+  return l || null;
 }
 
 /** Aviso no WhatsApp pessoal do Fabrício (30/11/2026: "os leads que chegarem tem que me avisar no meu whatsapp pessoal"). Nunca trava o formulário. */
@@ -351,7 +366,7 @@ async function lead(sb: SB, body: Record<string, unknown>, req: Request) {
     }).select("id").single();
     if (error || !criado) { console.error("[mini-evento] lead", error); return json({ error: "falha_lead" }, 500); }
     l = criado; novo = true;
-    await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
+    await sb.from("crm_lead_tags").insert({ lead_id: l.id, tag_id: tagDaTurma(t) }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
     await sb.from("miniev_eventos").insert({ turma_id: t.id, tipo: "lead_criado", lead_id: l.id, sessao: so(body.sessao, 60) || null, dados: { p: p || null, anuncio: r.utm_content, origem: so(body.origem, 20) || null } });
     await leadNoMeta(l.id, body, req);
     if (qualificado(faixa, so(body.vendedores, 20))) await qualificadoNoMeta(sb, l.id, body, req);
@@ -1267,7 +1282,7 @@ async function leadDoQr(sb: SB, t: any, body: Record<string, unknown>) {
       notes: `Entrou pelo QR code da call no evento (${quando()}) · ${t.nome}`, utm_source: "qr-evento", utm_campaign: "mini-evento",
     }).select("id, name, phone, email, company, stage_id").single();
     if (error || !criado) { console.error("[mini-evento] lead do qr", error); return { erro: "falha_lead" }; }
-    await sb.from("crm_lead_tags").insert({ lead_id: criado.id, tag_id: TAG_TURMA }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
+    await sb.from("crm_lead_tags").insert({ lead_id: criado.id, tag_id: tagDaTurma(t) }).then((x: any) => { if (x.error) console.error("[mini-evento] tag", x.error); });
     l = criado;
   }
   const hoje = ymdBR(Date.now());
