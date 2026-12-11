@@ -42,7 +42,7 @@ const ANTES_DO_PAGO = new Set([...ANTES_DO_CHECKOUT, ETAPA.checkout]);
 const ORIGEM = "e1e00000-0000-4000-8000-000000000002";
 const TAG_TURMA = "e1e00000-0000-4000-8000-000000000031";
 /** Etiqueta de cada turma (10/12/2026): quem entra pela turma de 19/12 nasce com a etiqueta dela; turma sem etiqueta própria usa a de 10/12. */
-const TAG_POR_TURMA: Record<string, string> = { "mansao-19dez": "e1e00000-0000-4000-8000-000000000034" };
+const TAG_POR_TURMA: Record<string, string> = { "mansao-19dez": "e1e00000-0000-4000-8000-000000000034", "mansao-12jan": "e1e00000-0000-4000-8000-000000000035" };
 const tagDaTurma = (t: any) => TAG_POR_TURMA[String(t?.slug || "")] || TAG_TURMA;
 const TAG_PAGO = "e1e00000-0000-4000-8000-000000000032";
 const TAG_SOCIO = "e1e00000-0000-4000-8000-000000000033";
@@ -911,11 +911,13 @@ async function trilhas(sb: SB, limite: number, simular?: { hoje: string; hora: n
         texto: (n) => `${n}é amanhã. ${Semana}, ${dia}/${mes}, das ${t.horario}. Local: ${local}.${t.mapa_url ? ` Mapa: ${t.mapa_url}` : ""} O credenciamento abre 30 minutos antes. Traz notebook ou caderno e os números do seu comercial. Confirma presença com um OK?` },
       { chave: "B4", quem: (id) => hoje === D && h >= 9 && h < hIni && pago.has(id),
         texto: (n) => `Bom dia${n ? `, ${n.replace(/, $/, "")}` : ""}. É hoje. O credenciamento abre às ${hIni - 1}h30 e a gente começa às ${hIni}h em ponto. Te espero lá.` },
-      { chave: "C1", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !!pago.get(id).presente_em,
+      // C1 não vai pra quem já marcou a call no próprio evento (QR): pedir horário a quem já tem horário saiu em 11/12/2026 pra 7 pessoas
+      { chave: "C1", quem: (id, l) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !!pago.get(id).presente_em && ![etapa(6), etapa(7), etapa(8)].includes(l.stage_id),
         texto: (n) => `${n}foi muito bom ter você no evento. Quero olhar com você o plano que montou e definir os próximos passos. Qual o melhor horário pra uma conversa de 40 minutos com o Fabrício essa semana?` },
-      { chave: "C2", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && naoComprou(id) && abordado.has(id), novaEtapa: ETAPA.naoComprou,
+      // C2 e C3 desligadas a pedido do Fabrício (11/12/2026): saíram sozinhas no dia seguinte da turma 1 e atropelaram o convite manual da turma seguinte
+      { chave: "C2", desligada: true, quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && naoComprou(id) && abordado.has(id), novaEtapa: ETAPA.naoComprou,
         texto: (n) => `${n}vi que você se inscreveu no evento e não conseguiu ir. Qual tem sido sua maior dificuldade no comercial hoje? Se fizer sentido, a gente marca 30 minutos essa semana pra olhar isso.` },
-      { chave: "C3", quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !pago.get(id).presente_em, novaEtapa: etapa(10),
+      { chave: "C3", desligada: true, quem: (id) => hoje === ymdMais(D, 1) && h >= 10 && pago.has(id) && !pago.get(id).presente_em, novaEtapa: etapa(10),
         texto: (n) => `${n}senti sua falta no evento. Sua vaga vale pra próxima turma. Enquanto isso, quer que a gente olhe seu comercial em uma conversa rápida essa semana?` },
     ];
     if (hoje === ymdMais(D, -1) && h >= 17 && !t.endereco && pago.size) resumo.sem_endereco = pago.size;
