@@ -121,7 +121,7 @@ async function criarPreferencia(token: string, pref: Record<string, unknown>) {
 }
 
 async function linksDaRecorrencia(supabase: any, body: any, account: string, token: string) {
-  const maxParcelas = Math.max(1, Math.min(12, Math.round(Number(body.installments) || 12)));
+  let maxParcelas = Math.max(1, Math.min(12, Math.round(Number(body.installments) || 12)));
   const refazer = body.refazer === true; // gera link novo mesmo se a parcela já tem um do Mercado Pago
 
   let q = supabase.from("company_invoices")
@@ -133,6 +133,18 @@ async function linksDaRecorrencia(supabase: any, body: any, account: string, tok
   if (!invoices?.length) return j({ ok: false, error: "nenhuma parcela em aberto pra gerar link" });
 
   const chargeId = invoices[0].recurring_charge_id as string | null;
+  // Sem limite no pedido (botão "Link do cartão", parcela nova): repete o que a recorrência já usa.
+  // Uma recorrência criada "só à vista" (1x) não pode voltar a sair com 12x nas parcelas seguintes (11/12/2026).
+  if (!body.installments && chargeId) {
+    const { data: comLink } = await supabase.from("company_invoices").select("payment_link_id")
+      .eq("recurring_charge_id", chargeId).not("payment_link_id", "is", null)
+      .order("due_date", { ascending: true }).limit(1).maybeSingle();
+    if (comLink?.payment_link_id) {
+      const { data: pl } = await supabase.from("payment_links").select("installments, provider")
+        .eq("id", comLink.payment_link_id).maybeSingle();
+      if (pl?.provider === PROVIDER[account] && Number(pl.installments) >= 1) maxParcelas = Math.min(12, Math.round(Number(pl.installments)));
+    }
+  }
   const { data: charge } = chargeId
     ? await supabase.from("company_recurring_charges").select("id, customer_name, customer_email").eq("id", chargeId).maybeSingle()
     : { data: null };
