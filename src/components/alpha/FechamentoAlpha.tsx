@@ -44,7 +44,7 @@ export function FechamentoAlpha({ d, x, projectId, onSalvo, irPara }: {
   return (
     <>
       <div className="al-aviso">
-        Todo mês você confere os números e fecha o mês aqui, até o dia 10 do mês seguinte. Mês fechado no prazo conta para o Capital do Próximo Salto.
+        Todo mês você confere os números e fecha o mês aqui, até o dia 10 do mês seguinte. Mês fechado no prazo mantém o seu painel e o diagnóstico em dia.
         Neste ano: <b>{noPrazo} fechados no prazo</b>{pend.length ? <> e <b>{pend.length} aguardando fechamento</b></> : null}.
       </div>
       <div className="al-fech">
@@ -62,7 +62,7 @@ export function FechamentoAlpha({ d, x, projectId, onSalvo, irPara }: {
             <div key={s.mes} className={`p al-fmes ${rot.c}`}>
               <div className="lbl">{MESES_NOME[s.mes - 1]}</div>
               <span className={`st ${rot.c}`}>{rot.t}</span>
-              {s.estado === "antes" && <div className="sub" style={{ marginTop: 8 }}>Não conta para o Capital do Próximo Salto.</div>}
+              {s.estado === "antes" && <div className="sub" style={{ marginTop: 8 }}>Antes do início do seu projeto.</div>}
               {s.estado !== "futuro" && s.estado !== "antes" && (
                 <>
                   <div className="v" style={{ fontSize: 18, fontWeight: 800, margin: "8px 0 2px" }}><span className={lucroReal(m) >= 0 ? "pos" : "neg"}>{brl(lucroReal(m))}</span></div>

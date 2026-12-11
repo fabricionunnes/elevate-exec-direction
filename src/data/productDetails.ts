@@ -689,8 +689,7 @@ export const productDetails: Record<string, ProductDetail> = {
       "Grupo de WhatsApp da turma",
       "Kit de boas-vindas e cartão de membro",
       "Acesso ao CRM e ao ERP Financeiro da UNV durante a vigência (bônus, sem cobrança à parte)",
-      "Alpha IA: 3 processos de inteligência artificial implantados e 1 colaborador treinado como Operador Alpha IA (bônus com valor de referência de R$ 15.000, sem cobrança à parte), nas condições da Cláusula 3ª",
-      "Capital do Próximo Salto, nas condições da Cláusula 3ª"
+      "Alpha IA: 3 processos de inteligência artificial implantados e 1 colaborador treinado como Operador Alpha IA (bônus com valor de referência de R$ 15.000, sem cobrança à parte), nas condições da Cláusula 3ª"
     ],
     bestFor: "Donos de empresa com faturamento a partir de R$ 100 mil por mês que querem crescer o lucro com um comercial que roda sem eles",
     whyRecommended: "Você precisa de plano, número na tela e cobrança de verdade, ao lado de empresários do seu nível.",
@@ -710,7 +709,7 @@ export const productDetails: Record<string, ProductDetail> = {
       "Plano anual dentro do sistema",
       "Cobrança mensal entre pares",
       "Mesa de negócios entre membros",
-      "Capital do Próximo Salto"
+      "Alpha IA, CRM e ERP Financeiro de bônus"
     ],
     timeToResults: "Plano pronto no 1º encontro, resultado medido em 12 meses",
     idealProfile: [

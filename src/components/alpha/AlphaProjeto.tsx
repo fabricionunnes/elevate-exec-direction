@@ -11,7 +11,6 @@ import { DiagnosticoAlpha } from "./DiagnosticoAlpha";
 import { SimuladorAlpha } from "./SimuladorAlpha";
 import { FechamentoAlpha } from "./FechamentoAlpha";
 import { NegociosAlpha } from "./NegociosAlpha";
-import { CapitalAlpha } from "./CapitalAlpha";
 import { MesaAlpha } from "./MesaAlpha";
 import { PainelAlpha } from "./PainelAlpha";
 import { PlanejamentoAlpha } from "./PlanejamentoAlpha";
@@ -36,7 +35,6 @@ const ABAS = [
   { k: "metas", nome: "Metas", grupo: "Plano do ano" },
   { k: "simulador", nome: "Simulador de lucro", grupo: "Plano do ano" },
   { k: "participacao", nome: "Participação de lucro", grupo: "Seu dinheiro" },
-  { k: "capital", nome: "Capital do Próximo Salto", grupo: "Seu dinheiro" },
   { k: "cronograma", nome: "Encontros do ano", grupo: "A mesa" },
   { k: "mesa", nome: "Membros e indicações", grupo: "A mesa" },
   { k: "negocios", nome: "Negócios da mesa", grupo: "A mesa" },
@@ -108,7 +106,7 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
   const anos = [ano - 1, ano, ano + 1].filter((a) => a >= 2024);
   const ir = (k: string) => { setAba(k as Aba); setMesAberto(null); window.scrollTo(0, 0); };
   const sd = useMemo(() => (dados && resumo ? saude(dados, resumo, extras) : null), [dados, resumo, extras]);
-  const novas = ["diagnostico", "simulador", "fechamento", "negocios", "capital"];
+  const novas = ["diagnostico", "simulador", "fechamento", "negocios"];
 
   return (
     <div className="pc alpha">
@@ -168,7 +166,6 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
             {aba === "fechamento" && <FechamentoAlpha d={dados} x={extras} projectId={projectId} onSalvo={carregar} irPara={ir} />}
             {aba === "negocios" && <NegociosAlpha x={extras} ano={dados.ano} projectId={projectId} onSalvo={carregar} />}
             {aba === "mesa" && <MesaAlpha ano={dados.ano} projectId={projectId} modo={modo} irPara={ir} />}
-            {aba === "capital" && <CapitalAlpha d={dados} x={extras} projectId={projectId} onSalvo={carregar} irPara={ir} />}
             {aba === "planejamento" && <PlanejamentoAlpha d={dados} anterior={anterior} projectId={projectId} onSalvo={carregar} inicio={extras.inicio} />}
             {aba === "metas" && <MetasAlpha d={dados} projectId={projectId} onSalvo={carregar} />}
             {aba === "dre" && <DreAlpha d={dados} />}
