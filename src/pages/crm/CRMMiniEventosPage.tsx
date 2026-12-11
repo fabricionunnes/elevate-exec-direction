@@ -15,6 +15,7 @@ import Briefing from "./miniEventos/Briefing";
 import Trafego from "./miniEventos/Trafego";
 import Campeoes, { type PaginaPainel } from "./miniEventos/Campeoes";
 import Comparativo from "./miniEventos/Comparativo";
+import LinksVenda from "./miniEventos/LinksVenda";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 
 // As tabelas e funções miniev_* ainda não estão nos tipos gerados
@@ -91,7 +92,7 @@ const CRMMiniEventosPage = () => {
   // só o master vê (Fabrício, 25/11/2026: "só eu vou ter acesso")
   const { isMaster } = useCRMContext();
   const [slug, setSlug] = useState<string | null>(null);
-  const [turmas, setTurmas] = useState<{ slug: string; nome: string; data_evento: string }[]>([]);
+  const [turmas, setTurmas] = useState<{ slug: string; nome: string; data_evento: string; preco_cents?: number | null; precos_pacote?: Record<string, number> | null }[]>([]);
   const [p, setP] = useState<Painel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pisca, setPisca] = useState(false);
@@ -100,7 +101,7 @@ const CRMMiniEventosPage = () => {
   const rodando = useRef(false);
 
   useEffect(() => {
-    db.from("miniev_turmas").select("slug, nome, data_evento").order("data_evento", { ascending: false }).then(({ data, error }: { data: typeof turmas | null; error: { message: string } | null }) => {
+    db.from("miniev_turmas").select("slug, nome, data_evento, preco_cents, precos_pacote").order("data_evento", { ascending: false }).then(({ data, error }: { data: typeof turmas | null; error: { message: string } | null }) => {
       if (error) { setErro(error.message); return; }
       setTurmas(data || []);
       const hoje = new Date().toISOString().slice(0, 10);
@@ -263,6 +264,8 @@ const CRMMiniEventosPage = () => {
           {c.alertas.map((a) => <div key={a} className="flex items-start gap-2 text-sm font-semibold text-red-800"><AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />{a}</div>)}
         </div>
       )}
+
+      <LinksVenda turma={{ slug: t.slug, preco_cents: t.preco_cents, precos_pacote: turmas.find((x) => x.slug === t.slug)?.precos_pacote }} />
 
       <div className="flex flex-wrap gap-1.5">
         {([["desenho", "Desenho do funil"], ["painel", "Painel ao vivo"], ["trafego", "Tráfego pago"], ["respostas", "Respostas"], ["quiz", "Quiz"], ["briefing", "Briefing"], ["playbook", "Playbook completo"]] as const).map(([k, r]) => (
