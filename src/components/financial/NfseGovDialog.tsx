@@ -112,10 +112,33 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
       const { data } = await (supabase as any).from("company_invoices")
         .select("id, description, amount_cents, due_date, status, installment_number, total_installments")
         .eq("company_id", empresaId).order("due_date", { ascending: true }).limit(500);
-      // Da mais próxima de hoje pra mais longe (antes vinha da mais distante no futuro, 11/12/2026).
-      const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
-      const dist = (p: any) => p.due_date ? Math.abs(new Date(`${p.due_date}T12:00:00`).getTime() - hoje.getTime()) : Infinity;
-      setParcelas((data || []).slice().sort((x: any, y: any) => dist(x) - dist(y) || String(x.due_date).localeCompare(String(y.due_date))));
+      const lista = (data || []) as any[];
+      // Nota já emitida por parcela (cancelada ou com erro não conta: a parcela segue sem nota).
+      const notaDe: Record<string, string> = {};
+      if (lista.length) {
+        const ids = lista.map((p) => p.id);
+        const notas: any[] = [];
+        for (let i = 0; i < ids.length; i += 150) {
+          const { data: lote } = await (supabase as any).from("nfse_records")
+            .select("invoice_id, number, status").in("invoice_id", ids.slice(i, i + 150));
+          notas.push(...(lote || []));
+        }
+        for (const n of notas) {
+          if (!n.invoice_id || ["cancelled", "canceled", "error", "failed", "rejected"].includes(String(n.status))) continue;
+          notaDe[n.invoice_id] = n.number ? String(n.number) : "emitida";
+        }
+      }
+      // Ordem (11/12/2026): 1) vencidas sem nota, da mais recente pra mais antiga (o que falta faturar
+      // fica no topo); 2) a vencer sem nota, da mais próxima pra mais longe; 3) as que já têm nota, no fim, da mais recente pra mais antiga.
+      const hoje = new Date(); const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+      const grupo = (p: any) => notaDe[p.id] ? 2 : (p.due_date && p.due_date <= hojeIso ? 0 : 1);
+      const ordenada = lista.map((p) => ({ ...p, nfse_numero: notaDe[p.id] || null })).sort((x: any, y: any) => {
+        const gx = grupo(x), gy = grupo(y);
+        if (gx !== gy) return gx - gy;
+        const dx = String(x.due_date || "9999"), dy = String(y.due_date || "9999");
+        return gx === 1 ? dx.localeCompare(dy) : dy.localeCompare(dx);
+      });
+      setParcelas(ordenada);
     })();
   }, [empresaId]);
 
@@ -310,6 +333,7 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
                       label: `${new Date(`${p.due_date}T12:00:00`).toLocaleDateString("pt-BR")} · R$ ${((p.amount_cents || 0) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` +
                         (p.installment_number ? ` · ${p.installment_number}/${p.total_installments}` : "") +
                         (p.status === "paid" ? " · paga" : "") +
+                        (p.nfse_numero ? ` · NF ${p.nfse_numero === "emitida" ? "emitida" : `#${p.nfse_numero}`}` : " · sem NF") +
                         (p.description ? ` · ${p.description}` : ""),
                     }))}
                     placeholder={empresaId ? (parcelas.length ? "Escolha a parcela" : "Nenhuma cobrança lançada") : "Escolha o cliente antes"}
