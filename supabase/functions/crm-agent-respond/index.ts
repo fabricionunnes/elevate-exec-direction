@@ -5897,6 +5897,18 @@ Deno.serve(async (req)=>{
           }).limit(1).maybeSingle();
           return !!ultIn && new Date(ultIn[tsCol3]).getTime() > new Date(triggerTs).getTime() + 3000;
         };
+        // Pessoa do time respondeu enquanto o agente pensava ou "digitava" (11/12/2026, Fabrício: lead
+        // perguntou, ele respondeu à mão e 10 s depois o agente mandou outra resposta, diferente).
+        // A checagem lá de cima roda antes do tempo de digitação; esta roda de novo colada no envio.
+        // O conteúdo é comparado com os blocos desta resposta pra não confundir com o eco do próprio envio.
+        const timeRespondeu = async (blocosMeus)=>{
+          if (!triggerTs || isIG) return false;
+          const { data: saidas } = await supabase.from("crm_whatsapp_messages").select("content, is_ai").eq("conversation_id", conversation_id).eq("direction", "outbound").gt("created_at", new Date(new Date(triggerTs).getTime() + 1000).toISOString()).order("created_at", {
+            ascending: false
+          }).limit(8);
+          const meus = new Set((blocosMeus || []).map((b)=>String(b).trim()));
+          return (saidas || []).some((m)=>m.is_ai !== true && !meus.has(String(m.content || "").trim()));
+        };
         if (!dry_run && await leadFalouDeNovo()) {
           await logRun("skipped_newer_inbound");
           return {
@@ -5915,6 +5927,28 @@ Deno.serve(async (req)=>{
           const bloco = blocos[bi];
           const digitar = Math.round(tempos[bi] * fator);
           if (bi > 0 && await leadFalouDeNovo()) break;
+          let digitarEnvio = digitar;
+          if (!isIG && !dry_run) {
+            // primeira mensagem: espera a maior parte do tempo de digitação aqui e confere de novo
+            if (bi === 0 && !isOFFICIAL && digitar > 4000) {
+              await new Promise((r)=>setTimeout(r, digitar - 2500));
+              digitarEnvio = 2500;
+            }
+            let entrou = false;
+            try {
+              entrou = await timeRespondeu(blocos);
+            } catch (_) {}
+            if (entrou) {
+              if (bi === 0) {
+                await logRun("skipped_human_replied");
+                return {
+                  ok: true,
+                  skip: "pessoa do time respondeu antes; o agente não manda a resposta dele"
+                };
+              }
+              break;
+            }
+          }
           if (isIG) {
             if (bi > 0) await new Promise((r)=>setTimeout(r, Math.min(digitar, 8000)));
             const { error: sendErr } = await supabase.functions.invoke("instagram-send", {
@@ -5935,7 +5969,7 @@ Deno.serve(async (req)=>{
           } else {
             const phone = String(conv.contact?.phone || "").replace(/\D/g, "");
             if (isOFFICIAL && bi > 0) await new Promise((r)=>setTimeout(r, Math.min(digitar, 8000)));
-            const sent = isOFFICIAL ? await sendOfficialText(supabase, conv.official_instance_id, phone, bloco) : await sendWhatsAppText(supabase, conv.instance_id, phone, bloco, digitar);
+            const sent = isOFFICIAL ? await sendOfficialText(supabase, conv.official_instance_id, phone, bloco) : await sendWhatsAppText(supabase, conv.instance_id, phone, bloco, digitarEnvio);
             if (!sent.ok) {
               if (enviados > 0) break;
               await logRun("send_failed", sent.error);
