@@ -10,7 +10,6 @@ export const ALPHA_PRODUCT_ID = "mastermind-alpha";
 
 export const isAlpha = (productId?: string | null) => productId === ALPHA_PRODUCT_ID;
 
-export const ALPHA_CAPITAL = 6000;
 
 /** Texto da exclusividade: só existe quando o Fabrício concede na conversa. */
 function exclusividadeTexto(segmento?: string | null): string {
@@ -32,15 +31,9 @@ export function buildAlphaFormato(segmento?: string | null): string {
     "VII. A participação é pessoal e intransferível do representante da CONTRATANTE que assina este contrato. A ausência em encontros não gera reposição, desconto ou abatimento nas mensalidades.",
     exclusividadeTexto(segmento),
     "IX. As informações compartilhadas pelos membros nos encontros, no grupo e no sistema são confidenciais e não podem ser divulgadas a terceiros, durante e após a vigência deste contrato.",
-    `X. Capital do Próximo Salto: ao final dos 12 (doze) meses, a CONTRATADA fará um aporte de R$ 6.000,00 (seis mil reais), por PIX, na conta da empresa da CONTRATANTE, desde que a CONTRATANTE cumpra, cumulativamente, os 3 (três) critérios abaixo:
-(a) as 12 (doze) mensalidades pagas, todas em dia;
-(b) presença nas 3 (três) imersões presenciais e em pelo menos 80% (oitenta por cento) dos encontros online;
-(c) o sistema UNV Nexus Alpha alimentado todos os meses, com o fechamento do mês feito até o dia 10 (dez) do mês seguinte.`,
-    "XI. O Capital do Próximo Salto só é devido com os 3 (três) critérios cumpridos por inteiro. Se o contrato for cancelado ou rescindido antes do fim dos 12 (doze) meses, por qualquer motivo, ou se qualquer critério deixar de ser cumprido, a CONTRATANTE não terá direito a nenhum valor do Capital, nem integral nem proporcional, e nenhuma quantia já paga será restituída a esse título.",
-    "XII. O aporte será feito em até 30 (trinta) dias após o último encontro da turma, e deve ser aplicado pela CONTRATANTE no primeiro passo do ciclo seguinte, como a contratação de um vendedor, investimento em tráfego ou um agente de inteligência artificial.",
-    "XIII. Natureza da obrigação: a CONTRATADA se obriga a entregar o programa descrito neste contrato (encontros, conselhos, sistema e metodologia), e não a um resultado financeiro. A meta de crescimento de 15% (quinze por cento) do faturamento e as metas de lucro são referências de planejamento, não garantia de resultado. O resultado da empresa da CONTRATANTE depende da sua própria execução, do mercado e de fatores fora do controle da CONTRATADA. O não atingimento de qualquer meta não dá à CONTRATANTE direito a devolução, abatimento, multa, indenização ou rescisão sem o aviso prévio previsto neste contrato. Materiais comerciais e de divulgação (site, apresentações, documentos e mensagens) não alteram o disposto neste item.",
+    "X. Natureza da obrigação: a CONTRATADA se obriga a entregar o programa descrito neste contrato (encontros, conselhos, sistema e metodologia), e não a um resultado financeiro. A meta de crescimento de 15% (quinze por cento) do faturamento e as metas de lucro são referências de planejamento, não garantia de resultado. O resultado da empresa da CONTRATANTE depende da sua própria execução, do mercado e de fatores fora do controle da CONTRATADA. O não atingimento de qualquer meta não dá à CONTRATANTE direito a devolução, abatimento, multa, indenização ou rescisão sem o aviso prévio previsto neste contrato. Materiais comerciais e de divulgação (site, apresentações, documentos e mensagens) não alteram o disposto neste item.",
   ].join("\n\n");
 }
 
 export const ALPHA_VIGENCIA =
-  "O presente contrato terá vigência de 12 (doze) meses, contados a partir da assinatura, abrangendo os 12 (doze) encontros do calendário da turma. A renovação depende de novo acordo entre as partes.";
+  "O presente contrato terá vigência de 12 (doze) meses, contados a partir da assinatura, abrangendo o calendário anual da turma. A renovação depende de novo acordo entre as partes.";

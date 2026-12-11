@@ -34,7 +34,6 @@ const ENTREGAVEIS = [
   "Kit de boas-vindas e cartão de membro",
   "Acesso ao CRM e ao ERP Financeiro da UNV durante a vigência (bônus, sem cobrança à parte)",
   "Alpha IA: 3 processos de inteligência artificial implantados e 1 colaborador treinado como Operador Alpha IA (bônus com valor de referência de R$ 15.000, sem cobrança à parte), nas condições da Cláusula 3ª",
-  "Capital do Próximo Salto, nas condições da Cláusula 3ª",
 ];
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -51,13 +50,7 @@ function formato(): string {
     // No checkout ninguém tem exclusividade marcada: quando o Fabrício concede, o contrato sai pelo gerador do Nexus.
     "VIII. Exclusividade de segmento: este contrato NÃO inclui exclusividade de segmento. Outras empresas do mesmo segmento da CONTRATANTE podem participar da turma.",
     "IX. As informações compartilhadas pelos membros nos encontros, no grupo e no sistema são confidenciais e não podem ser divulgadas a terceiros, durante e após a vigência deste contrato.",
-    `X. Capital do Próximo Salto: ao final dos 12 (doze) meses, a CONTRATADA fará um aporte de R$ 6.000,00 (seis mil reais), por PIX, na conta da empresa da CONTRATANTE, desde que a CONTRATANTE cumpra, cumulativamente, os 3 (três) critérios abaixo:
-(a) as 12 (doze) mensalidades pagas, todas em dia;
-(b) presença nas 3 (três) imersões presenciais e em pelo menos 80% (oitenta por cento) dos encontros online;
-(c) o sistema UNV Nexus Alpha alimentado todos os meses, com o fechamento do mês feito até o dia 10 (dez) do mês seguinte.`,
-    "XI. O Capital do Próximo Salto só é devido com os 3 (três) critérios cumpridos por inteiro. Se o contrato for cancelado ou rescindido antes do fim dos 12 (doze) meses, por qualquer motivo, ou se qualquer critério deixar de ser cumprido, a CONTRATANTE não terá direito a nenhum valor do Capital, nem integral nem proporcional, e nenhuma quantia já paga será restituída a esse título.",
-    "XII. O aporte será feito em até 30 (trinta) dias após o último encontro da turma, e deve ser aplicado pela CONTRATANTE no primeiro passo do ciclo seguinte, como a contratação de um vendedor, investimento em tráfego ou um agente de inteligência artificial.",
-    "XIII. Natureza da obrigação: a CONTRATADA se obriga a entregar o programa descrito neste contrato (encontros, conselhos, sistema e metodologia), e não a um resultado financeiro. A meta de crescimento de 15% (quinze por cento) do faturamento e as metas de lucro são referências de planejamento, não garantia de resultado. O resultado da empresa da CONTRATANTE depende da sua própria execução, do mercado e de fatores fora do controle da CONTRATADA. O não atingimento de qualquer meta não dá à CONTRATANTE direito a devolução, abatimento, multa, indenização ou rescisão sem o aviso prévio previsto neste contrato. Materiais comerciais e de divulgação (site, apresentações, documentos e mensagens) não alteram o disposto neste item.",
+    "X. Natureza da obrigação: a CONTRATADA se obriga a entregar o programa descrito neste contrato (encontros, conselhos, sistema e metodologia), e não a um resultado financeiro. A meta de crescimento de 15% (quinze por cento) do faturamento e as metas de lucro são referências de planejamento, não garantia de resultado. O resultado da empresa da CONTRATANTE depende da sua própria execução, do mercado e de fatores fora do controle da CONTRATADA. O não atingimento de qualquer meta não dá à CONTRATANTE direito a devolução, abatimento, multa, indenização ou rescisão sem o aviso prévio previsto neste contrato. Materiais comerciais e de divulgação (site, apresentações, documentos e mensagens) não alteram o disposto neste item.",
   ].join("\n\n");
 }
 
@@ -89,7 +82,7 @@ export function clausulasAlpha(valor: number, dia: number): Clausula[] {
     { id: "objeto", title: "CLÁUSULA 1ª - OBJETO", content: "O presente contrato tem por objeto a prestação dos serviços descritos neste instrumento, conforme especificações e entregáveis detalhados na Cláusula 2ª." },
     { id: "entrega", title: "CLÁUSULA 2ª - ENTREGA DOS SERVIÇOS", content: "Durante a vigência do contrato, a CONTRATADA se compromete a entregar os serviços do plano contratado, conforme descrito abaixo:", isDynamic: true },
     { id: "formato", title: "CLÁUSULA 3ª - FORMATO DO PROGRAMA", content: formato() },
-    { id: "vigencia", title: "CLÁUSULA 4ª - VIGÊNCIA", content: "O presente contrato terá vigência de 12 (doze) meses, contados a partir da assinatura, abrangendo os 12 (doze) encontros do calendário da turma. A renovação depende de novo acordo entre as partes." },
+    { id: "vigencia", title: "CLÁUSULA 4ª - VIGÊNCIA", content: "O presente contrato terá vigência de 12 (doze) meses, contados a partir da assinatura, abrangendo o calendário anual da turma. A renovação depende de novo acordo entre as partes." },
     { id: "investimento", title: "CLÁUSULA 5ª - INVESTIMENTO E CONDIÇÕES DE PAGAMENTO", content: investimento(valor, dia) },
     { id: "rescisao", title: "CLÁUSULA 6ª - SOBRE RESCISÃO DE CONTRATO", content: RESCISAO },
     { id: "confidencialidade", title: "CLÁUSULA 7ª - CONFIDENCIALIDADE E DIREITOS AUTORAIS", content: "I. Todo material, identidade visual, roteiros e estratégias desenvolvidas são de propriedade intelectual da CONTRATADA.\n\nII. É vedada a reprodução, comercialização ou uso indevido do material fora do escopo do contrato.\n\nIII. A CONTRATADA compromete-se a manter em sigilo todas as informações fornecidas pela CONTRATANTE." },
