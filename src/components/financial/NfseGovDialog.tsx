@@ -111,8 +111,11 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
     (async () => {
       const { data } = await (supabase as any).from("company_invoices")
         .select("id, description, amount_cents, due_date, status, installment_number, total_installments")
-        .eq("company_id", empresaId).order("due_date", { ascending: false }).limit(40);
-      setParcelas(data || []);
+        .eq("company_id", empresaId).order("due_date", { ascending: true }).limit(500);
+      // Da mais próxima de hoje pra mais longe (antes vinha da mais distante no futuro, 11/12/2026).
+      const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
+      const dist = (p: any) => p.due_date ? Math.abs(new Date(`${p.due_date}T12:00:00`).getTime() - hoje.getTime()) : Infinity;
+      setParcelas((data || []).slice().sort((x: any, y: any) => dist(x) - dist(y) || String(x.due_date).localeCompare(String(y.due_date))));
     })();
   }, [empresaId]);
 
