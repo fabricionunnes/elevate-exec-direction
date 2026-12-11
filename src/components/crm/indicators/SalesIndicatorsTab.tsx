@@ -539,7 +539,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
     // Vendas de EVENTO (Mansão, Palestra, Eventos presenciais) não são venda comercial
     // core e distorcem ticket médio / qtd — ficam fora. Imersão Crescer CONTA: é produto
     // vendido pelo funil (pedido do Fabrício em 31/08 — vendas Welington/Kelysson sumiam).
-    const isEventSale = (s: any) => /evento|mans[ãa]o|palestra/i.test(s.pipeline?.name || "");
+    const isEventSale = (s: any) => /(?<!mini-)evento|mans[ãa]o|palestra/i.test(s.pipeline?.name || "");
     const commercialRawSales = rawSalesData.filter(s => !isEventSale(s));
 
     // Filter raw data by selected closer + produto (filtro de produto antes era morto;
@@ -811,7 +811,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
   const productOptions = useMemo(() => {
     const set = new Set<string>();
     rawSalesData.forEach((s: any) => {
-      if (/imers|evento|mans[ãa]o|palestra/i.test(s.pipeline?.name || "")) return; // exclui evento
+      if (/imers|(?<!mini-)evento|mans[ãa]o|palestra/i.test(s.pipeline?.name || "")) return; // exclui evento
       const name = s.product?.name || s.product_name;
       if (name && String(name).trim()) set.add(String(name).trim());
     });
