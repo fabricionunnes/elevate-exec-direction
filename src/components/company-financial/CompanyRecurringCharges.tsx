@@ -124,6 +124,8 @@ export function CompanyRecurringCharges({
     asaasAccountId: "",
     sendWhatsapp: true,
     firstDebitDate: "",
+    // Mercado Pago Yas: máximo de parcelas no cartão (1 = só à vista, sem parcelar).
+    cardMaxInstallments: 12,
   });
 
   useEffect(() => {
@@ -251,7 +253,7 @@ export function CompanyRecurringCharges({
           body: { action: "generate", recurring_charge_id: chargeId },
         });
         if (invError || invData?.error) throw new Error(invData?.error || invError?.message || "erro ao gerar parcelas");
-        const link = await gerarLinkMpYas(chargeId);
+        const link = await gerarLinkMpYas(chargeId, form.cardMaxInstallments);
         setShowDialog(false);
         fetchCharges();
         if (link) {
@@ -318,9 +320,10 @@ export function CompanyRecurringCharges({
   };
 
   // Gera (ou busca) o link de cartão do Mercado Pago Yas de cada parcela em aberto. Devolve o da 1ª.
-  const gerarLinkMpYas = async (chargeId: string): Promise<string | null> => {
+  // maxParcelas: limite de parcelas no cartão. Sem ele, a função repete o que a recorrência já usa.
+  const gerarLinkMpYas = async (chargeId: string, maxParcelas?: number): Promise<string | null> => {
     const { data, error } = await supabase.functions.invoke("mercadopago-create-payment", {
-      body: { account: "yas", recurring_charge_id: chargeId },
+      body: { account: "yas", recurring_charge_id: chargeId, ...(maxParcelas ? { installments: maxParcelas } : {}) },
     });
     if (error || !data?.ok) {
       toast.error("Não consegui gerar o link no Mercado Pago Yas: " + (data?.error || error?.message || "erro"));
@@ -562,7 +565,20 @@ export function CompanyRecurringCharges({
                 {form.asaasAccountId === MP_YAS && (
                   <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs space-y-1">
                     <p className="font-medium text-sm">Cartão pelo Mercado Pago Yas</p>
-                    <p>Cada parcela ganha um link de cartão de crédito do Mercado Pago da Yasmim. O cliente pode dividir em até 12x no cartão.</p>
+                    <p>Cada parcela ganha um link de cartão de crédito do Mercado Pago da Yasmim. {form.cardMaxInstallments <= 1
+                      ? "O cliente paga à vista, sem poder parcelar no cartão."
+                      : `O cliente pode dividir em até ${form.cardMaxInstallments}x no cartão.`}</p>
+                    <div className="space-y-1 pt-1">
+                      <Label className="text-xs">Parcelamento no cartão</Label>
+                      <SearchableSelect
+                        value={String(form.cardMaxInstallments)}
+                        onValueChange={(v) => setForm({ ...form, cardMaxInstallments: Number(v) || 12 })}
+                        options={[
+                          { value: "1", label: "1x à vista (sem parcelar)" },
+                          ...Array.from({ length: 11 }, (_, i) => ({ value: String(i + 2), label: `Até ${i + 2}x` })),
+                        ]}
+                      />
+                    </div>
                     <p>Quando ele paga, a parcela é baixada sozinha e o valor entra no banco "Mercado Pago Yas", fora do caixa da UNV.</p>
                   </div>
                 )}
