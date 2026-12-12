@@ -93,6 +93,29 @@ const Section = ({ title, icon: Icon }: { title: string; icon: React.ElementType
 // (Fabrício, 02/12/2026: boleto de 953,93 com 800 pagos aparecia inteiro como vencido).
 const saldoPagavel = (p: any) => Math.max(0, Math.round(((Number(p.amount) || 0) - (Number(p.paid_amount) || 0)) * 100));
 
+// Dia de Brasília de um timestamp UTC (data pura passa direto).
+const diaBRts = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const s = String(iso);
+  if (s.length <= 10 || (!s.includes("T") && !s.includes(" "))) return s.slice(0, 10);
+  return new Date(new Date(s.replace(" ", "T")).getTime() - 3 * 3600000).toISOString().slice(0, 10);
+};
+
+// Cada pagamento de uma despesa, com o dia em que saiu, em centavos.
+// Despesa paga em partes (ex: salário de 4.000 com 1.500 em novembro e 1.500 em dezembro)
+// conta em cada mês só o que saiu nele (Fabrício, 11/12/2026). O último pagamento fica na
+// paid_date da conta; os anteriores, no dia em que foram lançados no banco.
+// Sem histórico no banco (ou histórico que não fecha com o pago), vale a regra antiga.
+const pagamentosDaDespesa = (p: any, txs: { created_at: string; amount_cents: number }[] | undefined) => {
+  const pagoTotal = Math.round((Number(p.paid_amount) || Number(p.amount) || 0) * 100);
+  const lista = (txs || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const soma = lista.reduce((s, t) => s + (Number(t.amount_cents) || 0), 0);
+  if (lista.length <= 1 || soma !== pagoTotal) return [{ dia: p.paid_date || "", cents: pagoTotal }];
+  return lista.map((t, i) => ({ dia: i === lista.length - 1 ? (p.paid_date || diaBRts(t.created_at)) : diaBRts(t.created_at), cents: Number(t.amount_cents) || 0 }));
+};
+const pagoNoMes = (p: any, txs: any, mes: string) =>
+  pagamentosDaDespesa(p, txs).filter((x) => x.dia.startsWith(mes)).reduce((s, x) => s + x.cents, 0);
+
 export default function FinancialDashboardTab({ invoices, payables, banks, charges = [], formatCurrency, formatCurrencyCents, hasPerm }: Props) {
   const canSeePayables = !hasPerm || hasPerm("fin_payables_view");
   const canSeeBanks = !hasPerm || hasPerm("fin_bank_balances");
@@ -104,6 +127,31 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
     open: false, title: "", items: [], type: "receivable"
   });
   const [bankStatementOpen, setBankStatementOpen] = useState(false);
+  // Pagamentos de despesa lançados no banco, por despesa (pra separar parcial por mês)
+  const [txPagaveis, setTxPagaveis] = useState<Record<string, { created_at: string; amount_cents: number }[]>>({});
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const mapa: Record<string, { created_at: string; amount_cents: number }[]> = {};
+      for (let de = 0; de < 50000; de += 1000) {
+        const { data, error } = await supabase
+          .from("financial_bank_transactions")
+          .select("reference_id, created_at, amount_cents")
+          .eq("reference_type", "payable")
+          .eq("type", "debit")
+          .order("created_at", { ascending: true })
+          .range(de, de + 999);
+        if (error || !data) break;
+        for (const t of data as any[]) {
+          if (!t.reference_id) continue;
+          (mapa[t.reference_id] ||= []).push({ created_at: t.created_at, amount_cents: Number(t.amount_cents) || 0 });
+        }
+        if (data.length < 1000) break;
+      }
+      if (vivo) setTxPagaveis(mapa);
+    })();
+    return () => { vivo = false; };
+  }, [payables]);
   const [selectedBankAccount, setSelectedBankAccount] = useState<any>(null);
 
   const monthStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, "0")}`;
@@ -154,15 +202,19 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
     const receitaRecebida = paidInMonth.reduce((s: number, i: any) => s + (i.paid_amount_cents || i.amount_cents), 0);
     const receitaPendente = monthInvoices.filter(i => i.status === "pending" || i.status === "overdue").reduce((s: number, i: any) => s + i.amount_cents, 0);
     // Despesa Paga: filtra por paid_date no mês (não por due_date)
-    const paidPayablesInMonth = payables.filter((p: any) => (p.status === "paid" || p.status === "partial") && p.paid_date?.startsWith(monthStr));
-    const despesaPaga = paidPayablesInMonth.reduce((s: number, p: any) => s + (p.paid_amount || p.amount || 0) * 100, 0);
+    // Parcial pago em mais de um mês: cada mês leva só o que saiu nele (_pagoNoMes, em centavos)
+    const paidPayablesInMonth = payables
+      .filter((p: any) => p.status === "paid" || p.status === "partial")
+      .map((p: any) => ({ ...p, _pagoNoMes: pagoNoMes(p, txPagaveis[p.id], monthStr) }))
+      .filter((p: any) => p._pagoNoMes > 0);
+    const despesaPaga = paidPayablesInMonth.reduce((s: number, p: any) => s + p._pagoNoMes, 0);
     // parcial entra pelo saldo, não pelo valor cheio (ex: pró-labore de 30k com 7,3k pago)
     const despesaPendente = monthPayables.filter((p: any) => p.status !== "paid" && p.status !== "cancelled")
       .reduce((s: number, p: any) => s + saldoPagavel(p), 0);
     const totalBancos = banks.reduce((s: number, b: any) => s + (b.current_balance_cents || 0), 0);
     const resultado = receitaRecebida - despesaPaga;
     return { receitaRecebida, receitaPendente, despesaPaga, despesaPendente, totalBancos, resultado, paidInMonth, paidPayablesInMonth };
-  }, [invoices, payables, monthInvoices, monthPayables, banks, monthStr]);
+  }, [invoices, payables, monthInvoices, monthPayables, banks, monthStr, txPagaveis]);
 
   const inadimplencia = useMemo(() => {
     const overdue = monthInvoices.filter(i => i.status !== "paid" && i.status !== "cancelled" && i.due_date < todayStr);
@@ -384,11 +436,11 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
       };
       const rec = invoices.filter(inv => (inv.status === "paid" || inv.status === "partial") && (inv.paid_at ? diaBRm(inv.paid_at) : inv.due_date || "").startsWith(key)).reduce((s: number, i: any) => s + (i.paid_amount_cents || i.amount_cents), 0) / 100;
       // Despesa pelo mês do PAGAMENTO (paid_date) — mesma regra do card "Despesa Paga"
-      const desp = payables.filter((p: any) => (p.status === "paid" || p.status === "partial") && (p.paid_date || p.due_date)?.startsWith(key)).reduce((s: number, p: any) => s + (p.paid_amount || p.amount || 0), 0);
+      const desp = payables.filter((p: any) => p.status === "paid" || p.status === "partial").reduce((s: number, p: any) => s + pagoNoMes(p.paid_date ? p : { ...p, paid_date: p.due_date }, txPagaveis[p.id], key), 0) / 100;
       months.push({ month: key, label, receita: rec, despesa: desp, resultado: rec - desp });
     }
     return months;
-  }, [invoices, payables, selectedYear, selectedMonth]);
+  }, [invoices, payables, selectedYear, selectedMonth, txPagaveis]);
 
   const statusData = useMemo(() => {
     // Vencido pela DATA real (não pelo campo status, que pode ficar desatualizado)
