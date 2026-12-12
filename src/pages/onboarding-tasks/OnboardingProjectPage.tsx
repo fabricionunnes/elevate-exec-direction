@@ -1262,7 +1262,18 @@ const OnboardingProjectPage = () => {
       <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-8">
         {/* Support Banner - Shows when client is waiting */}
         {projectId && <ProjectSupportBanner projectId={projectId} />}
-        
+
+        {/* Projeto Mastermind Alpha: volta dos menus da equipe pro painel Alpha */}
+        {ehProjetoAlpha(project) && (
+          <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2">
+            <span className="text-xs sm:text-sm text-muted-foreground">Você está nos menus da equipe UNV deste projeto Mastermind Alpha.</span>
+            <Button size="sm" onClick={() => { setAlphaMenusEquipe(false); window.scrollTo(0, 0); }}>
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              Voltar ao painel Alpha
+            </Button>
+          </div>
+        )}
+
         {/* Header */}
         <div className="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">
           <div className="flex items-start justify-between gap-2">
