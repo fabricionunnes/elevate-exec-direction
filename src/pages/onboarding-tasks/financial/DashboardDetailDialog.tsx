@@ -37,8 +37,11 @@ function valores(item: any, isReceivable: boolean, emAberto: boolean) {
   const pago = isReceivable ? (item.paid_amount_cents || 0) : cents(item.paid_amount);
   const quitado = status === "paid";
   const parcial = status === "partial";
-  const principal = quitado || (parcial && !emAberto) ? (pago || total) : Math.max(0, total - pago);
-  return { status, total, pago, principal, quitado, parcial };
+  let principal = quitado || (parcial && !emAberto) ? (pago || total) : Math.max(0, total - pago);
+  // Despesa paga em partes em meses diferentes: no mês, vale só o que saiu nele
+  const noMes = !emAberto && typeof item._pagoNoMes === "number" && item._pagoNoMes !== (pago || total) ? item._pagoNoMes : null;
+  if (noMes !== null) principal = noMes;
+  return { status, total, pago, principal, quitado, parcial, noMes };
 }
 
 export function DashboardDetailDialog({
@@ -82,7 +85,7 @@ export function DashboardDetailDialog({
                 const sub = isReceivable
                   ? (item.description || "")
                   : (item.supplier_name ? (item.description || "") : "");
-                const { status, total, pago, principal, quitado, parcial } = valores(item, isReceivable, emAberto);
+                const { status, total, pago, principal, quitado, parcial, noMes } = valores(item, isReceivable, emAberto);
                 const sl = statusLabels[status] || { label: status, variant: "secondary" as const };
                 const pagoEm = item.paid_date || item.paid_at;
                 const dataTexto = (quitado || (parcial && !emAberto)) && pagoEm
@@ -110,14 +113,20 @@ export function DashboardDetailDialog({
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-sm font-bold">{formatCurrencyCents(principal)}</p>
-                      {parcial && pago > 0 && total > pago && (
+                      {noMes !== null && (
+                        <p className="text-[10px] text-muted-foreground">
+                          pago neste mês; no total {formatCurrencyCents(pago || total)} de {formatCurrencyCents(total)}
+                          {total > pago && pago > 0 ? `, falta ${formatCurrencyCents(total - pago)}` : ""}
+                        </p>
+                      )}
+                      {noMes === null && parcial && pago > 0 && total > pago && (
                         <p className="text-[10px] text-muted-foreground">
                           {emAberto
                             ? `de ${formatCurrencyCents(total)}, já pago ${formatCurrencyCents(pago)}`
                             : `de ${formatCurrencyCents(total)}, falta ${formatCurrencyCents(total - pago)}`}
                         </p>
                       )}
-                      {quitado && pago > 0 && total > pago && (
+                      {noMes === null && quitado && pago > 0 && total > pago && (
                         <p className="text-[10px] text-muted-foreground">
                           valor original {formatCurrencyCents(total)}
                         </p>
