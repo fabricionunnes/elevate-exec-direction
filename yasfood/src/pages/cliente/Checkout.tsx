@@ -6,7 +6,7 @@ import { supabase, friendlyError } from "@/lib/supabase";
 import { useCart, rememberOrder, saveMe, loadMe, minQty } from "@/lib/cart";
 import { useSettings } from "@/lib/useSettings";
 import { notifyNewOrders } from "@/lib/push";
-import { brl, dayLabel, weekdayBR, todayISO, addDaysISO, onlyDigits, formatPhone, PAYMENT_LABEL, windowLabel } from "@/lib/format";
+import { brl, dayLabel, weekdayBR, todayISO, addDaysISO, onlyDigits, formatPhone, PAYMENT_LABEL, windowLabel, brTime, leadLabel } from "@/lib/format";
 import { waLink, pedidoClienteMsg } from "@/lib/whatsapp";
 import type { Addon, Availability, AvailableWindow, DeliveryZone, Fulfillment, PaymentMethod, Product } from "@/lib/types";
 import { Button, Input, Textarea, Empty, useToast } from "@/components/ui";
@@ -58,6 +58,13 @@ export default function Checkout() {
       .then(({ data }) => setAvail((data as Availability[]) ?? []));
   }, [fulfillment]);
   useEffect(() => { if (date && avail.length && !avail.some((d) => d.day === date && d.bookable)) setDate(""); }, [avail, date]);
+  const leadAtual = cart.lines.reduce((m, l) => Math.max(m, Number(l.product.lead_hours ?? 0)), 0);
+  useEffect(() => { if (date && leadAtual > 0 && brTime(date, "23:59") - leadAtual * 3_600_000 < Date.now()) setDate(""); }, [leadAtual, date]);
+  useEffect(() => {
+    if (!windowId || !date || leadAtual === 0) return;
+    const w = windows?.find((x) => x.id === windowId);
+    if (w && brTime(date, w.start_time) - leadAtual * 3_600_000 < Date.now()) setWindowId("");
+  }, [leadAtual, windowId, windows, date]);
 
   useEffect(() => {
     if (settings && !settings.pickup_enabled) setFulfillment("entrega");
@@ -84,6 +91,13 @@ export default function Checkout() {
   // vagas da agenda: pão conta 1 a cada mínimo (4 pães = 1 vaga), bolo 1 por 1
   const slots = cart.lines.reduce((a, l) => a + Math.ceil(l.qty / minQty(l.product)), 0);
   const notEnough = selectedDay ? slots > selectedDay.remaining : false;
+  // antecedência: o item mais exigente do carrinho manda (panetone/sobremesa 24h, pão 5h).
+  // Conta até o começo do horário escolhido; o banco confere de novo ao fechar o pedido.
+  const lead = cart.lines.reduce((m, l) => Math.max(m, Number(l.product.lead_hours ?? 0)), 0);
+  const leadItem = lead > 0 ? cart.lines.find((l) => Number(l.product.lead_hours ?? 0) === lead)?.product.name.trim() : undefined;
+  const leadOk = (day: string, time: string) => lead === 0 || brTime(day, time) - lead * 3_600_000 >= Date.now();
+  const diasOk = avail.filter((d) => d.bookable && leadOk(d.day, "23:59"));
+  const janelasOk = (windows ?? []).filter((w) => w.bookable && date && leadOk(date, w.start_time));
 
   const submit = async () => {
     setError(null);
@@ -91,6 +105,7 @@ export default function Checkout() {
     if (!date) return setError("Escolha a data da encomenda.");
     if (notEnough) return setError(`Só temos ${selectedDay?.remaining} vaga(s) nesse dia. Reduza a quantidade ou escolha outra data.`);
     if (windows && windows.length > 0 && !windowId) return setError(`Escolha o horário de ${fulfillment === "entrega" ? "entrega" : "retirada"}.`);
+    if (windows && windows.length === 0 && !leadOk(date, "08:00")) return setError(`${leadItem} precisa ser encomendado com pelo menos ${leadLabel(lead * 60)} de antecedência. Escolha outra data.`);
     setSending(true);
     // Abre a aba ainda dentro do clique (bloqueador de pop-up deixa) e preenche depois.
     const waWindow = settings?.whatsapp ? window.open("", "_blank") : null;
@@ -234,11 +249,16 @@ export default function Checkout() {
       <section className="rounded-2xl border border-choco-100 bg-white p-4 shadow-card">
         <h2 className="font-bold">{fulfillment === "entrega" ? "Para qual dia?" : "Que dia você vem buscar?"}</h2>
         <p className="mb-3 text-xs text-choco-500">Preparamos no dia. Mostramos só os dias com vaga.</p>
-        {avail.filter((d) => d.bookable).length === 0 ? (
+        {lead > 0 && (
+          <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            <b>{leadItem}</b> precisa ser encomendado com pelo menos <b>{leadLabel(lead * 60)} de antecedência</b>. Mostramos só as datas e os horários que dão tempo.
+          </p>
+        )}
+        {diasOk.length === 0 ? (
           <Empty>Sem datas disponíveis no momento. Chama no WhatsApp que a gente dá um jeito.</Empty>
         ) : (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {avail.filter((d) => d.bookable).map((d) => {
+            {diasOk.map((d) => {
               const low = d.remaining <= 2;
               const sel = date === d.day;
               return (
@@ -262,9 +282,9 @@ export default function Checkout() {
           <div className="mt-4">
             <h3 className="font-bold">Qual horário?</h3>
             <p className="mb-2 text-xs text-choco-500">Horários de {fulfillment === "entrega" ? "entrega" : "retirada"} disponíveis pra esse dia.</p>
-            {windows.some((w) => w.bookable) ? (
+            {janelasOk.length > 0 ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {windows.filter((w) => w.bookable).map((w) => {
+                {janelasOk.map((w) => {
                   const sel = windowId === w.id;
                   return (
                     <button
@@ -280,7 +300,9 @@ export default function Checkout() {
                 })}
               </div>
             ) : (
-              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{windows.some((w) => w.remaining === 0) ? "Os horários desse dia já estão cheios. Escolha outra data." : "Os horários de hoje já fecharam. Escolha outra data."}</p>
+              <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{windows.some((w) => w.bookable) && lead > 0
+                ? `Nesse dia não dá tempo: ${leadItem} precisa de ${leadLabel(lead * 60)} de antecedência. Escolha outra data.`
+                : windows.some((w) => w.remaining === 0) ? "Os horários desse dia já estão cheios. Escolha outra data." : "Os horários de hoje já fecharam. Escolha outra data."}</p>
             )}
           </div>
         )}
