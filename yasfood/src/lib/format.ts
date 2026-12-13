@@ -32,6 +32,8 @@ export const dayLabel = (iso: string) => {
 };
 export const dayLong = (iso: string) => format(parseISO(iso), "EEEE, dd 'de' MMMM", { locale: ptBR });
 export const todayISO = () => format(new Date(), "yyyy-MM-dd");
+/** Data + hora no horário de Brasília (UTC-3, sem horário de verão) em milissegundos. */
+export const brTime = (dayISO: string, time: string) => new Date(`${dayISO}T${time.length === 5 ? `${time}:00` : time}-03:00`).getTime();
 export const addDaysISO = (n: number) => {
   const d = new Date();
   d.setDate(d.getDate() + n);

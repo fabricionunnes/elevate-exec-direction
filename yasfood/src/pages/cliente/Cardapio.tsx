@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Minus, Plus, ShoppingBag, CalendarDays, Star, Search, X } from "lucide-react";
+import { Minus, Plus, ShoppingBag, CalendarDays, Star, Search, X, Clock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useCart, minQty } from "@/lib/cart";
 import { useSettings } from "@/lib/useSettings";
@@ -183,6 +183,11 @@ export default function Cardapio() {
                           <div className="p-4">
                             <h3 className="text-lg font-bold leading-tight text-choco-900">{p.name}</h3>
                             {p.description && <p className="mt-1 text-sm text-choco-600">{p.description}</p>}
+                            {Number(p.lead_hours ?? 0) > 0 && (
+                              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                <Clock size={13} /> Encomende com {p.lead_hours}h de antecedência
+                              </div>
+                            )}
                             <div className="mt-3 flex items-center justify-between">
                               {min > 1 ? (
                                 <div>
