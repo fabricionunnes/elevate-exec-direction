@@ -4,17 +4,17 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Diagnóstico Comercial Gratuito · UNV Holdings</title>
-<meta name="description" content="Participantes da palestra Conexão & Inovação têm direito a um diagnóstico comercial gratuito com um especialista da UNV. Agende o seu horário." />
+<meta name="description" content="Quem esteve na palestra do Fabrício Nunnes tem direito a uma reunião gratuita com ele. Agende o seu horário." />
 <meta name="robots" content="noindex" />
 <link rel="canonical" href="https://unvholdings.com.br/palestra" />
 <link rel="icon" href="/favicon.ico" />
 <meta property="og:title" content="Diagnóstico Comercial Gratuito · UNV Holdings" />
-<meta property="og:description" content="Agende seu diagnóstico comercial gratuito com um especialista da UNV." />
+<meta property="og:description" content="Agende a sua reunião gratuita com o Fabrício Nunnes, fundador da UNV." />
 <meta property="og:type" content="website" />
 <style>
   :root{
-    --navy:#051630; --navy2:#0A244C; --line:#17325c;
-    --green:#39DA45; --white:#F7F7F8; --grey:#A9B6C8;
+    --navy:#082B48; --navy2:#0C3557; --line:#1c4a70;
+    --green:#F40505; --white:#F7F7F8; --grey:#A9B6C8;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
@@ -44,7 +44,7 @@
   .field{margin-bottom:14px}
   button{
     width:100%;padding:17px 16px;font-size:17px;font-weight:800;font-family:inherit;
-    color:#04220A;background:var(--green);border:0;border-radius:12px;cursor:pointer;letter-spacing:.01em;
+    color:#FFFFFF;background:var(--green);border:0;border-radius:12px;cursor:pointer;letter-spacing:.01em;
   }
   button[disabled]{opacity:.55;cursor:default}
   .ghost{background:transparent;color:var(--grey);border:1px solid var(--line);font-weight:600;font-size:14px;padding:12px}
@@ -55,15 +55,15 @@
     flex:0 0 auto;min-width:78px;text-align:center;padding:12px 10px;border-radius:12px;
     background:#081D3C;border:1px solid var(--line);cursor:pointer
   }
-  .day.on{border-color:var(--green);background:#0C2D18}
+  .day.on{border-color:var(--green);background:#3A0D10}
   .day .dow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--grey)}
   .day .num{font-size:20px;font-weight:800;margin-top:2px}
   .day .mon{font-size:11px;color:var(--grey);text-transform:uppercase}
   .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
   .slot{padding:13px 6px;text-align:center;border-radius:11px;background:#081D3C;border:1px solid var(--line);font-size:16px;font-weight:700;cursor:pointer}
-  .slot.on{border-color:var(--green);background:#0C2D18;color:var(--green)}
+  .slot.on{border-color:var(--green);background:#3A0D10;color:#FFFFFF}
   .ok{text-align:center;padding:14px 0}
-  .ok .check{width:64px;height:64px;border-radius:50%;background:var(--green);color:#04220A;font-size:34px;line-height:64px;margin:0 auto 18px;font-weight:800}
+  .ok .check{width:64px;height:64px;border-radius:50%;background:var(--green);color:#FFFFFF;font-size:34px;line-height:64px;margin:0 auto 18px;font-weight:800}
   .ok h2{font-size:24px;margin:0 0 10px}
   .when{background:var(--navy2);border:1px solid var(--green);border-radius:14px;padding:16px;margin:18px 0;font-size:18px;font-weight:700}
   a.meet{display:block;margin-top:10px;color:var(--green);font-size:14px;word-break:break-all}
@@ -81,8 +81,8 @@
 
   <!-- PASSO 1 -->
   <section id="step1">
-    <p class="eyebrow">Conexão &amp; Inovação · CDL Lafaiete</p>
-    <h1>Seu diagnóstico comercial <em>gratuito</em> com um especialista da UNV</h1>
+    <p class="eyebrow">Comércio Conectado · Capela Nova</p>
+    <h1>Sua reunião <em>gratuita</em> com o Fabrício Nunnes, fundador da UNV</h1>
     <div class="rule"></div>
     <p class="lead">Liberado para quem esteve na palestra. Em 45 minutos a gente olha o seu comercial de verdade e aponta onde está travando o resultado.</p>
 
@@ -133,7 +133,7 @@
         <div class="days" id="days"></div>
         <label>Horário</label>
         <div class="slots" id="slots"></div>
-        <button id="go2" disabled>Confirmar meu diagnóstico</button>
+        <button id="go2" disabled>Confirmar minha reunião</button>
       </div>
     </div>
   </section>
@@ -143,7 +143,7 @@
     <div class="ok">
       <div class="check">✓</div>
       <h2>Agendado</h2>
-      <p class="lead" id="okmsg">Seu diagnóstico está confirmado na agenda.</p>
+      <p class="lead" id="okmsg">Sua reunião está confirmada na agenda.</p>
       <div class="when" id="okwhen"></div>
       <p class="muted">Você vai receber o convite por e-mail. Salve na sua agenda agora pra não esquecer.</p>
       <a class="meet" id="oklink" href="#" target="_blank" rel="noopener"></a>
@@ -277,13 +277,13 @@
       show("step2", false); show("step3", true);
       window.scrollTo(0,0);
       $("okwhen").textContent = res.data.when + " · " + res.data.duration + " minutos";
-      $("okmsg").textContent = "Seu diagnóstico com " + res.data.closer + " está confirmado.";
+      $("okmsg").textContent = "Sua reunião com " + res.data.closer + " está confirmada.";
       if (res.data.meetingLink) {
         $("oklink").href = res.data.meetingLink;
         $("oklink").textContent = "Entrar pela videochamada: " + res.data.meetingLink;
       }
     }).catch(function(e){
-      btn.disabled = false; btn.textContent = "Confirmar meu diagnóstico";
+      btn.disabled = false; btn.textContent = "Confirmar minha reunião";
       erro("err2", (e && e.message) || "Esse horário acabou de ser ocupado. Escolhe outro.");
       carregarSlots();
     });

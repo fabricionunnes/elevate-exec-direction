@@ -1,4 +1,5 @@
-// Edge pública do QR Code da palestra (Conexão & Inovação, CDL Lafaiete, 01/10/2026).
+// Edge pública do QR Code das palestras do Fabrício. Evento atual: Comércio Conectado, Capela Nova, 15/12/2026
+// (antes: Conexão & Inovação, CDL Lafaiete, 01/10/2026).
 // Fluxo: o participante lê o QR, preenche o formulário e escolhe o horário do diagnóstico
 // gratuito na agenda do Ricardo. O lead entra no funil PALESTRA com a etiqueta do evento e a
 // reunião é criada no Google Calendar dele e no CRM Comercial ao mesmo tempo.
@@ -19,11 +20,11 @@ const PIPELINE_ID = "e555eebf-6489-4605-ac65-a61ce8fb534a"; // funil PALESTRA
 const STAGE_TRIAGEM = "d8f790ba-1a48-4800-8f10-93c84318dd37";
 const STAGE_AGENDADO = "34d24cd8-120e-4c8f-bbdd-eba0bd5de4c4";
 const ORIGIN_ID = "81be3947-9f10-4daa-8de6-ee872537ba6d"; // origem PALESTRA
-const TAG_NAME = "Palestra CDL 01/10";
+const TAG_NAME = "Palestra Capela Nova 15/12";
 const CLOSER_STAFF_ID = "b1a918b1-8776-4962-898e-5d97c7cc80c1"; // Fabrício Nunes (Ricardo saiu em 01/12/2026)
 const CLOSER_USER_ID = "98f3de7f-6d6f-4f3c-b2da-b9e479ce96e3"; // conta Google do Fabrício
 const CLOSER_NAME = "Fabrício Nunnes";
-const EVENT_LABEL = "Palestra CDL 01/10";
+const EVENT_LABEL = "Palestra Capela Nova 15/12";
 const DURATION_MIN = 45;
 const AGENT_ID = "7dfa6491-399c-4da8-8a43-c36751b355bc"; // agente Natália - Palestra CDL 01/10
 const WA_INSTANCE_ID = "95278a26-7618-4b19-8f8c-67c925b733e5"; // instância natalia-amador
@@ -33,6 +34,13 @@ const DAY_END = 18; // último slot termina até 18:00
 const DAYS_AHEAD = 12; // janela de dias corridos varrida
 const MAX_DAYS = 5; // dias com vaga devolvidos pro formulário
 const MAX_SLOTS_PER_DAY = 8;
+// Capela Nova (pedido do Fabrício em 14/12/2026): a reunião é direto com ele e só pode cair na quarta 16,
+// quinta 17, sexta 18, segunda 21 ou terça 22 de dezembro, sempre que a agenda dele estiver livre. Sábado não.
+// Passada a terça 22, a função volta a oferecer os próximos dias úteis.
+const EVENT_DATES = ["2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22"];
+const MIN_LEAD_MIN = 90; // antecedência mínima pra um horário do próprio dia
+// A instância natalia-amador foi apagada com a saída da Natália: sem WhatsApp automático por enquanto.
+const WA_ENABLED = false;
 
 function onlyDigits(v: string): string {
   let d = (v || "").replace(/\D/g, "");
@@ -45,6 +53,20 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+/** hoje (YYYY-MM-DD) em horário de Brasília */
+function hojeBRT(): string {
+  return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** dias oferecidos: os dias do evento que ainda não passaram; depois deles, os próximos dias úteis */
+function offeredDates(): { dates: string[]; restrito: boolean } {
+  const hoje = hojeBRT();
+  if (hoje <= EVENT_DATES[EVENT_DATES.length - 1]) {
+    return { dates: EVENT_DATES.filter((d) => d >= hoje), restrito: true };
+  }
+  return { dates: nextBusinessDays(DAYS_AHEAD), restrito: false };
 }
 
 /** data (YYYY-MM-DD) dos próximos dias úteis, em horário de Brasília */
@@ -176,11 +198,11 @@ Deno.serve(async (req) => {
       }
 
       const notes = [
-        `Lead do QR Code da palestra Conexão & Inovação (CDL Lafaiete, 01/10/2026).`,
+        `Lead do QR Code da palestra do Fabrício no Comércio Conectado (Capela Nova, 15/12/2026).`,
         company ? `Empresa: ${company}` : null,
         revenue ? `Faturamento: ${revenue}` : null,
         instagram ? `Instagram: @${instagram}` : null,
-        `Pediu o diagnóstico comercial gratuito.`,
+        `Pediu a reunião gratuita com o Fabrício.`,
       ].filter(Boolean).join("\n");
 
       // dedup: mesmo telefone ou mesmo e-mail dentro do funil da palestra
@@ -248,7 +270,8 @@ Deno.serve(async (req) => {
 
     // ------------------------------------------------------------------ slots
     if (action === "slots") {
-      const dates = nextBusinessDays(DAYS_AHEAD);
+      const { dates } = offeredDates();
+      const limiteHoje = Date.now() + MIN_LEAD_MIN * 60000;
       // O freebusy do Google demora alguns segundos pra enxergar um evento recém-criado.
       // Então a fonte da verdade imediata é a nossa própria agenda no CRM.
       const { data: marcadas } = await supabase
@@ -277,6 +300,7 @@ Deno.serve(async (req) => {
           const [h, m] = t.split(":").map(Number);
           const endMin = h * 60 + m + DURATION_MIN;
           if (h < DAY_START || endMin > DAY_END * 60) return false;
+          if (new Date(`${date}T${t}:00-03:00`).getTime() < limiteHoje) return false; // horário que já passou
           return !colide(date, t);
         }).slice(0, MAX_SLOTS_PER_DAY);
         return { date, slots };
@@ -295,6 +319,14 @@ Deno.serve(async (req) => {
         return json({ error: "Escolha um horário válido." }, 400);
       }
 
+      const oferta = offeredDates();
+      if (oferta.restrito && !oferta.dates.includes(date)) {
+        return json({ error: "Esse dia não está disponível. Escolhe um dos dias da lista, por favor." }, 400);
+      }
+      if (new Date(`${date}T${time}:00-03:00`).getTime() < Date.now()) {
+        return json({ error: "Esse horário já passou. Escolhe outro, por favor." }, 400);
+      }
+
       const { data: lead } = await supabase
         .from("crm_leads").select("id, name, company, email, phone").eq("id", leadId).maybeSingle();
       if (!lead) return json({ error: "Cadastro não encontrado." }, 404);
@@ -307,7 +339,7 @@ Deno.serve(async (req) => {
       const who = lead.company ? `${lead.name} (${lead.company})` : lead.name;
       const title = `Diagnóstico Comercial UNV · ${who}`;
       const description = [
-        `Diagnóstico comercial gratuito agendado pelo QR Code da palestra Conexão & Inovação.`,
+        `Reunião gratuita com o Fabrício agendada pelo QR Code da palestra no Comércio Conectado (Capela Nova, 15/12/2026).`,
         `Participante: ${lead.name}`,
         lead.company ? `Empresa: ${lead.company}` : null,
         `WhatsApp: ${lead.phone || "não informado"}`,
@@ -402,10 +434,12 @@ Deno.serve(async (req) => {
       const [yy0, mm0, dd0] = date.split("-");
       const primeiro = String(lead.name || "").trim().split(" ")[0];
       const abertura = `Oi ${primeiro}, aqui é a Natália, do time do Fabrício Nunnes. Vi que você garantiu o seu diagnóstico gratuito lá na palestra da CDL. Ficou pra ${dd0}/${mm0} às ${time}, por videochamada, com um especialista do time.\n\nAntes do dia eu queria entender um pouco${lead.company ? " da " + lead.company : " do seu negócio"} pra ele já chegar com o dever de casa feito. Posso te fazer umas perguntas rápidas?`;
-      try {
-        const r = await abrirConversa(supabase, lead, abertura);
-        if (!r.ok) console.error("abrirConversa (book)", r.error);
-      } catch (e) { console.error("abrirConversa (book) exception", e); }
+      if (WA_ENABLED) {
+        try {
+          const r = await abrirConversa(supabase, lead, abertura);
+          if (!r.ok) console.error("abrirConversa (book)", r.error);
+        } catch (e) { console.error("abrirConversa (book) exception", e); }
+      }
 
       const [yy, mm, dd] = date.split("-");
       return json({
@@ -421,6 +455,7 @@ Deno.serve(async (req) => {
     // Quem preencheu o formulário e não escolheu horário fica parado na Triagem.
     // Passados alguns minutos, a Natália puxa a conversa no WhatsApp.
     if (action === "chase") {
+      if (!WA_ENABLED) return json({ ok: true, chamados: 0, leads: [], motivo: "WhatsApp automático desligado" });
       const corte = new Date(Date.now() - CHASE_AFTER_MIN * 60 * 1000).toISOString();
       const { data: parados } = await supabase
         .from("crm_leads")
