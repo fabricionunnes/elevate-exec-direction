@@ -242,6 +242,12 @@ function Resultado({ d }: { d: DesenhoDados }) {
   );
 }
 
+// 14/12/2026 (Fabrício: "em calls agendadas, queria que contabilizasse só em cima dos ICPs"): quem pode virar cliente é o dono presente.
+// Sai da conta quem já é cliente e quem veio como gerente ou vendedor de outro participante. O número fica em metas.icp_presentes da turma;
+// sem ele, vale o total de presentes.
+const icpPresentes = (d: DesenhoDados) => (d.metas?.icp_presentes > 0 ? d.metas.icp_presentes : d.presentes);
+const temIcp = (d: DesenhoDados) => d.metas?.icp_presentes > 0;
+
 // ---------- funil 3D: do clique à venda do Mastermind Alpha ----------
 // 14/12/2026 (Fabrício: "queria que mostrasse também um funil 3D premium com os números, além dos cards que já tem").
 function Funil3D({ d }: { d: DesenhoDados }) {
@@ -252,6 +258,7 @@ function Funil3D({ d }: { d: DesenhoDados }) {
     { nome: "Checkout", v: d.checkout },
     { nome: "Ingressos pagos", v: d.ingressos },
     { nome: "Presentes no evento", v: d.presentes },
+    ...(temIcp(d) ? [{ nome: "Possíveis clientes", v: icpPresentes(d) }] : []),
     { nome: "Calls agendadas", v: d.callsAgendadas },
     { nome: "Calls realizadas", v: d.callsRealizadas },
     { nome: "Vendas do Mastermind Alpha", v: d.fechados },
@@ -312,6 +319,7 @@ function Funil3D({ d }: { d: DesenhoDados }) {
       <p className="border-t border-white/10 px-5 py-3 text-xs text-white/60">
         Do clique à venda: {d.cliques > 0 ? `${num(d.cliques)} cliques viraram ${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} do Mastermind Alpha` : "ainda sem cliques registrados"}.
         A página de venda pode passar de leads porque a mesma pessoa abre mais de uma vez.
+        {temIcp(d) && <> Possíveis clientes são os donos presentes, sem quem já é cliente e sem gerente ou vendedor que veio junto. As calls são medidas em cima deles.</>}
       </p>
     </div>
   );
@@ -323,7 +331,8 @@ function PosEvento({ d }: { d: DesenhoDados }) {
   const aconteceu = !!d.dataEvento && hojeSP() >= d.dataEvento;
   const et = [
     { nome: "Presentes", real: d.presentes, meta: m.presentes || 0, taxa: pct(d.presentes, d.ingressos), metaTaxa: 80 },
-    { nome: "Calls agendadas", real: d.callsAgendadas, meta: m.calls_agendadas || 0, taxa: pct(d.callsAgendadas, d.presentes), metaTaxa: 50 },
+    ...(temIcp(d) ? [{ nome: "Possíveis clientes", real: icpPresentes(d), meta: icpPresentes(d), taxa: pct(icpPresentes(d), d.presentes), metaTaxa: 0 }] : []),
+    { nome: "Calls agendadas", real: d.callsAgendadas, meta: m.calls_agendadas || 0, taxa: pct(d.callsAgendadas, icpPresentes(d)), metaTaxa: 50 },
     { nome: "Calls realizadas", real: d.callsRealizadas, meta: m.calls_realizadas || 0, taxa: pct(d.callsRealizadas, d.callsAgendadas), metaTaxa: 80 },
     { nome: "Vendas do Mastermind Alpha", real: d.fechados, meta: m.fechamentos || 0, taxa: pct(d.fechados, d.callsRealizadas), metaTaxa: 25 },
   ];
@@ -335,24 +344,25 @@ function PosEvento({ d }: { d: DesenhoDados }) {
         <span className="text-xs text-slate-500">{aconteceu ? "Realizado · meta final" : "Começa a contar no dia do evento"}</span>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid min-w-[900px]" style={{ gridTemplateColumns: "auto 1fr auto 1fr auto 1fr auto 1.2fr" }}>
+        <div className="grid min-w-[900px]" style={{ gridTemplateColumns: et.map((_, i) => (i === et.length - 1 ? "auto 1.2fr" : "auto 1fr")).join(" ") }}>
           {et.map((x, i) => {
+            const icp = x.nome === "Possíveis clientes";
             const s: Status = aconteceu ? status(x.real, x.meta) : "espera";
-            const st: Status = aconteceu && x.taxa !== null ? status(x.taxa, x.metaTaxa) : "espera";
+            const st: Status = aconteceu && x.taxa !== null && !icp ? status(x.taxa, x.metaTaxa) : "espera";
             const venda = i === et.length - 1;
             return [
               <div key={x.nome + "t"} className="flex flex-col items-center justify-center px-2 text-center">
                 <span className={`text-xs font-semibold tabular-nums ${TOM[st].txt}`}>{pctTxt(aconteceu ? x.taxa : null)}</span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
-                <span className="text-[10.5px] text-slate-400">meta {pctTxt(x.metaTaxa)}</span>
+                <span className="text-[10.5px] text-slate-400">{icp ? "dos presentes" : `meta ${pctTxt(x.metaTaxa)}`}</span>
               </div>,
               <div key={x.nome} className={`px-5 py-5 ${venda ? "bg-slate-50" : ""}`}>
                 <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600"><span className={`h-2 w-2 rounded-full ${TOM[s].dot}`} />{x.nome}</div>
                 <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{num(x.real)}</div>
-                <div className="mt-0.5 text-xs tabular-nums text-slate-500">meta {num(x.meta)}</div>
-                <div className="mt-3"><Trilho real={x.real} proj={x.meta} meta={x.meta} s={s} /></div>
+                <div className="mt-0.5 text-xs tabular-nums text-slate-500">{icp ? `de ${num(d.presentes)} presentes` : `meta ${num(x.meta)}`}</div>
+                <div className="mt-3"><Trilho real={x.real} proj={icp ? d.presentes : x.meta} meta={icp ? d.presentes : x.meta} s={s} /></div>
                 <div className={`mt-2 text-xs font-medium ${TOM[s].txt}`}>
-                  {!aconteceu ? "Ainda sem base" : x.real >= x.meta ? (x.real > x.meta ? `${num(x.real - x.meta)} acima da meta` : "Meta batida") : `${num(x.meta - x.real)} abaixo da meta`}
+                  {icp ? "Donos, sem cliente e sem time que veio junto" : !aconteceu ? "Ainda sem base" : x.real >= x.meta ? (x.real > x.meta ? `${num(x.real - x.meta)} acima da meta` : "Meta batida") : `${num(x.meta - x.real)} abaixo da meta`}
                 </div>
                 {venda && d.fechados > 0 && <div className="mt-2 text-xs font-semibold text-slate-900">{brl(receitaMes)} por mês de receita nova</div>}
               </div>,
@@ -519,7 +529,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
           <Seta pos={em("2", 1)} rotulo="meta 80% presentes" />
           <No passo={2} destaque pos={em("3", 1)} titulo="Mini-evento · 7 horas" valor={d.presentes} meta={m.presentes}
             sub={<>Evento em {d.cidade}. Cada bloco termina com um documento preenchido.</>} />
-          <Seta pos={em("4", 1)} real={pct(d.callsAgendadas, d.presentes)} alvo={50} rotulo="meta 50%" />
+          <Seta pos={em("4", 1)} real={pct(d.callsAgendadas, icpPresentes(d))} alvo={50} rotulo={temIcp(d) ? `meta 50% de ${icpPresentes(d)} donos` : "meta 50%"} />
           <No passo={3} pos={em("5", 1)} titulo="Pitch pra call" valor={d.callsAgendadas} meta={m.calls_agendadas}
             sub="No fim do dia, com QR code na sala. Não vende no palco, não fala preço." />
           <Seta pos={em("6", 1)} real={pct(d.callsRealizadas, d.callsAgendadas)} alvo={80} rotulo="meta 80%" />
