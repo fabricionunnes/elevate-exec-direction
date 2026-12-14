@@ -169,6 +169,8 @@ function Placar({ d }: { d: DesenhoDados }) {
         {cpl && <Kpi rotulo="Custo por lead" x={cpl} menor rodape={`Custo por ingresso ${C("Custo por ingresso")?.real ? brl(C("Custo por ingresso")!.real) : "—"} · limite ${brl(C("Custo por ingresso")?.meta || 0)}`} />}
       </div>
 
+      <Funil3D d={d} />
+
       <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
         <div className="flex items-baseline justify-between border-b border-slate-100 px-5 py-3.5">
           <h3 className="text-[15px] font-semibold text-slate-900">Funil contra o projetado</h3>
@@ -236,6 +238,81 @@ function Resultado({ d }: { d: DesenhoDados }) {
         <Item rotulo="Saldo com o 1º mês" valor={`${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
           sub={d.gasto > 0 ? `Voltou ${vezes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o que gastou, contando ingresso e a primeira mensalidade` : "Sem gasto de tráfego registrado"} />
       </div>
+    </div>
+  );
+}
+
+// ---------- funil 3D: do clique à venda do Mastermind Alpha ----------
+// 14/12/2026 (Fabrício: "queria que mostrasse também um funil 3D premium com os números, além dos cards que já tem").
+function Funil3D({ d }: { d: DesenhoDados }) {
+  const et = [
+    { nome: "Cliques no link", v: d.cliques },
+    { nome: "Leads", v: d.leads },
+    { nome: "Página de venda", v: d.pagina },
+    { nome: "Checkout", v: d.checkout },
+    { nome: "Ingressos pagos", v: d.ingressos },
+    { nome: "Presentes no evento", v: d.presentes },
+    { nome: "Calls agendadas", v: d.callsAgendadas },
+    { nome: "Calls realizadas", v: d.callsRealizadas },
+    { nome: "Vendas do Mastermind Alpha", v: d.fechados },
+  ];
+  const N = et.length, H = 58, GAP = 7, TOPO = 34, CX = 330, RY = 13;
+  const W0 = 600, WN = 170;
+  const larg = (i: number) => W0 - ((W0 - WN) * i) / N; // largura no topo da fatia i (i = N é a base da última)
+  const alt = TOPO + N * (H + GAP) + 30;
+  return (
+    <div className="overflow-hidden rounded-2xl shadow-sm" style={{ background: "linear-gradient(160deg, #0B3557 0%, #082B48 45%, #041829 100%)" }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 px-5 py-3.5">
+        <h3 className="text-[15px] font-semibold text-white">Funil da turma, do clique à venda</h3>
+        <span className="text-xs text-white/60">Número de cada etapa e quanto passou da etapa anterior</span>
+      </div>
+      <div className="overflow-x-auto px-3 py-4">
+        <svg viewBox={`0 0 1000 ${alt}`} className="mx-auto block w-full min-w-[640px] max-w-[980px]" role="img" aria-label="Funil da turma em 3D">
+          <defs>
+            <linearGradient id="f3d-azul" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#0A2B49" /><stop offset="0.22" stopColor="#1C5C92" /><stop offset="0.5" stopColor="#4F9BD9" /><stop offset="0.78" stopColor="#1C5C92" /><stop offset="1" stopColor="#0A2B49" />
+            </linearGradient>
+            <linearGradient id="f3d-verm" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#7A0707" /><stop offset="0.22" stopColor="#D40909" /><stop offset="0.5" stopColor="#FF5A4D" /><stop offset="0.78" stopColor="#D40909" /><stop offset="1" stopColor="#7A0707" />
+            </linearGradient>
+            <linearGradient id="f3d-tampa" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#9CCBF2" /><stop offset="1" stopColor="#3F86C4" />
+            </linearGradient>
+            <linearGradient id="f3d-tampa-verm" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#FFB0A8" /><stop offset="1" stopColor="#E0281C" />
+            </linearGradient>
+            <filter id="f3d-sombra" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="9" /></filter>
+          </defs>
+          <ellipse cx={CX} cy={alt - 20} rx={WN / 2 + 40} ry={11} fill="#000" opacity="0.45" filter="url(#f3d-sombra)" />
+          {et.map((x, i) => {
+            const y = TOPO + i * (H + GAP);
+            const wt = larg(i), wb = larg(i + 1);
+            const ult = i === N - 1;
+            const ant = i > 0 ? et[i - 1].v : 0;
+            const taxa = i > 0 ? pct(x.v, ant) : null;
+            const corpo = `M ${CX - wt / 2} ${y} L ${CX - wb / 2} ${y + H} A ${wb / 2} ${RY} 0 0 0 ${CX + wb / 2} ${y + H} L ${CX + wt / 2} ${y} A ${wt / 2} ${RY} 0 0 1 ${CX - wt / 2} ${y} Z`;
+            const xl = CX + wt / 2 + 18;
+            return (
+              <g key={x.nome}>
+                <path d={corpo} fill={`url(#${ult ? "f3d-verm" : "f3d-azul"})`} opacity={0.97 - i * 0.02} />
+                <ellipse cx={CX} cy={y} rx={wt / 2} ry={RY} fill={`url(#${ult ? "f3d-tampa-verm" : "f3d-tampa"})`} opacity="0.95" />
+                <ellipse cx={CX} cy={y} rx={wt / 2 - 10} ry={RY - 4} fill="#041829" opacity="0.28" />
+                <text x={CX} y={y + H / 2 + 16} textAnchor="middle" fill="#fff" fontSize="27" fontWeight="700" style={{ fontVariantNumeric: "tabular-nums" }}>{num(x.v)}</text>
+                <line x1={xl - 12} y1={y + H / 2 + 6} x2={690} y2={y + H / 2 + 6} stroke="#fff" strokeOpacity="0.22" strokeDasharray="2 4" />
+                <circle cx={xl - 12} cy={y + H / 2 + 6} r="3" fill={ult ? "#FF5A4D" : "#7DB9EC"} />
+                <text x={702} y={y + H / 2 + 2} fill="#fff" fontSize="16" fontWeight="600">{x.nome}</text>
+                <text x={702} y={y + H / 2 + 22} fill="#fff" fillOpacity="0.62" fontSize="13">
+                  {i === 0 ? "Entrada do funil" : taxa === null ? "Sem base na etapa anterior" : `${pctTxt(taxa)} de ${et[i - 1].nome.toLowerCase()}`}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <p className="border-t border-white/10 px-5 py-3 text-xs text-white/60">
+        Do clique à venda: {d.cliques > 0 ? `${num(d.cliques)} cliques viraram ${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} do Mastermind Alpha` : "ainda sem cliques registrados"}.
+        A página de venda pode passar de leads porque a mesma pessoa abre mais de uma vez.
+      </p>
     </div>
   );
 }
