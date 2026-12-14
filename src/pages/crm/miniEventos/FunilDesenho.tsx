@@ -160,6 +160,8 @@ function Placar({ d }: { d: DesenhoDados }) {
         </div>
       </div>
 
+      <Resultado d={d} />
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi rotulo="Ingressos vendidos" x={ing} rodape={`Projetado hoje ${ing.fmt(ing.proj)} · fecha em ≈ ${ing.fmt(ing.fecha)}`} />
         <Kpi rotulo="Leads" x={leads} rodape={`Projetado hoje ${leads.fmt(leads.proj)} · fecha em ≈ ${leads.fmt(leads.fecha)}`} />
@@ -204,6 +206,37 @@ function Placar({ d }: { d: DesenhoDados }) {
 
       <PosEvento d={d} />
     </section>
+  );
+}
+
+// ---------- resultado: quanto gastou e quanto voltou ----------
+// 14/12/2026 (Fabrício: "quero que mostre de forma clara quanto gastei e quanto retornou no final tanto de venda de MM quanto de ingresso").
+function Resultado({ d }: { d: DesenhoDados }) {
+  const mmMes = d.fechados * MASTERMIND_MES;
+  const voltou = d.receita + mmMes;
+  const saldo = voltou - d.gasto;
+  const vezes = d.gasto > 0 ? voltou / d.gasto : 0;
+  const Item = ({ rotulo, valor, sub, cor }: { rotulo: string; valor: string; sub: string; cor?: string }) => (
+    <div className="px-5 py-4">
+      <div className="text-xs font-medium uppercase tracking-wide text-white/60">{rotulo}</div>
+      <div className="mt-1.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums" style={{ color: cor || "#fff" }}>{valor}</div>
+      <div className="mt-2 text-xs text-white/70">{sub}</div>
+    </div>
+  );
+  return (
+    <div className="overflow-hidden rounded-2xl shadow-sm" style={{ background: NAVY }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 px-5 py-3">
+        <h3 className="text-[15px] font-semibold text-white">Resultado da turma: quanto gastou e quanto voltou</h3>
+        <span className="text-xs text-white/60">Tráfego pago contra ingresso e Mastermind Alpha</span>
+      </div>
+      <div className="grid divide-white/10 sm:grid-cols-2 sm:divide-x xl:grid-cols-4">
+        <Item rotulo="Gastou em tráfego" valor={brl(d.gasto)} sub={d.ingressos ? `${brl(d.gasto / d.ingressos)} por ingresso vendido` : "Nenhum ingresso vendido ainda"} />
+        <Item rotulo="Voltou em ingresso" valor={brl(d.receita)} sub={`${num(d.ingressos)} ${d.ingressos === 1 ? "pessoa" : "pessoas"} com ingresso pago${d.gasto > 0 ? ` · cobre ${Math.round((d.receita / d.gasto) * 100)}% do tráfego` : ""}`} />
+        <Item rotulo="Voltou em Mastermind Alpha" valor={d.fechados ? `${brl(mmMes)} por mês` : "R$ 0"} sub={d.fechados ? `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} a ${brl(MASTERMIND_MES)} por mês · ${brl(mmMes * 12)} em 12 meses` : "Nenhuma venda fechada ainda"} />
+        <Item rotulo="Saldo com o 1º mês" valor={`${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
+          sub={d.gasto > 0 ? `Voltou ${vezes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o que gastou, contando ingresso e a primeira mensalidade` : "Sem gasto de tráfego registrado"} />
+      </div>
+    </div>
   );
 }
 
