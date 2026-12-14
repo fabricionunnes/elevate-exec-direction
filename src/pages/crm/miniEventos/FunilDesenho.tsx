@@ -22,6 +22,8 @@ const num = (v: number) => Math.round(v).toLocaleString("pt-BR");
 const pctTxt = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
 const NAVY = "#082B48";
+// 14/12/2026 (Fabrício: "as vendas do mastermind tem que aparecer aqui também"): valor fechado nas duas primeiras vendas, Meire e Sueli.
+const MASTERMIND_MES = 2000;
 
 // ---------- ritmo ----------
 type Status = "ok" | "perto" | "atras" | "espera";
@@ -199,7 +201,61 @@ function Placar({ d }: { d: DesenhoDados }) {
           Lead para ingresso está em {pctTxt(r.taxas[3].real)} contra a meta de {pctTxt(r.taxas[3].meta)}.
         </p>
       </div>
+
+      <PosEvento d={d} />
     </section>
+  );
+}
+
+// ---------- depois do evento: presença, calls e vendas do Mastermind Alpha ----------
+function PosEvento({ d }: { d: DesenhoDados }) {
+  const m = d.metas || {};
+  const aconteceu = !!d.dataEvento && hojeSP() >= d.dataEvento;
+  const et = [
+    { nome: "Presentes", real: d.presentes, meta: m.presentes || 0, taxa: pct(d.presentes, d.ingressos), metaTaxa: 80 },
+    { nome: "Calls agendadas", real: d.callsAgendadas, meta: m.calls_agendadas || 0, taxa: pct(d.callsAgendadas, d.presentes), metaTaxa: 50 },
+    { nome: "Calls realizadas", real: d.callsRealizadas, meta: m.calls_realizadas || 0, taxa: pct(d.callsRealizadas, d.callsAgendadas), metaTaxa: 80 },
+    { nome: "Vendas do Mastermind Alpha", real: d.fechados, meta: m.fechamentos || 0, taxa: pct(d.fechados, d.callsRealizadas), metaTaxa: 25 },
+  ];
+  const receitaMes = d.fechados * MASTERMIND_MES;
+  return (
+    <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+        <h3 className="text-[15px] font-semibold text-slate-900">Depois do evento: calls e vendas do Mastermind Alpha</h3>
+        <span className="text-xs text-slate-500">{aconteceu ? "Realizado · meta final" : "Começa a contar no dia do evento"}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[900px]" style={{ gridTemplateColumns: "auto 1fr auto 1fr auto 1fr auto 1.2fr" }}>
+          {et.map((x, i) => {
+            const s: Status = aconteceu ? status(x.real, x.meta) : "espera";
+            const st: Status = aconteceu && x.taxa !== null ? status(x.taxa, x.metaTaxa) : "espera";
+            const venda = i === et.length - 1;
+            return [
+              <div key={x.nome + "t"} className="flex flex-col items-center justify-center px-2 text-center">
+                <span className={`text-xs font-semibold tabular-nums ${TOM[st].txt}`}>{pctTxt(aconteceu ? x.taxa : null)}</span>
+                <ChevronRight className="h-4 w-4 text-slate-300" />
+                <span className="text-[10.5px] text-slate-400">meta {pctTxt(x.metaTaxa)}</span>
+              </div>,
+              <div key={x.nome} className={`px-5 py-5 ${venda ? "bg-slate-50" : ""}`}>
+                <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600"><span className={`h-2 w-2 rounded-full ${TOM[s].dot}`} />{x.nome}</div>
+                <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{num(x.real)}</div>
+                <div className="mt-0.5 text-xs tabular-nums text-slate-500">meta {num(x.meta)}</div>
+                <div className="mt-3"><Trilho real={x.real} proj={x.meta} meta={x.meta} s={s} /></div>
+                <div className={`mt-2 text-xs font-medium ${TOM[s].txt}`}>
+                  {!aconteceu ? "Ainda sem base" : x.real >= x.meta ? (x.real > x.meta ? `${num(x.real - x.meta)} acima da meta` : "Meta batida") : `${num(x.meta - x.real)} abaixo da meta`}
+                </div>
+                {venda && d.fechados > 0 && <div className="mt-2 text-xs font-semibold text-slate-900">{brl(receitaMes)} por mês de receita nova</div>}
+              </div>,
+            ];
+          })}
+        </div>
+      </div>
+      <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+        {d.fechados > 0
+          ? <>Cada venda do Mastermind Alpha entra a {brl(MASTERMIND_MES)} por mês. Custo de tráfego por venda: {brl(d.gasto / d.fechados)}. A primeira mensalidade das {num(d.fechados)} vendas paga {(receitaMes / Math.max(1, d.gasto)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o tráfego da turma.</>
+          : <>A venda do Mastermind Alpha conta quando o card entra em Mastermind fechado. Cada venda entra a {brl(MASTERMIND_MES)} por mês.</>}
+      </p>
+    </div>
   );
 }
 
@@ -361,7 +417,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
             sub="40 minutos. Prazo de decisão de 48h." />
           <Seta pos={em("8", 1)} real={pct(d.fechados, d.callsRealizadas)} alvo={25} rotulo="meta 25%" />
           <No passo={5} destaque pos={em("9", 1)} titulo="Mastermind Alpha" valor={d.fechados} meta={m.fechamentos}
-            sub={<>R$ 1.500 por mês, 12 meses. {brl(d.fechados * 1500)} de receita nova por mês.</>} />
+            sub={<>{brl(MASTERMIND_MES)} por mês. {brl(d.fechados * MASTERMIND_MES)} de receita nova por mês.</>} />
 
           <Seta dir="baixo" pos={em("1", 2)} rotulo="não apareceu" />
           <Seta dir="baixo" pos={em("3", 2)} rotulo="dia seguinte, 10h" />
