@@ -45,6 +45,18 @@
   .etapas b{display:block;font-family:var(--title);font-weight:400;font-size:30px;color:#fff}
   .nota{margin-top:30px;font-size:13px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
   #erro{margin-top:40px;font-size:16px;color:#ff9a9a}
+  .ig{display:grid;grid-template-columns:280px 1fr;gap:10px}
+  .igst{border:1px solid var(--line);border-radius:3px;padding:16px;background:rgba(255,255,255,.03);font-size:14px;color:var(--muted);line-height:1.7}
+  .igst .on{display:inline-flex;align-items:center;gap:8px;font-family:var(--title);font-size:28px;color:#fff;letter-spacing:.03em}
+  .igst .on i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:p 1.6s infinite}
+  .igst .off{font-family:var(--title);font-size:28px;color:rgba(255,255,255,.5)}
+  @keyframes p{50%{opacity:.4}}
+  .coms{border:1px solid var(--line);border-radius:3px;padding:6px 16px;max-height:320px;overflow:auto}
+  .com{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+  .com:last-child{border-bottom:none}
+  .com b{color:#fff}.com small{color:var(--muted);margin-left:6px}
+  .vazio{padding:14px 0;color:var(--muted);font-size:14px}
+  @media (max-width:760px){.ig{grid-template-columns:1fr}}
   @media (max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.etapas{grid-template-columns:repeat(2,1fr)}.linha{grid-template-columns:110px 1fr 50px 84px}h1{font-size:38px}}
 </style>
 </head>
@@ -61,6 +73,8 @@
       <button data-p="total" aria-pressed="false">Desde o início</button>
     </div>
     <div class="kpis" id="kpis"></div>
+    <h2>Instagram agora</h2>
+    <div class="ig" id="ig"></div>
     <h2>Funil</h2>
     <div class="funil" id="funil"></div>
     <h2>Dia a dia</h2>
@@ -68,7 +82,7 @@
     <div class="leg"><span><i style="background:rgba(255,255,255,.35)"></i>Visitas na página</span><span><i style="background:#F40505"></i>Cadastros</span><span><i style="background:#22c55e"></i>Agendados</span></div>
     <h2>Onde estão os leads agora</h2>
     <div class="etapas" id="etapas"></div>
-    <p class="nota">Visitas: pessoas que abriram unvholdings.com.br/live/ (robôs não contam, a mesma pessoa conta uma vez a cada 30 minutos). Cadastros, conversas, reuniões e fechamentos vêm do funil Live do CRM. Espectadores, alcance e comentários da live ficam nos Insights do Instagram, que não libera esses números por fora. Atualiza sozinho a cada minuto.</p>
+    <p class="nota">Visitas: pessoas que abriram unvholdings.com.br/live/ (robôs não contam, a mesma pessoa conta uma vez a cada 30 minutos). Cadastros, conversas, reuniões e fechamentos vêm do funil Live do CRM. Status da live e comentários vêm da API do Instagram, lidos a cada minuto. O número de pessoas assistindo e o alcance o Instagram não libera por fora: ficam na tela da live e nos Insights do app. Atualiza sozinho a cada minuto.</p>
   </div>
 </main>
 <script>
@@ -106,6 +120,17 @@ function render(){
     function c(v, cor){ return '<i title="' + v + '" style="height:' + (v * 100 / mv) + '%;background:' + cor + '"></i>'; }
     return '<div class="dia"><div class="col">' + c(d.visitas, "rgba(255,255,255,.35)") + c(d.cadastros, "#F40505") + c(d.agendados, "#22c55e") + '</div>' + d.dia + '</div>';
   }).join("");
+  var ig = D.instagram || {};
+  function esc(s){ return String(s || "").replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var tempo = ig.minutos_no_ar != null ? (Math.floor(ig.minutos_no_ar / 60) ? Math.floor(ig.minutos_no_ar / 60) + "h " : "") + (ig.minutos_no_ar % 60) + "min no ar" : "";
+  $("ig").innerHTML = '<div class="igst">' + (ig.ao_vivo ? '<span class="on"><i></i>AO VIVO</span><br>' + tempo + '<br>desde ' + esc(ig.inicio)
+      : '<span class="off">FORA DO AR</span><br>Nenhuma live aberta agora') +
+    '<br><b style="color:#fff">' + fmt(ig.comentarios) + '</b> comentários nesta live<br><b style="color:#fff">' + fmt(ig.comentarios_total) + '</b> desde o início' +
+    (ig.erro ? '<br><span style="color:#ff9a9a">Erro na leitura: ' + esc(ig.erro) + '</span>' : '') +
+    '<br><small>Lido do Instagram às ' + esc(ig.coletado) + '</small></div>' +
+    '<div class="coms">' + ((ig.ultimos || []).length ? ig.ultimos.map(function(c){
+      return '<div class="com"><b>@' + esc(c.usuario) + '</b><small>' + esc(c.hora) + '</small><br>' + esc(c.texto) + '</div>'; }).join("")
+      : '<div class="vazio">Nenhum comentário ainda.</div>') + '</div>';
   $("etapas").innerHTML = (D.etapas || []).map(function(e){ return '<div><b>' + fmt(e.n) + '</b>' + e.etapa + '</div>'; }).join("");
 }
 
