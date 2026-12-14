@@ -328,7 +328,12 @@ Deno.serve(async (req)=>{
         }
       }
       // 2a2) transferência/antecipação: identifica e tira do meio do caminho
-      if (!patch && TRANSFER_TYPES.has(String(e.entry_type))) {
+      // Pix Automático (débito recorrente autorizado: Starlink, Ebanx, Allugator...) é conta
+      // de fornecedor, não dinheiro mudando de lugar. Vai pro casamento com contas a pagar
+      // e, sem conta, pra fila "pra classificar" (Fabrício, 14/12/2026: Starlink sumia como
+      // transferência e não dava pra lançar).
+      const pixAutomatico = /pix autom[aá]tico/i.test(String(e.description || ""));
+      if (!patch && TRANSFER_TYPES.has(String(e.entry_type)) && !pixAutomatico) {
         const tipo = e.kind === "credit" ? "credit" : "debit";
         const manual = await jaLancadoManual(supabase, e.bank_id, tipo, Math.abs(e.amount_cents), e.entry_date);
         let corr = null;
