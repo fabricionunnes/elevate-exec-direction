@@ -17,6 +17,7 @@ import { TeamsTab } from "./TeamsTab";
 import { SectorsTab } from "./SectorsTab";
 import { EndomarketingPanel } from "../endomarketing/EndomarketingPanel";
 import { ClientSalesLinksPanel } from "./ClientSalesLinksPanel";
+import { KPIsV2 } from "./KPIsV2";
 import { GamificationPanel } from "../gamification/GamificationPanel";
 import {
   DropdownMenu,
@@ -71,6 +72,22 @@ export const KPIMetasPanel = ({
   const [companyName, setCompanyName] = useState("");
   const [salespersonAccessCode, setSalespersonAccessCode] = useState<string | null>(null);
   const [showSalesLinks, setShowSalesLinks] = useState(false);
+
+  // Metas & KPIs 2.0 (16/12/2026): a equipe UNV já abre na versão nova; o login do cliente continua
+  // na clássica e troca pelo botão. O vendedor fica sempre na clássica, que trava nos números dele.
+  // A escolha fica guardada no navegador.
+  const podeV2 = canSeeDashboard && !isSalespersonView && !salespersonId;
+  const [versao, setVersao] = useState<"v2" | "classico">(() => {
+    try {
+      const v = localStorage.getItem("kpis_versao");
+      if (v === "v2" || v === "classico") return v;
+    } catch { /* navegador sem armazenamento */ }
+    return canAccessAllTabs ? "v2" : "classico";
+  });
+  const trocarVersao = (v: "v2" | "classico") => {
+    setVersao(v);
+    try { localStorage.setItem("kpis_versao", v); } catch { /* segue sem guardar */ }
+  };
 
   useEffect(() => {
     fetchCompanyName();
@@ -153,6 +170,23 @@ export const KPIMetasPanel = ({
     );
   }
 
+  if (podeV2 && versao === "v2") {
+    return (
+      <KPIsV2
+        companyId={companyId}
+        projectId={projectId}
+        isStaff={isStaff}
+        acessoTotal={canAccessAllTabs}
+        podeEndomarketing={canSeeEndomarketing}
+        podeConfig={canSeeConfig}
+        podeLancar={canAccessAllTabs || canSeeSalesLinks}
+        abaInicial={defaultTab}
+        onLancar={() => setShowSalesLinks(true)}
+        onClassico={() => trocarVersao("classico")}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header with public link */}
@@ -164,6 +198,13 @@ export const KPIMetasPanel = ({
           </p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
+          {podeV2 && (
+            <Button size="sm" onClick={() => trocarVersao("v2")} className="gap-2 flex-1 sm:flex-initial h-8 sm:h-9 text-xs sm:text-sm bg-[#082B48] text-white hover:bg-[#0E426F]">
+              <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="sm:hidden">2.0</span>
+              <span className="hidden sm:inline">Ver a versão 2.0</span>
+            </Button>
+          )}
           {canAccessAllTabs && <IntegrationDialog companyId={companyId} />}
           {(canAccessAllTabs || canSeeSalesLinks) && (
             <Button variant="outline" size="sm" onClick={() => setShowSalesLinks(true)} className="gap-2 flex-1 sm:flex-initial h-8 sm:h-9 text-xs sm:text-sm">
