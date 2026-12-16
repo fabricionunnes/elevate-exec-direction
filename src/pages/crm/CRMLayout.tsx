@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -135,6 +136,20 @@ const MAIN_TAB_HREFS = [
   "/crm/dialer",
   "/crm/inbox",
 ];
+
+// Menu "Mais" agrupado (Fabrício, 16/12/2026: "esse menu mais tem muita coisa, eu queria ou otimizar ou
+// agrupar alguns botões"). Eram 25 itens numa lista só, com rolagem. Agora são grupos lado a lado.
+// Item novo que não estiver em nenhum grupo cai em "Outros", pra nunca sumir do menu.
+const COPILOT_INSTALAR = "https://unv-closer-install.pages.dev/";
+const COPILOT_GESTOR = "https://unv-closer-gestor.pages.dev/";
+const MAIS_GRUPOS: { titulo: string; hrefs: string[] }[] = [
+  { titulo: "Vendas", hrefs: ["/crm/prospeccao", "/crm/meetings", "/crm/forecast", "/contratos", "/onboarding-tasks/nota-fiscal", "/crm/applications", "/crm/mini-eventos"] },
+  { titulo: "Automação e disparos", hrefs: ["/crm/cadences", "/crm/fluxos", "/crm/automacoes", "/crm/email-blast", "/crm/disparos", "/crm/conexao-whatsapp"] },
+  { titulo: "Gestão e análise", hrefs: ["/crm/head", "/crm/call-summary", "/crm/transcriptions", COPILOT_GESTOR] },
+  { titulo: "Equipe", hrefs: ["/processos", "/crm/office", "/onboarding-tasks/unv-office", "/unv-profile", COPILOT_INSTALAR] },
+  { titulo: "Sistema", hrefs: ["/crm/settings", "/crm/api", "/crm/trafego-pago/api"] },
+];
+type MaisItem = { title: string; href: string; icon: any; externo?: boolean };
 
 export const CRMLayout = () => {
   // (fica no topo: tem return antecipado mais abaixo e hook não pode vir depois dele)
@@ -304,7 +319,31 @@ export const CRMLayout = () => {
 
   const mainTabs = navTabs.filter((t) => MAIN_TAB_HREFS.includes(t.href));
   const moreTabs = navTabs.filter((t) => !MAIN_TAB_HREFS.includes(t.href));
-  const isMoreActive = moreTabs.some((t) => isTabActive(t.href));
+  const maisItens: MaisItem[] = dialerOnly ? [] : [
+    ...moreTabs,
+    { title: "Baixar Copilot", href: COPILOT_INSTALAR, icon: Download, externo: true },
+    ...(canSettings ? [
+      { title: "Painel do Gestor (Copilot)", href: COPILOT_GESTOR, icon: BarChart3, externo: true },
+      { title: "Configurações", href: "/crm/settings", icon: Settings },
+    ] : []),
+    ...(isMaster ? [
+      { title: "Mini-eventos", href: "/crm/mini-eventos", icon: Zap },
+      { title: "API", href: "/crm/api", icon: FileText },
+      { title: "API · Tráfego Pago", href: "/crm/trafego-pago/api", icon: FileText },
+    ] : []),
+  ];
+  const maisGrupos = [
+    ...MAIS_GRUPOS.map((g) => ({
+      titulo: g.titulo,
+      itens: g.hrefs.map((h) => maisItens.find((i) => i.href === h)).filter(Boolean) as MaisItem[],
+    })),
+    { titulo: "Outros", itens: maisItens.filter((i) => !MAIS_GRUPOS.some((g) => g.hrefs.includes(i.href))) },
+  ].filter((g) => g.itens.length > 0);
+  // Os internos casam por prefixo de rota: vale o item mais específico (href mais longo) que bate.
+  const maisAtivo = maisItens
+    .filter((i) => !i.externo && isTabActive(i.href))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href || null;
+  const isMoreActive = !!maisAtivo;
 
   return (
     <CRMContext.Provider value={{
@@ -338,14 +377,14 @@ export const CRMLayout = () => {
                     <Menu className="h-4 w-4" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-[280px] p-0">
+                <SheetContent side="left" className="w-[280px] p-0 overflow-y-auto">
                   <SheetHeader className="p-4 border-b border-border">
                     <SheetTitle className="flex items-center gap-2">
                       <img src={logoUnv} alt="UNV Nexus" className="h-6" />
                     </SheetTitle>
                   </SheetHeader>
                   <nav className="flex flex-col p-2 gap-0.5">
-                    {navTabs.map((tab) => {
+                    {mainTabs.map((tab) => {
                       const Icon = tab.icon;
                       return (
                         <Link
@@ -367,7 +406,32 @@ export const CRMLayout = () => {
                         </Link>
                       );
                     })}
-                    {canSettings && (
+                    {maisGrupos.map((g) => (
+                      <div key={g.titulo} className="mt-3">
+                        <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">{g.titulo}</p>
+                        {g.itens.map((item) => {
+                          const Icon = item.icon;
+                          const classe = cn(
+                            "px-3 py-2.5 text-sm font-medium rounded-lg transition-all flex items-center gap-3",
+                            maisAtivo === item.href
+                              ? "text-primary bg-primary/10"
+                              : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                          );
+                          return item.externo ? (
+                            <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" onClick={() => setMobileMenuOpen(false)} className={classe}>
+                              <Icon className="h-4 w-4 shrink-0" />
+                              {item.title}
+                            </a>
+                          ) : (
+                            <Link key={item.href} to={item.href} onClick={() => setMobileMenuOpen(false)} className={classe}>
+                              <Icon className="h-4 w-4 shrink-0" />
+                              {item.title}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+                    {dialerOnly && canSettings && (
                       <Link
                         to="/crm/settings"
                         onClick={() => setMobileMenuOpen(false)}
@@ -433,78 +497,35 @@ export const CRMLayout = () => {
                     <ChevronDown className="h-3 w-3" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52 max-h-[calc(100vh-6rem)] overflow-y-auto">
-                  {moreTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    return (
-                      <DropdownMenuItem key={tab.href} asChild>
-                        <Link to={tab.href} className="flex items-center gap-2">
-                          <Icon className="h-4 w-4 text-muted-foreground" />
-                          {tab.title}
-                        </Link>
-                      </DropdownMenuItem>
-                    );
-                  })}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <a
-                      href="https://unv-closer-install.pages.dev/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2"
-                    >
-                      <Download className="h-4 w-4 text-muted-foreground" />
-                      Baixar Copilot
-                    </a>
-                  </DropdownMenuItem>
-                  {canSettings && (
-                    <DropdownMenuItem asChild>
-                      <a
-                        href="https://unv-closer-gestor.pages.dev/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2"
-                      >
-                        <BarChart3 className="h-4 w-4 text-muted-foreground" />
-                        Painel do Gestor (Copilot)
-                      </a>
-                    </DropdownMenuItem>
-                  )}
-                  {canSettings && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <Link to="/crm/settings" className="flex items-center gap-2">
-                          <Settings className="h-4 w-4 text-muted-foreground" />
-                          Configurações
-                        </Link>
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {isMaster && (
-                    <DropdownMenuItem asChild>
-                      <Link to="/crm/mini-eventos" className="flex items-center gap-2">
-                        <FileText className="h-4 w-4 text-muted-foreground" />
-                        Mini-eventos
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  {isMaster && (
-                    <>
-                      <DropdownMenuItem asChild>
-                        <Link to="/crm/api" className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          API
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link to="/crm/trafego-pago/api" className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          API · Tráfego Pago
-                        </Link>
-                      </DropdownMenuItem>
-                    </>
-                  )}
+                <DropdownMenuContent align="start" className="w-[680px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-6rem)] overflow-y-auto p-3">
+                  <div className="columns-2 lg:columns-3 gap-3">
+                    {maisGrupos.map((g) => (
+                      <div key={g.titulo} className="break-inside-avoid mb-3">
+                        <DropdownMenuLabel className="px-2 pt-0 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                          {g.titulo}
+                        </DropdownMenuLabel>
+                        {g.itens.map((item) => {
+                          const Icon = item.icon;
+                          const ativo = maisAtivo === item.href;
+                          return (
+                            <DropdownMenuItem key={item.href} asChild>
+                              {item.externo ? (
+                                <a href={item.href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                  <span className="truncate">{item.title}</span>
+                                </a>
+                              ) : (
+                                <Link to={item.href} className={cn("flex items-center gap-2", ativo && "text-primary font-medium")}>
+                                  <Icon className={cn("h-4 w-4 shrink-0", ativo ? "text-primary" : "text-muted-foreground")} />
+                                  <span className="truncate">{item.title}</span>
+                                </Link>
+                              )}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
                 </DropdownMenuContent>
               </DropdownMenu>
               )}
