@@ -343,6 +343,8 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
               `onboarding_company_id.in.(${empresasSaindo.join(",")}),company_id.in.(${empresasSaindo.join(",")})`)
           : { data: [] as any[] };
         const norm = (t: string) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        // projeto saindo sem nenhuma recorrência ATIVA pra casar (ver bloco "recorrência já desligada" abaixo)
+        const semCobranca: { cid: string; produto: string | null; outroAtivo: boolean }[] = [];
         (saindo || []).forEach((p: any) => {
           const cid = p.onboarding_company_id || p.company_id;
           if (!cid) return;
@@ -358,6 +360,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
           const doProduto = p.product_name ? daEmpresa.filter((c: any) => norm(c.description).startsWith(norm(p.product_name))) : [];
           const sai = outroAtivo && doProduto.length ? doProduto : outroAtivo ? [] : daEmpresa;
           sai.forEach((c: any) => leaving.add(c.id));
+          if (!sai.length) semCobranca.push({ cid, produto: p.product_name || null, outroAtivo });
         });
         recurringCharges.filter((c: any) => c.is_active && leaving.has(c.id)).forEach((c: any) => {
           const cid = c.company_id || "sem-cliente";
@@ -366,6 +369,41 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
           if ((currentByCompany.get(cid) || 0) <= 0) currentByCompany.delete(cid);
           if (!lostIds.includes(cid)) lostByCompany.set(cid, (lostByCompany.get(cid) || 0) + cents);
         });
+
+        // Recorrência já DESLIGADA: quando o cliente pede cancelamento e a cobrança é desativada antes de o
+        // projeto ser encerrado, ele sumia do MRR Perdido (Fernanda Oliveira, R$ 1.300 — Fabrício, 16/12/2026:
+        // "os 1300 dela não estão aqui, ela solicitou cancelamento também"). Vale a última recorrência dele
+        // que ainda gerou fatura nos últimos 62 dias; cobrança antiga parada há mais tempo não volta.
+        // Não mexe no MRR atual: recorrência desligada já está fora dele.
+        if (semCobranca.length) {
+          const cand: any[] = recurringCharges.filter((c: any) => !c.is_active && c.id && semCobranca.some(s => s.cid === c.company_id));
+          const corte = new Date(Date.now() - 62 * 86400000).toISOString().slice(0, 10);
+          const ultimaFatura = new Map<string, string>();
+          if (cand.length) {
+            const { data: fats } = await supabase
+              .from("company_invoices")
+              .select("recurring_charge_id, due_date")
+              .in("recurring_charge_id", cand.map((c: any) => c.id))
+              .gte("due_date", corte).lte("due_date", todayStr);
+            (fats || []).forEach((f: any) => {
+              const atual = ultimaFatura.get(f.recurring_charge_id);
+              if (!atual || f.due_date > atual) ultimaFatura.set(f.recurring_charge_id, f.due_date);
+            });
+          }
+          const jaContou = new Set<string>();
+          semCobranca.forEach(s => {
+            if (lostIds.includes(s.cid)) return; // já entra como cancelado de fato
+            const recentes = cand.filter((c: any) => c.company_id === s.cid && ultimaFatura.has(c.id) && !jaContou.has(c.id));
+            const doProduto = s.produto ? recentes.filter((c: any) => norm(c.description).startsWith(norm(s.produto as string))) : [];
+            const lista = doProduto.length ? doProduto : s.outroAtivo ? [] : recentes;
+            if (!lista.length) return;
+            const ultima = [...lista].sort((a: any, b: any) => String(ultimaFatura.get(b.id)).localeCompare(String(ultimaFatura.get(a.id))))[0];
+            const cents = toMonthlyMRR(ultima.amount_cents || 0, ultima.recurrence || "monthly");
+            if (cents <= 0) return;
+            jaContou.add(ultima.id);
+            lostByCompany.set(s.cid, (lostByCompany.get(s.cid) || 0) + cents);
+          });
+        }
       }
       setLeavingIds(leaving);
       if (lostIds.length) {
