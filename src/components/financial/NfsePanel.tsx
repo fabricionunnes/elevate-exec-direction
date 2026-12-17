@@ -18,7 +18,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { useVisualizarAnexo } from "@/components/anexos/VisualizarAnexo";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { FiscalCertificateCard } from "./FiscalCertificateCard";
-import { NfseGovDialog } from "./NfseGovDialog";
+import { NfseGovDialog, type NfseInicial } from "./NfseGovDialog";
+import { NfConciliacao } from "./NfConciliacao";
 import { Loader2, FileText, Plus, RefreshCw, XCircle, Download, CheckCircle2, Clock, AlertTriangle, Receipt, Trash2, ChevronsUpDown, Check } from "lucide-react";
  import { MessageSquare } from "lucide-react";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
@@ -98,6 +99,10 @@ export function NfsePanel() {
   const [conexao, setConexao] = useState<any>({ carregando: true });
   const [certStatus, setCertStatus] = useState<any>(null);
   const [govDialog, setGovDialog] = useState(false);
+  // Conferência do mês (Fabrício, 17/12/2026): recebimentos com e sem nota, e pagamentos pra anexar a NF.
+  const [visao, setVisao] = useState<"notas" | "recebimentos" | "pagamentos">("notas");
+  const [govInicial, setGovInicial] = useState<NfseInicial | null>(null);
+  const [versaoConf, setVersaoConf] = useState(0);
   const [emitDialogOpen, setEmitDialogOpen] = useState(false);
   const [emitting, setEmitting] = useState(false);
   const [selectedCompanyFilter, setSelectedCompanyFilter] = useState<string>("all");
@@ -661,11 +666,11 @@ export function NfsePanel() {
             <RefreshCw className="h-4 w-4 mr-2" />
             Atualizar
           </Button>
-          <Button size="sm" onClick={() => setGovDialog(true)}>
+          <Button size="sm" onClick={() => { setGovInicial(null); setGovDialog(true); }}>
             <Plus className="h-4 w-4 mr-2" />
             Emitir NFS-e
           </Button>
-          <NfseGovDialog aberto={govDialog} onOpenChange={setGovDialog} onEmitida={loadRecords} />
+          <NfseGovDialog aberto={govDialog} onOpenChange={setGovDialog} inicial={govInicial} onEmitida={() => { loadRecords(); setVersaoConf((v) => v + 1); }} />
           <Dialog open={emitDialogOpen} onOpenChange={(open) => { setEmitDialogOpen(open); if (!open) resetForm(); }}>
             <DialogTrigger asChild><span className="hidden" /></DialogTrigger>
              <DialogContent className="max-w-lg max-h-[90vh] flex flex-col">
@@ -960,6 +965,36 @@ export function NfsePanel() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 gap-1 rounded-xl border bg-card p-1 sm:inline-grid sm:grid-cols-3">
+        {([
+          { id: "notas", nome: "Notas emitidas" },
+          { id: "recebimentos", nome: "Recebimentos do mês" },
+          { id: "pagamentos", nome: "Pagamentos do mês" },
+        ] as const).map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => setVisao(v.id)}
+            className={
+              "rounded-lg px-4 py-2 text-sm font-medium transition-colors " +
+              (visao === v.id ? "bg-[#082B48] text-white shadow-[inset_0_-3px_0_#F40505] dark:bg-white/10" : "text-muted-foreground hover:bg-muted")
+            }
+          >
+            {v.nome}
+          </button>
+        ))}
+      </div>
+
+      {visao !== "notas" && (
+        <NfConciliacao
+          visao={visao}
+          versao={versaoConf}
+          onEmitir={(ini) => { setGovInicial(ini); setGovDialog(true); }}
+          onVerNota={(n) => handleVerPdf(n as NfseRecord)}
+        />
+      )}
+
+      <div className={visao === "notas" ? "space-y-6" : "hidden"}>
       <FiscalCertificateCard onStatus={setCertStatus} />
 
       {/* Situação da emissão */}
@@ -1183,6 +1218,7 @@ export function NfsePanel() {
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }
