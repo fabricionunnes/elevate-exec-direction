@@ -36,8 +36,14 @@ const mascaraCep = (v: unknown) => {
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 };
 
-export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
-  aberto: boolean; onOpenChange: (v: boolean) => void; onEmitida?: () => void;
+/** Emissão já preenchida a partir da conferência de recebimentos do mês (17/12/2026). */
+export type NfseInicial = {
+  empresaId?: string; parcelaId?: string; receivableId?: string;
+  descricao?: string; valor?: number; nome?: string; documento?: string; email?: string;
+};
+
+export function NfseGovDialog({ aberto, onOpenChange, onEmitida, inicial }: {
+  aberto: boolean; onOpenChange: (v: boolean) => void; onEmitida?: () => void; inicial?: NfseInicial | null;
 }) {
   const [cfg, setCfg] = useState<any>(null);
   const [carregando, setCarregando] = useState(true);
@@ -101,9 +107,29 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
       const { data } = await (supabase as any).from("onboarding_companies")
         .select("id, name, cnpj, email, address_city, address_state, address_zipcode, address, address_number, address_neighborhood")
         .eq("status", "active").order("name");
-      setEmpresas(data || []);
+      let lista = data || [];
+      if (inicial?.empresaId && !lista.some((e: any) => e.id === inicial.empresaId)) {
+        const { data: extra } = await (supabase as any).from("onboarding_companies")
+          .select("id, name, cnpj, email, address_city, address_state, address_zipcode, address, address_number, address_neighborhood")
+          .eq("id", inicial.empresaId).maybeSingle();
+        if (extra) lista = [...lista, extra];
+      }
+      setEmpresas(lista);
     })();
-  }, [aberto]);
+  }, [aberto, inicial?.empresaId]);
+
+  // aberto a partir de um recebimento: parcela de cliente já escolhida, ou avulsa com os dados do lançamento
+  useEffect(() => {
+    if (!aberto || !inicial) return;
+    if (inicial.empresaId && inicial.parcelaId) {
+      setOrigem("cliente"); setEmpresaId(inicial.empresaId); setParcelaId(inicial.parcelaId);
+    } else {
+      setOrigem("avulsa"); setEmpresaId(""); setParcelaId("");
+      setDescricao(inicial.descricao || "");
+      setValor(inicial.valor ? inicial.valor.toFixed(2).replace(".", ",") : "");
+      setTomador({ ...TOMADOR_VAZIO, nome: inicial.nome || "", documento: inicial.documento || "", email: inicial.email || "" });
+    }
+  }, [aberto, inicial]);
 
   // parcelas da empresa escolhida
   useEffect(() => {
@@ -220,6 +246,11 @@ export function NfseGovDialog({ aberto, onOpenChange, onEmitida }: {
         toast.success(d.ambiente === "2"
           ? `Nota de teste gerada (homologação). Chave: ${d.chave_acesso || "—"}`
           : `NFS-e emitida! Chave: ${d.chave_acesso}`);
+      }
+      if (inicial?.receivableId && d.chave_acesso && origem === "avulsa") {
+        const { error: eVinc } = await (supabase as any).from("nfse_records")
+          .update({ receivable_id: inicial.receivableId }).eq("chave_acesso", d.chave_acesso);
+        if (eVinc) toast.warning("A nota saiu, mas não consegui ligar ao recebimento. Use o botão Vincular na conferência.");
       }
       onOpenChange(false); onEmitida?.();
       setDescricao(""); setValor(""); setServNota({ codigo: "", nbs: "" });
