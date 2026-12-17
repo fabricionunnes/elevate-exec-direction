@@ -12,7 +12,7 @@ import { toast } from "sonner";
 interface Lead { nivel: "quente" | "morno" | "frio"; nota: number; motivo: string; proximo_passo: string }
 interface Conversa {
   id: number; nome: string; telefone: string | null; vendedora: string | null; nao_lidas: number;
-  ultima_atividade: number; esperando_desde: number | null; pode_responder: boolean | null;
+  encerrada: boolean; ultima_atividade: number; esperando_desde: number | null; pode_responder: boolean | null;
   previa: string; lead: Lead | null;
 }
 interface Mensagem {
@@ -164,7 +164,7 @@ export function ProjectAirysPanel({ companyId }: { companyId: string }) {
       </div>
 
       {erro && <p className="text-sm text-destructive">{erro}</p>}
-      {temMais && <p className="text-xs text-muted-foreground">Mostrando as 200 conversas abertas mais recentes.</p>}
+      {temMais && <p className="text-xs text-muted-foreground">Mostrando as 400 conversas mais recentes.</p>}
 
       <div className="grid gap-3 md:grid-cols-[340px_1fr]">
         <Card className="flex h-[65vh] flex-col overflow-hidden">
@@ -191,6 +191,7 @@ export function ProjectAirysPanel({ companyId }: { companyId: string }) {
                   {c.lead?.nivel === "quente" && <Badge className="text-[10px]">Quente {c.lead.nota}</Badge>}
                   {c.lead?.nivel === "morno" && <Badge variant="secondary" className="text-[10px]">Morno {c.lead.nota}</Badge>}
                   {c.esperando_desde && <Badge variant="outline" className="text-[10px]">Esperando desde {quando(c.esperando_desde)}</Badge>}
+                  {c.encerrada && <Badge variant="outline" className="text-[10px]">Encerrada</Badge>}
                   {c.vendedora && <span className="text-[10px] text-muted-foreground">{c.vendedora}</span>}
                 </div>
               </button>
