@@ -206,6 +206,9 @@ async function sendWhatsAppInvoiceNotification(
   customerPhone: string,
   customerName: string,
   pixAutomatico = false,
+  // Primeira cobrança do cliente (Fabrício, 17/12/2026): "a primeira mensagem de cobrança, a Fernanda tem
+  // que se apresentar, falar quem é e de onde é".
+  primeiraCobranca = false,
 ) {
   if (!paymentUrl || !customerPhone) return;
 
@@ -242,6 +245,19 @@ async function sendWhatsAppInvoiceNotification(
     const dueDateFormatted = invoice.due_date.split("-").reverse().join("/");
     const installmentInfo = "";
 
+    // Quem assina a cobrança fica em whatsapp_default_config (chave cobranca_remetente), pra trocar sem publicar
+    // a função. Sem a chave, apresenta só o setor.
+    let apresentacao = "";
+    if (primeiraCobranca) {
+      const { data: rem } = await supabase
+        .from("whatsapp_default_config")
+        .select("setting_value")
+        .eq("setting_key", "cobranca_remetente")
+        .maybeSingle();
+      const quem = String(rem?.setting_value || "").trim() || "o financeiro da UNV, a Universidade Nacional de Vendas";
+      apresentacao = `Aqui é ${quem}. Sou eu que cuido das suas faturas, então pode salvar este número. Qualquer assunto de pagamento é por aqui.\n\n`;
+    }
+
     // Calculate discount date (1 day before due date) and discounted amount (5%)
     // If discount date is today or in the past, do NOT show the discount line
     const dueDateObj = new Date(invoice.due_date + "T12:00:00");
@@ -257,8 +273,8 @@ async function sendWhatsAppInvoiceNotification(
     // Pix Automático (09/11/2026): a única mensagem com link é a da ativação (QR da 1ª parcela, que
     // autoriza os débitos). Sem desconto e sem "fatura": as seguintes saem sozinhas da conta.
     const message = pixAutomatico
-      ? `Olá ${customerName || ""}! 👋\n\nPra ativar o *Pix Automático* da sua mensalidade, é só pagar a 1ª parcela pelo link abaixo. No mesmo pagamento o seu banco vai pedir pra autorizar os débitos automáticos.\n\n📄 *${invoice.description}*\n💰 *Valor:* ${amountFormatted}\n\n🔗 ${paymentUrl}\n\nDepois disso as próximas parcelas saem sozinhas da sua conta, sem boleto e sem link. Antes de cada débito a gente avisa por aqui.`
-      : `Olá ${customerName || ""}! 👋\n\nEstamos muito felizes em iniciar mais um mês conosco. 🎉\n\nSegue sua fatura:\n\n📄 *${invoice.description}*\n💰 *Valor:* ${amountFormatted}\n📅 *Vencimento:* ${dueDateFormatted}${installmentInfo}${discountLine}\n\nAcesse o link abaixo para realizar o pagamento:\n\n🔗 ${paymentUrl}\n\nQualquer dúvida, estamos à disposição! ✨`;
+      ? `Olá ${customerName || ""}! 👋\n\n${apresentacao}Pra ativar o *Pix Automático* da sua mensalidade, é só pagar a 1ª parcela pelo link abaixo. No mesmo pagamento o seu banco vai pedir pra autorizar os débitos automáticos.\n\n📄 *${invoice.description}*\n💰 *Valor:* ${amountFormatted}\n\n🔗 ${paymentUrl}\n\nDepois disso as próximas parcelas saem sozinhas da sua conta, sem boleto e sem link. Antes de cada débito a gente avisa por aqui.`
+      : `Olá ${customerName || ""}! 👋\n\n${apresentacao}${primeiraCobranca ? "É uma alegria ter você com a gente. 🎉\n\nSegue sua primeira fatura:" : "Estamos muito felizes em iniciar mais um mês conosco. 🎉\n\nSegue sua fatura:"}\n\n📄 *${invoice.description}*\n💰 *Valor:* ${amountFormatted}\n📅 *Vencimento:* ${dueDateFormatted}${installmentInfo}${discountLine}\n\nAcesse o link abaixo para realizar o pagamento:\n\n🔗 ${paymentUrl}\n\nQualquer dúvida, estamos à disposição! ✨`;
 
     const sendResponse = await fetch(`${whatsappInstance.api_url}/message/sendText/${whatsappInstance.instance_name}`, {
       method: "POST",
@@ -481,13 +497,24 @@ Deno.serve(async (req) => {
         }
         
         if (customerPhone) {
+          // Cliente novo = nenhuma fatura de outra recorrência. Quem já recebeu cobrança antes não é apresentado de novo.
+          let primeiraCobranca = true;
+          if (charge.company_id) {
+            const { data: anteriores } = await supabase
+              .from("company_invoices")
+              .select("id")
+              .eq("company_id", charge.company_id)
+              .neq("recurring_charge_id", charge.id)
+              .limit(1);
+            primeiraCobranca = !(anteriores && anteriores.length);
+          }
           await sendWhatsAppInvoiceNotification(supabase, {
             description: firstPendingInv.description,
             amount_cents: firstPendingInv.amount_cents,
             due_date: firstPendingInv.due_date,
             installment_number: firstPendingInv.installment_number,
             total_installments: firstPendingInv.total_installments,
-          }, firstInvoiceUrl, customerPhone, customerName, charge.payment_method === "pix_automatico");
+          }, firstInvoiceUrl, customerPhone, customerName, charge.payment_method === "pix_automatico", primeiraCobranca);
         }
       }
 
