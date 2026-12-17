@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NexusHeader } from "@/components/onboarding-tasks/NexusHeader";
-import { KPIDashboardTab } from "@/components/onboarding-tasks/kpis/KPIDashboardTab";
+import { KPIMetasPanel } from "@/components/onboarding-tasks/kpis/KPIMetasPanel";
 import { endOfMonth, format, startOfMonth, subMonths, isSameMonth, isAfter } from "date-fns";
 import { isHoliday } from "@/lib/businessDays";
 import { ptBR } from "date-fns/locale";
@@ -811,12 +811,14 @@ const OnboardingResultsPage = () => {
               </CardContent>
             </Card>
 
-            {/* KPI Dashboard Component */}
-            <KPIDashboardTab 
-              companyId={selectedCompanyId} 
+            {/* Mesmo painel de KPIs do projeto (Fabrício, 16/12/2026: "no menu resultados, tem que aparecer o
+                mesmo formato de dashboard"): abre na versão 2.0, com a clássica a um clique. */}
+            <KPIMetasPanel
+              key={selectedCompanyId}
+              companyId={selectedCompanyId}
               projectId={getProjectForCompany(selectedCompanyId)?.id}
-              canDeleteEntries={currentStaff.role === "master" || currentStaff.role === "admin" || currentStaff.role === "cs" || currentStaff.role === "consultant"}
-              canEditSalesHistory={currentStaff.role === "master" || currentStaff.role === "admin" || currentStaff.role === "cs" || currentStaff.role === "consultant"}
+              isAdmin={currentStaff.role === "master" || currentStaff.role === "admin"}
+              isStaff
             />
           </div>
         ) : (
