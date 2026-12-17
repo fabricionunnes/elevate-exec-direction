@@ -39,6 +39,7 @@ import {
   Phone,
 } from "lucide-react";
 import { ProjectCallsPanel } from "@/components/onboarding-tasks/ProjectCallsPanel";
+import { ProjectAirysPanel } from "@/components/onboarding-tasks/ProjectAirysPanel";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -267,9 +268,19 @@ const OnboardingProjectPage = () => {
       .then(({ count }: { count: number | null }) => setTemPainel((count ?? 0) > 0));
   }, [projectId]);
 
+  // Empresa com Airys ligado ganha a aba "Airys" (só a equipe)
+  const [temAirys, setTemAirys] = useState(false);
+  useEffect(() => {
+    setTemAirys(false);
+    const companyId = project?.onboarding_company_id;
+    if (!companyId) return;
+    supabase.functions.invoke("airys-conversas", { body: { action: "config", company_id: companyId } })
+      .then(({ data }) => setTemAirys(!!data?.disponivel));
+  }, [project?.onboarding_company_id]);
+
   // Two-level navigation: group → sub-tabs
   const tabGroupMap: Record<string, string> = {
-    painel_controle: "principal", indicadores: "principal", kpis: "principal", gestao_vista: "principal", ligacoes: "principal", briefing: "principal", diagnostic: "principal", tasks: "principal", "ai-coach": "principal",
+    painel_controle: "principal", indicadores: "principal", kpis: "principal", gestao_vista: "principal", ligacoes: "principal", airys: "principal", briefing: "principal", diagnostic: "principal", tasks: "principal", "ai-coach": "principal",
     nps: "relacionamento", csat: "relacionamento", assessments: "relacionamento", meetings: "relacionamento", support: "relacionamento", whatsapp: "relacionamento",
     health: "gestao", hr: "gestao", board: "gestao", financial: "gestao", history: "gestao",
     cfin_sistema: "sistema",
@@ -1651,6 +1662,7 @@ const OnboardingProjectPage = () => {
                     <TabsTrigger key="brain" value="brain"><Brain className="h-3.5 w-3.5 shrink-0" />Cérebro</TabsTrigger>
                   ] : []),
                   <TabsTrigger key="ligacoes" value="ligacoes"><Phone className="h-3.5 w-3.5 shrink-0" />Ligações</TabsTrigger>,
+                  ...(temAirys && currentUserRole !== "client" ? [<TabsTrigger key="airys" value="airys"><MessageSquare className="h-3.5 w-3.5 shrink-0" />Airys</TabsTrigger>] : []),
                   <TabsTrigger key="ai-coach" value="ai-coach"><Sparkles className="h-3.5 w-3.5 shrink-0" />IA</TabsTrigger>,
                 ],
                 relacionamento: [
@@ -2037,6 +2049,12 @@ const OnboardingProjectPage = () => {
           <TabsContent value="gestao_vista">
             <GestaoVistaBoard companyId={project.onboarding_company_id || ""} isStaff={currentUserRole === "master" || currentUserRole === "admin" || currentUserRole === "cs" || currentUserRole === "consultant"} />
           </TabsContent>
+
+          {temAirys && currentUserRole !== "client" && (
+            <TabsContent value="airys">
+              <ProjectAirysPanel companyId={project.onboarding_company_id!} />
+            </TabsContent>
+          )}
 
           <TabsContent value="ligacoes">
             <ProjectCallsPanel projectId={projectId!} companyId={project.onboarding_company_id || null} />
