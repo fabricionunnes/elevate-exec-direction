@@ -20,6 +20,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { FiscalCertificateCard } from "./FiscalCertificateCard";
 import { NfseGovDialog, type NfseInicial } from "./NfseGovDialog";
 import { NfConciliacao } from "./NfConciliacao";
+import { NfPainel } from "./NfPainel";
 import { Loader2, FileText, Plus, RefreshCw, XCircle, Download, CheckCircle2, Clock, AlertTriangle, Receipt, Trash2, ChevronsUpDown, Check } from "lucide-react";
  import { MessageSquare } from "lucide-react";
 import { useStaffPermissions } from "@/hooks/useStaffPermissions";
@@ -100,7 +101,10 @@ export function NfsePanel() {
   const [certStatus, setCertStatus] = useState<any>(null);
   const [govDialog, setGovDialog] = useState(false);
   // Conferência do mês (Fabrício, 17/12/2026): recebimentos com e sem nota, e pagamentos pra anexar a NF.
-  const [visao, setVisao] = useState<"notas" | "recebimentos" | "pagamentos">("notas");
+  // O painel é a primeira tela: "quero um dashboard que vai ser a primeira tela, pra mostrar o valor que emiti
+  // de NF, o valor que não emiti, o imposto a pagar".
+  const [visao, setVisao] = useState<"painel" | "notas" | "recebimentos" | "pagamentos">("painel");
+  const [confInicio, setConfInicio] = useState<{ mes?: string; filtro?: "sem" }>({});
   const [govInicial, setGovInicial] = useState<NfseInicial | null>(null);
   const [versaoConf, setVersaoConf] = useState(0);
   const [emitDialogOpen, setEmitDialogOpen] = useState(false);
@@ -965,8 +969,9 @@ export function NfsePanel() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-1 rounded-xl border bg-card p-1 sm:inline-grid sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-1 rounded-xl border bg-card p-1 sm:inline-grid sm:grid-cols-4">
         {([
+          { id: "painel", nome: "Visão geral" },
           { id: "notas", nome: "Notas emitidas" },
           { id: "recebimentos", nome: "Recebimentos do mês" },
           { id: "pagamentos", nome: "Pagamentos do mês" },
@@ -974,7 +979,7 @@ export function NfsePanel() {
           <button
             key={v.id}
             type="button"
-            onClick={() => setVisao(v.id)}
+            onClick={() => { setConfInicio({}); setVisao(v.id); }}
             className={
               "rounded-lg px-4 py-2 text-sm font-medium transition-colors " +
               (visao === v.id ? "bg-[#082B48] text-white shadow-[inset_0_-3px_0_#F40505] dark:bg-white/10" : "text-muted-foreground hover:bg-muted")
@@ -985,10 +990,21 @@ export function NfsePanel() {
         ))}
       </div>
 
-      {visao !== "notas" && (
+      {visao === "painel" && (
+        <NfPainel
+          versao={versaoConf}
+          onVerRecebimentos={(mes) => { setConfInicio({ mes, filtro: "sem" }); setVisao("recebimentos"); }}
+          onVerPagamentos={(mes) => { setConfInicio({ mes, filtro: "sem" }); setVisao("pagamentos"); }}
+        />
+      )}
+
+      {(visao === "recebimentos" || visao === "pagamentos") && (
         <NfConciliacao
+          key={`${visao}-${confInicio.mes || ""}-${confInicio.filtro || ""}`}
           visao={visao}
           versao={versaoConf}
+          mesInicial={confInicio.mes}
+          filtroInicial={confInicio.filtro}
           onEmitir={(ini) => { setGovInicial(ini); setGovDialog(true); }}
           onVerNota={(n) => handleVerPdf(n as NfseRecord)}
         />
