@@ -2,7 +2,7 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState, type Reac
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { Loader2, RefreshCw, Undo2 } from "lucide-react";
+import { Filter, Loader2, RefreshCw, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isHoliday } from "@/lib/businessDays";
 import { montarKpis2, prepararDados } from "./kpis2Motor";
@@ -53,6 +53,8 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
   const [carregando, setCarregando] = useState(true);
   const [unidade, setUnidade] = useState("none");
   const [time, setTime] = useState("none");
+  const [setor, setSetor] = useState("none");
+  const [pessoa, setPessoa] = useState("none");
   const [info, setInfo] = useState<{ alertas: number; funil: boolean }>({ alertas: 0, funil: false });
   const caixa = useRef<HTMLDivElement>(null);
   const motor = useRef<any>(null);
@@ -79,6 +81,8 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
     setDados(null);
     setUnidade("none");
     setTime("none");
+    setSetor("none");
+    setPessoa("none");
     guardado.current = {};
     carregar();
   }, [carregar]);
@@ -87,11 +91,46 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
     if (abaInicial && DE_ABA[abaInicial]) setTela(DE_ABA[abaInicial]);
   }, [abaInicial]);
 
+  // Filtros (Fabrício, 17/12/2026: "tem que ter filtro por vendedor, equipe, unidade, etc").
+  // Cada lista só oferece o que existe dentro do recorte de cima; filtro sem opção não aparece.
+  const unidades: any[] = dados?.unidades || [];
+  const times: any[] = useMemo(
+    () => (dados?.times || []).filter((t: any) => unidade === "none" || !t.unidade || t.unidade === unidade),
+    [dados, unidade],
+  );
+  const { setores, pessoas } = useMemo(() => {
+    const comLanc = new Set((dados?.diario || []).map((r: any) => r[1]));
+    const base = (dados?.pessoas || []).filter(
+      (p: any) =>
+        (p.ativo || comLanc.has(p.id)) &&
+        (unidade === "none" || p.unidade === unidade) &&
+        (time === "none" || p.time === time),
+    );
+    const usados = new Set(base.map((p: any) => p.setor).filter(Boolean));
+    return {
+      setores: (dados?.setores || []).filter((x: any) => usados.has(x.id)),
+      pessoas: base.filter((p: any) => setor === "none" || p.setor === setor),
+    };
+  }, [dados, unidade, time, setor]);
+  const nomeDe = (l: any[], id: string) => (id === "none" ? "" : l.find((x: any) => x.id === id)?.nome || "");
+  const rotulo = [nomeDe(unidades, unidade), nomeDe(times, time), nomeDe(setores, setor), nomeDe(pessoas, pessoa)]
+    .filter(Boolean)
+    .join(" · ");
+  const temFiltro = unidades.length > 1 || times.length > 1 || setores.length > 1 || pessoas.length > 1;
+  const filtroAtivo = unidade !== "none" || time !== "none" || setor !== "none" || pessoa !== "none";
+
   // monta o motor quando há dados e a tela é dele; desmonta ao sair pra uma tela de componente
   useEffect(() => {
     const el = caixa.current;
     if (!el || !dados || !ehMotor) return;
-    const D = prepararDados(dados, { feriado, unidade: unidade === "none" ? null : unidade, time: time === "none" ? null : time });
+    const D = prepararDados(dados, {
+      feriado,
+      unidade: unidade === "none" ? null : unidade,
+      time: time === "none" ? null : time,
+      setor: setor === "none" ? null : setor,
+      pessoa: pessoa === "none" ? null : pessoa,
+      rotulo,
+    });
     telaDoMotor.current = tela;
     const m = montarKpis2(el, D, {
       inicial: { tela, ...guardado.current },
@@ -113,7 +152,7 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
     };
     // a troca de tela dentro do motor é tratada no efeito abaixo, sem remontar
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dados, unidade, time, ehMotor, podeLancar]);
+  }, [dados, unidade, time, setor, pessoa, ehMotor, podeLancar]);
 
   useEffect(() => {
     if (ehMotor && motor.current && telaDoMotor.current !== tela) {
@@ -122,11 +161,6 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
     }
   }, [tela, ehMotor]);
 
-  const unidades: any[] = dados?.unidades || [];
-  const times: any[] = useMemo(
-    () => (dados?.times || []).filter((t: any) => unidade === "none" || !t.unidade || t.unidade === unidade),
-    [dados, unidade],
-  );
 
   const grupos = useMemo(() => {
     const g: { nome: string; itens: { id: string; nome: string; aviso?: number }[] }[] = [
@@ -181,28 +215,6 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
           <p className="text-xs text-muted-foreground sm:text-sm">Resultado, ritmo da meta e time comercial num lugar só</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {unidades.length > 1 && (
-            <SearchableSelect
-              value={unidade}
-              onValueChange={(v) => { setUnidade(v || "none"); setTime("none"); }}
-              options={unidades.map((u) => ({ value: u.id, label: u.nome }))}
-              allowNone
-              noneLabel="Todas as unidades"
-              placeholder="Todas as unidades"
-              className="h-9 w-[190px]"
-            />
-          )}
-          {times.length > 1 && (
-            <SearchableSelect
-              value={time}
-              onValueChange={(v) => setTime(v || "none")}
-              options={times.map((t) => ({ value: t.id, label: t.nome }))}
-              allowNone
-              noneLabel="Todas as equipes"
-              placeholder="Todas as equipes"
-              className="h-9 w-[190px]"
-            />
-          )}
           <Button variant="outline" size="sm" className="h-9 gap-2" onClick={carregar} disabled={carregando} title="Buscar os lançamentos mais recentes">
             <RefreshCw className={cn("h-4 w-4", carregando && "animate-spin")} />
             <span className="hidden sm:inline">Atualizar</span>
@@ -214,6 +226,72 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
           </Button>
         </div>
       </div>
+
+      {ehMotor && temFiltro && (
+        <div className="flex flex-col gap-2 rounded-xl border bg-card px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            <Filter className="h-3.5 w-3.5" />
+            Filtrar
+          </span>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap">
+            {unidades.length > 1 && (
+              <SearchableSelect
+                value={unidade}
+                onValueChange={(v) => { setUnidade(v || "none"); setTime("none"); setSetor("none"); setPessoa("none"); }}
+                options={unidades.map((u) => ({ value: u.id, label: u.nome }))}
+                allowNone
+                noneLabel="Todas as unidades"
+                placeholder="Todas as unidades"
+                className={cn("h-9 sm:w-[190px]", unidade !== "none" && "border-[#082B48] font-semibold dark:border-white/60")}
+              />
+            )}
+            {times.length > 1 && (
+              <SearchableSelect
+                value={time}
+                onValueChange={(v) => { setTime(v || "none"); setSetor("none"); setPessoa("none"); }}
+                options={times.map((t) => ({ value: t.id, label: t.nome }))}
+                allowNone
+                noneLabel="Todas as equipes"
+                placeholder="Todas as equipes"
+                className={cn("h-9 sm:w-[190px]", time !== "none" && "border-[#082B48] font-semibold dark:border-white/60")}
+              />
+            )}
+            {setores.length > 1 && (
+              <SearchableSelect
+                value={setor}
+                onValueChange={(v) => { setSetor(v || "none"); setPessoa("none"); }}
+                options={setores.map((x: any) => ({ value: x.id, label: x.nome }))}
+                allowNone
+                noneLabel="Todos os setores"
+                placeholder="Todos os setores"
+                className={cn("h-9 sm:w-[190px]", setor !== "none" && "border-[#082B48] font-semibold dark:border-white/60")}
+              />
+            )}
+            {pessoas.length > 1 && (
+              <SearchableSelect
+                value={pessoa}
+                onValueChange={(v) => setPessoa(v || "none")}
+                options={pessoas.map((p: any) => ({ value: p.id, label: p.nome, hint: p.ativo ? undefined : "inativo" }))}
+                allowNone
+                noneLabel="Todos os vendedores"
+                placeholder="Todos os vendedores"
+                className={cn("h-9 sm:w-[210px]", pessoa !== "none" && "border-[#082B48] font-semibold dark:border-white/60")}
+              />
+            )}
+          </div>
+          {filtroAtivo && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 gap-1.5 self-start text-muted-foreground sm:self-auto"
+              onClick={() => { setUnidade("none"); setTime("none"); setSetor("none"); setPessoa("none"); }}
+            >
+              <X className="h-3.5 w-3.5" />
+              Limpar
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[212px_minmax(0,1fr)] lg:gap-6">
         {/* menu lateral agrupado no computador; no celular vira um seletor pesquisável */}
