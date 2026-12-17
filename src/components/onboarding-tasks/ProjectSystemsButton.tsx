@@ -51,6 +51,7 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
   const [visiveis, setVisiveis] = useState<Record<string, boolean>>({});
   const [excluindo, setExcluindo] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [pedeLink, setPedeLink] = useState(false);
 
   // No botão só a contagem: as senhas só são buscadas quando a janela abre.
   useEffect(() => {
@@ -104,6 +105,10 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
       () => toast.error("Não consegui copiar"),
     );
   };
+
+  useEffect(() => {
+    if (!rascunho) setPedeLink(false);
+  }, [rascunho]);
 
   const salvar = async () => {
     if (!rascunho) return;
@@ -202,7 +207,7 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
                 <Input
                   id="sis-nome"
                   name="sis-nome"
-                  autoFocus
+                  autoFocus={!pedeLink}
                   autoComplete="off"
                   value={rascunho.nome}
                   onChange={(e) => setRascunho({ ...rascunho, nome: e.target.value })}
@@ -210,7 +215,7 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
                 />
               </div>
               <div>
-                <Label htmlFor="sis-link">Link de acesso (opcional)</Label>
+                <Label htmlFor="sis-link">Link de acesso</Label>
                 <Input
                   id="sis-link"
                   name="sis-link"
@@ -219,7 +224,14 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
                   value={rascunho.url}
                   onChange={(e) => setRascunho({ ...rascunho, url: e.target.value })}
                   placeholder="https://..."
+                  autoFocus={pedeLink}
+                  onFocus={(e) => pedeLink && e.currentTarget.select()}
                 />
+                {pedeLink && (
+                  <p className="mt-1 text-xs text-destructive">
+                    Esse sistema está sem um link válido. Coloque o endereço de entrada (ex.: https://app.sistema.com.br) pra o botão Acessar abrir direto.
+                  </p>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -292,12 +304,24 @@ export function ProjectSystemsButton({ projectId }: { projectId: string }) {
                         {s.url && !link && <p className="text-xs text-muted-foreground break-all mt-0.5">{s.url}</p>}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        {link && (
-                          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => window.open(link, "_blank", "noopener")}>
-                            <ExternalLink className="h-3 w-3 mr-1" />
-                            Acessar
-                          </Button>
-                        )}
+                        {/* Todo sistema tem o botão Acessar (Fabrício, 17/12/2026). Sem link válido cadastrado,
+                            ele abre o cadastro já no campo do link, em vez de sumir. */}
+                        <Button
+                          size="sm"
+                          className="h-7 px-2 text-xs"
+                          title={link ? `Abrir ${link}` : "Sem link cadastrado: clique pra colocar"}
+                          onClick={() => {
+                            if (link) {
+                              window.open(link, "_blank", "noopener");
+                              return;
+                            }
+                            setPedeLink(true);
+                            setRascunho({ id: s.id, nome: s.nome, url: s.url || "", login: s.login || "", senha: s.senha || "" });
+                          }}
+                        >
+                          <ExternalLink className="h-3 w-3 mr-1" />
+                          Acessar
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
