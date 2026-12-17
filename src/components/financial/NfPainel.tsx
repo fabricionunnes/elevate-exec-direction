@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ArrowRight, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw } from "lucide-react";
@@ -17,6 +18,8 @@ import { NOTA_INVALIDA, brl, buscarTudo, carregarRecebimentosPeriodo, diaLocal, 
  */
 
 const MESES_HIST = 6;
+/** até onde o filtro de mês volta */
+const MESES_FILTRO = 36;
 const HOMOLOGACAO = ["2", "homologacao", "homologação", "sandbox", "test", "teste"];
 
 type MesDados = {
@@ -47,7 +50,11 @@ export function NfPainel({
   onVerRecebimentos: (mes: string) => void;
   onVerPagamentos: (mes: string) => void;
 }) {
+  // Filtro por mês, abrindo sempre no mês atual (Fabrício, 17/12/2026).
   const [mes, setMes] = useState(mesAtual);
+  /** último mês da janela carregada; só anda quando o mês escolhido sai dela */
+  const [ancora, setAncora] = useState(mesAtual);
+  const [carregadoAte, setCarregadoAte] = useState<string | null>(null);
   const [porMes, setPorMes] = useState<Record<string, MesDados>>({});
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -57,9 +64,20 @@ export function NfPainel({
   const [salvando, setSalvando] = useState(false);
   const pedido = useRef(0);
 
-  const fimMes = mesAtual();
+  const hoje = mesAtual();
+  const fimMes = ancora;
   const meses = useMemo(() => Array.from({ length: MESES_HIST }, (_, i) => somaMes(fimMes, -i)), [fimMes]);
   const iniMes = meses[meses.length - 1];
+  const opcoesMes = useMemo(() => Array.from({ length: MESES_FILTRO }, (_, i) => {
+    const m = somaMes(hoje, -i);
+    return { value: m, label: i === 0 ? `${rotuloMes(m)} (mês atual)` : rotuloMes(m) };
+  }), [hoje]);
+  const maisAntigo = opcoesMes[opcoesMes.length - 1].value;
+  const escolherMes = (m: string) => {
+    if (!m || m > hoje || m < maisAntigo) return;
+    setMes(m);
+    if (m > ancora || m < somaMes(ancora, -(MESES_HIST - 1))) setAncora(m);
+  };
 
   const carregar = useCallback(async () => {
     const n = ++pedido.current;
@@ -102,6 +120,7 @@ export function NfPainel({
         if (!c.nf_path && !c.nf_dispensada) { d.pagSemNfN++; d.pagSemNfV += Number(c.paid_amount ?? c.amount) || 0; }
       }
       setPorMes(m);
+      setCarregadoAte(fimMes);
       const c = conf?.data;
       setCfg(c ? { id: c.id, aliquota: c.aliquota_imposto_estimada != null ? Number(c.aliquota_imposto_estimada) : null, simples: String(c.op_simples_nacional) === "3" } : null);
     } catch (e: any) {
@@ -135,7 +154,7 @@ export function NfPainel({
   const cobertura = d.recebidoV > 0 ? Math.round((d.comNfV / d.recebidoV) * 100) : 0;
   const nomeImposto = cfg?.simples ? "Simples Nacional (DAS)" : "Imposto";
   const nomeMes = rotuloMes(mes).split(" ")[0].toLowerCase();
-  const primeira = carregando && Object.keys(porMes).length === 0;
+  const primeira = carregadoAte !== ancora && !erro;
 
   const campoAliquota = (
     <form className="mt-2 flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); salvarAliquota(); }}>
@@ -155,17 +174,24 @@ export function NfPainel({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMes(somaMes(mes, -1))} disabled={mes <= iniMes} title="Mês anterior">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-[132px] text-center text-sm font-semibold">{rotuloMes(mes)}</span>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMes(somaMes(mes, 1))} disabled={mes >= fimMes} title="Mês seguinte">
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-        <Button variant="outline" size="sm" className="h-10" onClick={carregar} disabled={carregando}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="icon" className="h-10 w-10 shrink-0" onClick={() => escolherMes(somaMes(mes, -1))} disabled={mes <= maisAntigo} title="Mês anterior">
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        <SearchableSelect
+          value={mes}
+          onValueChange={escolherMes}
+          options={opcoesMes}
+          placeholder="Mês"
+          className="h-10 min-w-0 flex-1 font-semibold sm:w-[250px] sm:flex-none"
+        />
+        <Button variant="outline" size="icon" className="h-10 w-10 shrink-0" onClick={() => escolherMes(somaMes(mes, 1))} disabled={mes >= hoje} title="Mês seguinte">
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+        {mes !== hoje && (
+          <Button variant="ghost" size="sm" className="hidden h-10 sm:inline-flex" onClick={() => escolherMes(hoje)}>Mês atual</Button>
+        )}
+        <Button variant="outline" size="sm" className="h-10 sm:ml-auto" onClick={carregar} disabled={carregando}>
           <RefreshCw className={cn("mr-2 h-4 w-4", carregando && "animate-spin")} />
           Atualizar
         </Button>
@@ -270,7 +296,9 @@ export function NfPainel({
           </div>
 
           <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="border-b px-4 py-2.5 text-sm font-semibold">Últimos {MESES_HIST} meses</div>
+            <div className="border-b px-4 py-2.5 text-sm font-semibold">
+              {ancora === hoje ? `Últimos ${MESES_HIST} meses` : `${MESES_HIST} meses até ${rotuloMes(ancora).toLowerCase()}`}
+            </div>
             <div className="hidden grid-cols-[1.1fr_1fr_1fr_1fr_1fr] gap-3 border-b px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
               <span>Mês</span>
               <span className="text-right">Recebido</span>
@@ -288,7 +316,7 @@ export function NfPainel({
               ];
               return (
                 <button
-                  key={m} type="button" onClick={() => setMes(m)}
+                  key={m} type="button" onClick={() => escolherMes(m)}
                   className={cn(
                     "grid w-full grid-cols-2 gap-x-3 gap-y-1 border-b px-4 py-2.5 text-left text-sm transition-colors last:border-b-0 hover:bg-muted/40 lg:grid-cols-[1.1fr_1fr_1fr_1fr_1fr] lg:items-center",
                     m === mes && "bg-muted/50 shadow-[inset_3px_0_0_#F40505]",
