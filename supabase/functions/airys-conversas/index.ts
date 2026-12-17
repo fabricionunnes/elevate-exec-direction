@@ -108,7 +108,7 @@ async function classificar(texto: string) {
   }
   const openai = Deno.env.get("OPENAI_API_KEY");
   if (!openai) throw new Error("IA indisponível");
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+  const chamada = () => fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${openai}`, "content-type": "application/json" },
     body: JSON.stringify({
@@ -118,14 +118,88 @@ async function classificar(texto: string) {
     }),
     signal: AbortSignal.timeout(45000),
   });
-  if (!r.ok) throw new Error(`IA respondeu ${r.status}`);
+  // 429 de ritmo se resolve esperando; falta de saldo não.
+  let r = await chamada();
+  for (let tentativa = 1; r.status === 429 && tentativa <= 3; tentativa++) {
+    const corpo = await r.text();
+    if (corpo.includes("insufficient_quota")) throw new Error("IA sem saldo (OpenAI)");
+    console.warn("openai 429", corpo.slice(0, 200));
+    await new Promise((ok) => setTimeout(ok, tentativa * 5000));
+    r = await chamada();
+  }
+  if (!r.ok) throw new Error(`IA respondeu ${r.status} ${(await r.text()).slice(0, 200)}`);
   return JSON.parse((await r.json()).choices[0].message.content);
+}
+
+async function situacao(companyId: string, base: string, token: string, conta: number) {
+  const { conversas, tem_mais } = await listar(base, token, conta, 16);
+  const { data: salvos } = await db.from("airys_leads").select("*").eq("company_id", companyId).limit(1000);
+  const porId = new Map((salvos ?? []).map((l: any) => [Number(l.conversation_id), l]));
+  // Só analisa o que teve movimento nos últimos 45 dias e mudou desde a última análise
+  const corte = Date.now() / 1000 - 45 * 86400;
+  const pendentes = conversas.filter((c) =>
+    c.ultima_atividade > corte && Number(porId.get(c.id)?.ultima_atividade ?? 0) < c.ultima_atividade);
+  return { conversas, tem_mais, porId, pendentes };
+}
+
+async function analisarLote(companyId: string, base: string, token: string, conta: number, pendentes: any[]) {
+  const lote = pendentes.slice(0, 15);
+  let feitas = 0, falhas = 0;
+  for (let i = 0; i < lote.length; i += 5) {
+    await Promise.all(lote.slice(i, i + 5).map(async (c) => {
+      try {
+        const r = await airys(base, token, `/api/v1/accounts/${conta}/conversations/${c.id}/messages`);
+        const linhas = (r.payload ?? []).map(mensagem)
+          .filter((m: any) => m.de !== "sistema" && !m.interna).slice(-20)
+          .map((m: any) => `[${new Date(m.em * 1000).toISOString().slice(0, 10)}] ${m.de}: ${m.texto || "(anexo)"}`.slice(0, 700));
+        const a = linhas.length
+          ? await classificar(`Hoje é ${new Date().toISOString().slice(0, 10)}.\n<conversa>\n${linhas.join("\n")}\n</conversa>`)
+          : { nivel: "frio", nota: 0, motivo: "Sem mensagens para avaliar", proximo_passo: "Conferir a conversa" };
+        const { error } = await db.from("airys_leads").upsert({
+          company_id: companyId, conversation_id: c.id, nivel: a.nivel,
+          nota: Math.max(0, Math.min(100, Math.round(a.nota))),
+          motivo: a.motivo, proximo_passo: a.proximo_passo,
+          ultima_atividade: c.ultima_atividade, analisado_em: new Date().toISOString(),
+        });
+        if (error) throw error;
+        feitas++;
+      } catch (e) {
+        console.error("analise", c.id, String(e));
+        falhas++;
+      }
+    }));
+  }
+  return { feitas, falhas, restantes: pendentes.length - feitas };
+}
+
+// Rodada diária (cron airys-analise-diaria, 8h de Brasília). Não exige usuário:
+// por isso só vale dentro da janela do cron e devolve apenas contagens.
+async function rodadaAgendada() {
+  const { data: contas } = await db.from("airys_contas").select("company_id, base_url, secret_name").eq("ativo", true);
+  const resumo = [];
+  for (const cfg of contas ?? []) {
+    try {
+      const { data: token } = await db.rpc("airys_segredo", { p_nome: cfg.secret_name });
+      if (!token) continue;
+      const conta = Number((await airys(cfg.base_url, token, "/api/v1/profile")).account_id);
+      const { pendentes } = await situacao(cfg.company_id, cfg.base_url, token, conta);
+      resumo.push(await analisarLote(cfg.company_id, cfg.base_url, token, conta, pendentes));
+    } catch (e) {
+      console.error("agendado", cfg.company_id, String(e));
+    }
+  }
+  console.log("agendado", JSON.stringify(resumo));
+  return resumo;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
     const { action, company_id, conversation_id, before } = await req.json();
+    if (action === "agendado") {
+      if (new Date().getUTCHours() !== 11) return json({ error: "Fora do horário" }, 403);
+      return json({ contas: await rodadaAgendada() });
+    }
     if (!company_id || !(await podeVer(req, company_id))) return json({ error: "Sem acesso" }, 403);
 
     const { data: cfg } = await db.from("airys_contas").select("base_url, secret_name")
@@ -148,43 +222,9 @@ Deno.serve(async (req) => {
       return json({ mensagens: (r.payload ?? []).map(mensagem) });
     }
 
-    const { conversas, tem_mais } = await listar(cfg.base_url, token, conta, 16);
-    const { data: salvos } = await db.from("airys_leads").select("*").eq("company_id", company_id).limit(1000);
-    const porId = new Map((salvos ?? []).map((l: any) => [Number(l.conversation_id), l]));
-    // Só analisa o que teve movimento nos últimos 45 dias e mudou desde a última análise
-    const corte = Date.now() / 1000 - 45 * 86400;
-    const pendentes = conversas.filter((c) =>
-      c.ultima_atividade > corte && Number(porId.get(c.id)?.ultima_atividade ?? 0) < c.ultima_atividade);
+    const { conversas, tem_mais, porId, pendentes } = await situacao(company_id, cfg.base_url, token, conta);
 
-    if (action === "analisar") {
-      const lote = pendentes.slice(0, 15);
-      let feitas = 0, falhas = 0;
-      for (let i = 0; i < lote.length; i += 5) {
-        await Promise.all(lote.slice(i, i + 5).map(async (c) => {
-          try {
-            const r = await airys(cfg.base_url, token, `/api/v1/accounts/${conta}/conversations/${c.id}/messages`);
-            const linhas = (r.payload ?? []).map(mensagem)
-              .filter((m: any) => m.de !== "sistema" && !m.interna).slice(-20)
-              .map((m: any) => `[${new Date(m.em * 1000).toISOString().slice(0, 10)}] ${m.de}: ${m.texto || "(anexo)"}`.slice(0, 700));
-            const a = linhas.length
-              ? await classificar(`Hoje é ${new Date().toISOString().slice(0, 10)}.\n<conversa>\n${linhas.join("\n")}\n</conversa>`)
-              : { nivel: "frio", nota: 0, motivo: "Sem mensagens para avaliar", proximo_passo: "Conferir a conversa" };
-            const { error } = await db.from("airys_leads").upsert({
-              company_id, conversation_id: c.id, nivel: a.nivel,
-              nota: Math.max(0, Math.min(100, Math.round(a.nota))),
-              motivo: a.motivo, proximo_passo: a.proximo_passo,
-              ultima_atividade: c.ultima_atividade, analisado_em: new Date().toISOString(),
-            });
-            if (error) throw error;
-            feitas++;
-          } catch (e) {
-            console.error("analise", c.id, String(e));
-            falhas++;
-          }
-        }));
-      }
-      return json({ feitas, falhas, restantes: pendentes.length - feitas });
-    }
+    if (action === "analisar") return json(await analisarLote(company_id, cfg.base_url, token, conta, pendentes));
 
     return json({
       conversas: conversas.map((c) => ({ ...c, lead: porId.get(c.id) ?? null })),
