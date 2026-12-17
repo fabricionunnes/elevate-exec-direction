@@ -6,7 +6,7 @@
 // - Toda aplicação entra no funil Mastermind Alpha na etapa "Aplicação preenchida".
 // - Faturamento abaixo de R$ 100 mil por mês não entra no Mastermind, mas a pessoa NÃO é avisada:
 //   a tela de resposta é a mesma, e o lead ganha a etiqueta "Faturamento baixo".
-// - Checkout: Pix Automático de R$ 1.500/mês. A 1ª mensalidade é paga no QR na hora (o Asaas exige
+// - Checkout: Pix Automático de R$ 2.000/mês (Fabrício, 17/12/2026; era R$ 1.500). A 1ª mensalidade é paga no QR na hora (o Asaas exige
 //   pagamento para autorizar) e as 11 seguintes saem sozinhas, a primeira delas em fevereiro/2027
 //   (Fabrício, 25/11/2026: "pagar a primeira agora e a segunda somente em fevereiro").
 //
@@ -55,7 +55,7 @@ const FAIXAS: Record<string, { rotulo: string; min: number }> = {
   acima1m: { rotulo: "Acima de R$ 1 milhão por mês", min: 1000000 },
 };
 
-const VALOR = 1500;
+const VALOR = 2000;
 const MESES = 12;
 const DIA_DEBITO = 10;                 // débitos mensais no dia 10
 const PRIMEIRO_DEBITO_MIN = "2027-02-10"; // a 2ª mensalidade nunca antes de 10/02/2027 (11 débitos: fev a dez)
