@@ -68,12 +68,14 @@ async function buscarPorIds(tabela: string, colunas: string, coluna: string, ids
   return tudo;
 }
 
-export type Criterio = "pago" | "vencimento";
+/** "tudo" = recebido no mês + vence no mês + com nota emitida no mês (só recebimentos) */
+export type Criterio = "tudo" | "pago" | "vencimento";
 export type Filtro = "todos" | "sem" | "com" | "dispensa";
 
 export interface Recebimento {
   chave: string;
-  tipo: "parcela" | "avulso";
+  /** "nota" = nota emitida no mês sem recebimento ligado */
+  tipo: "parcela" | "avulso" | "nota";
   id: string;
   empresaId: string | null;
   cliente: string;
@@ -85,6 +87,8 @@ export interface Recebimento {
   vencimento: string | null;
   pagoEm: string | null;
   quitado: boolean;
+  /** dia que ordena e aparece na coluna de data */
+  dia: string | null;
   nota: any | null;
   sugestao: any | null;
 }
@@ -106,29 +110,54 @@ interface Pagamento {
 
 /** Recebimentos de um período (parcelas + avulsos), cada um com a nota ligada. Mesma regra na conferência e no painel. */
 export async function carregarRecebimentosPeriodo(ini: string, fim: string, criterio: Criterio): Promise<Recebimento[]> {
-  const parcelas = await buscarTudo(() => {
-    const q = (supabase as any).from("company_invoices")
-      .select("id, company_id, description, amount_cents, paid_amount_cents, due_date, paid_at, status, installment_number, total_installments");
-    return criterio === "pago"
-      ? q.gte("paid_at", `${ini}T00:00:00-03:00`).lt("paid_at", `${fim}T00:00:00-03:00`).order("paid_at", { ascending: true })
-      : q.gte("due_date", ini).lt("due_date", fim).not("status", "in", "(cancelled,canceled)").order("due_date", { ascending: true });
-  });
-  const avulsos = await buscarTudo(() => {
-    const q = (supabase as any).from("financial_receivables")
-      .select("id, company_id, description, amount, paid_amount, due_date, paid_date, status, custom_receiver_name");
-    return criterio === "pago"
-      ? q.gte("paid_date", ini).lt("paid_date", fim).order("paid_date", { ascending: true })
-      : q.gte("due_date", ini).lt("due_date", fim).not("status", "in", "(cancelled,canceled)").order("due_date", { ascending: true });
-  });
+  const colsParc = "id, company_id, description, amount_cents, paid_amount_cents, due_date, paid_at, status, installment_number, total_installments";
+  const colsAv = "id, company_id, description, amount, paid_amount, due_date, paid_date, status, custom_receiver_name";
+  const colsNota = "id, company_id, invoice_id, receivable_id, number, status, amount_cents, tomador_name, tomador_document, tomador_email, service_description, issued_at, created_at, chave_acesso, origem, environment, pdf_url";
+  const valida = (n: any) => !NOTA_INVALIDA.includes(String(n.status));
+  const parcPagas = () => (supabase as any).from("company_invoices").select(colsParc)
+    .gte("paid_at", `${ini}T00:00:00-03:00`).lt("paid_at", `${fim}T00:00:00-03:00`).order("paid_at", { ascending: true });
+  const parcVencem = () => (supabase as any).from("company_invoices").select(colsParc)
+    .gte("due_date", ini).lt("due_date", fim).not("status", "in", "(cancelled,canceled)").order("due_date", { ascending: true });
+  const avPagos = () => (supabase as any).from("financial_receivables").select(colsAv)
+    .gte("paid_date", ini).lt("paid_date", fim).order("paid_date", { ascending: true });
+  const avVencem = () => (supabase as any).from("financial_receivables").select(colsAv)
+    .gte("due_date", ini).lt("due_date", fim).not("status", "in", "(cancelled,canceled)").order("due_date", { ascending: true });
+  const semRepetir = (l: any[]) => [...new Map(l.map((x) => [x.id, x])).values()];
+
+  let parcelas: any[];
+  let avulsos: any[];
+  /** notas emitidas no mês sem recebimento ligado: entram como linha própria em "tudo" */
+  let notasSoltasDoMes: any[] = [];
+  if (criterio === "pago") {
+    parcelas = await buscarTudo(parcPagas);
+    avulsos = await buscarTudo(avPagos);
+  } else if (criterio === "vencimento") {
+    parcelas = await buscarTudo(parcVencem);
+    avulsos = await buscarTudo(avVencem);
+  } else {
+    // Tudo do mês (Fabrício, 17/12/2026: "com NF emitida está errado, trilobit já foi emitida, acevic tbm"):
+    // a nota sai antes do pagamento, então a lista não pode depender só do que já foi recebido.
+    const [pp, pv, ap, av, nm] = await Promise.all([
+      buscarTudo(parcPagas), buscarTudo(parcVencem), buscarTudo(avPagos), buscarTudo(avVencem),
+      buscarTudo(() => (supabase as any).from("nfse_records").select(colsNota)
+        .gte("created_at", `${somaMes(ini.slice(0, 7), -1)}-01T00:00:00-03:00`).order("created_at", { ascending: true })),
+    ]);
+    parcelas = semRepetir([...pp, ...pv]);
+    avulsos = semRepetir([...ap, ...av]);
+    const doMes = nm.filter((n: any) => valida(n) && (diaLocal(n.issued_at || n.created_at) || "").slice(0, 7) === ini.slice(0, 7));
+    const faltaParc = [...new Set(doMes.map((n: any) => n.invoice_id).filter((id: any) => id && !parcelas.some((p) => p.id === id)))] as string[];
+    const faltaAv = [...new Set(doMes.map((n: any) => n.receivable_id).filter((id: any) => id && !avulsos.some((a) => a.id === id)))] as string[];
+    if (faltaParc.length) parcelas.push(...await buscarPorIds("company_invoices", colsParc, "id", faltaParc));
+    if (faltaAv.length) avulsos.push(...await buscarPorIds("financial_receivables", colsAv, "id", faltaAv));
+    notasSoltasDoMes = doMes.filter((n: any) => !n.invoice_id && !n.receivable_id);
+  }
 
   const idsEmp = [...new Set([...parcelas, ...avulsos].map((x) => x.company_id).filter(Boolean))] as string[];
   const empresas = idsEmp.length ? await buscarPorIds("onboarding_companies", "id, name, cnpj, email", "id", idsEmp) : [];
   const emp = new Map(empresas.map((e: any) => [e.id, e]));
 
-  const colsNota = "id, company_id, invoice_id, receivable_id, number, status, amount_cents, tomador_name, issued_at, created_at, chave_acesso, origem, environment, pdf_url";
   const notasParc = parcelas.length ? await buscarPorIds("nfse_records", colsNota, "invoice_id", parcelas.map((p) => p.id)) : [];
   const notasAv = avulsos.length ? await buscarPorIds("nfse_records", colsNota, "receivable_id", avulsos.map((a) => a.id)) : [];
-  const valida = (n: any) => !NOTA_INVALIDA.includes(String(n.status));
   const notaParc = new Map<string, any>(); notasParc.filter(valida).forEach((n) => notaParc.set(n.invoice_id, n));
   const notaAv = new Map<string, any>(); notasAv.filter(valida).forEach((n) => notaAv.set(n.receivable_id, n));
 
@@ -160,7 +189,7 @@ export async function carregarRecebimentosPeriodo(ini: string, fim: string, crit
         descricao: `${p.description || "Cobrança"}${parc}`,
         valor: (p.amount_cents || 0) / 100,
         recebido: p.paid_amount_cents != null ? p.paid_amount_cents / 100 : null,
-        vencimento: p.due_date || null, pagoEm: diaLocal(p.paid_at), quitado: !!p.paid_at,
+        vencimento: p.due_date || null, pagoEm: diaLocal(p.paid_at), quitado: !!p.paid_at, dia: null,
         nota: notaParc.get(p.id) || null, sugestao: null,
       };
     }),
@@ -172,14 +201,27 @@ export async function carregarRecebimentosPeriodo(ini: string, fim: string, crit
         descricao: a.description || "Recebimento avulso",
         valor: Number(a.amount) || 0,
         recebido: a.paid_amount != null ? Number(a.paid_amount) : null,
-        vencimento: a.due_date || null, pagoEm: a.paid_date || null, quitado: !!a.paid_date,
+        vencimento: a.due_date || null, pagoEm: a.paid_date || null, quitado: !!a.paid_date, dia: null,
         nota: notaAv.get(a.id) || null, sugestao: null,
       };
     }),
+    ...notasSoltasDoMes.map((n: any): Recebimento => {
+      const dia = diaLocal(n.issued_at || n.created_at);
+      return {
+        chave: `n-${n.id}`, tipo: "nota", id: n.id, empresaId: n.company_id || null,
+        cliente: n.tomador_name || "Sem nome", documento: n.tomador_document || "", email: n.tomador_email || "",
+        descricao: n.service_description || "Nota fiscal de serviço",
+        valor: (n.amount_cents || 0) / 100, recebido: null,
+        vencimento: null, pagoEm: null, quitado: false, dia,
+        nota: n, sugestao: null,
+      };
+    }),
   ];
-  linhas.forEach((l) => { if (!l.nota) l.sugestao = sugerir(l); });
-  const ordem = (l: Recebimento) => (criterio === "pago" ? l.pagoEm : l.vencimento) || "9999";
-  return linhas.sort((x, y) => ordem(x).localeCompare(ordem(y)) || x.cliente.localeCompare(y.cliente));
+  linhas.forEach((l) => {
+    if (l.tipo !== "nota") l.dia = criterio === "pago" ? l.pagoEm : criterio === "vencimento" ? l.vencimento : (l.pagoEm || l.vencimento);
+    if (!l.nota) l.sugestao = sugerir(l);
+  });
+  return linhas.sort((x, y) => (x.dia || "9999").localeCompare(y.dia || "9999") || x.cliente.localeCompare(y.cliente));
 }
 
 export function NfConciliacao({
@@ -187,6 +229,7 @@ export function NfConciliacao({
   versao = 0,
   mesInicial,
   filtroInicial,
+  criterioInicial,
   onEmitir,
   onVerNota,
 }: {
@@ -196,12 +239,13 @@ export function NfConciliacao({
   /** vindo do painel: abre direto no mês e no filtro clicados */
   mesInicial?: string;
   filtroInicial?: Filtro;
+  criterioInicial?: Criterio;
   onEmitir: (inicial: InicialNfse) => void;
   onVerNota: (nota: any) => void;
 }) {
   const visor = useVisualizarAnexo();
   const [mes, setMes] = useState(() => mesInicial || mesAtual());
-  const [criterio, setCriterio] = useState<Criterio>("pago");
+  const [criterio, setCriterio] = useState<Criterio>(criterioInicial || (visao === "recebimentos" ? "tudo" : "pago"));
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial || "todos");
   const montado = useRef(false);
   const [busca, setBusca] = useState("");
@@ -267,6 +311,7 @@ export function NfConciliacao({
   useEffect(() => {
     if (!montado.current) { montado.current = true; return; }
     setFiltro("todos"); setBusca("");
+    setCriterio(visao === "recebimentos" ? "tudo" : "pago");
   }, [visao]);
   useEffect(() => { setConfirmaLote(false); }, [busca, filtro, mes, criterio, visao]);
 
@@ -350,7 +395,12 @@ export function NfConciliacao({
     if (ehReceb) return x.nota ? "com" : "sem";
     return x.nfPath ? "com" : x.dispensada ? "dispensa" : "sem";
   };
-  const valorDe = (x: any) => (criterio === "pago" ? (ehReceb ? x.recebido : x.pago) ?? x.valor : x.valor) as number;
+  const valorDe = (x: any) => {
+    const pago = (ehReceb ? x.recebido : x.pago) as number | null;
+    if (criterio === "pago") return pago ?? (x.valor as number);
+    if (criterio === "tudo") return x.quitado ? pago ?? (x.valor as number) : (x.valor as number);
+    return x.valor as number;
+  };
   const base: any[] = ehReceb ? recebimentos : pagamentos;
   const resumo = useMemo(() => {
     const r: Record<Filtro, { n: number; v: number }> = { todos: { n: 0, v: 0 }, sem: { n: 0, v: 0 }, com: { n: 0, v: 0 }, dispensa: { n: 0, v: 0 } };
@@ -394,8 +444,9 @@ export function NfConciliacao({
         </div>
         <SearchableSelect
           value={criterio}
-          onValueChange={(v) => setCriterio(v === "vencimento" ? "vencimento" : "pago")}
+          onValueChange={(v) => setCriterio(v === "vencimento" ? "vencimento" : v === "tudo" && ehReceb ? "tudo" : v === "pago" ? "pago" : criterio)}
           options={[
+            ...(ehReceb ? [{ value: "tudo", label: "Tudo do mês" }] : []),
             { value: "pago", label: ehReceb ? "Recebidos no mês" : "Pagos no mês" },
             { value: "vencimento", label: "Com vencimento no mês" },
           ]}
@@ -465,13 +516,13 @@ export function NfConciliacao({
       ) : !erro && lista.length === 0 ? (
         <div className="rounded-xl border border-dashed px-4 py-12 text-center text-sm text-muted-foreground">
           {base.length === 0
-            ? `Nenhum ${ehReceb ? "recebimento" : "pagamento"} ${criterio === "pago" ? (ehReceb ? "recebido" : "pago") : "com vencimento"} em ${rotuloMes(mes)}.`
+            ? `Nenhum ${ehReceb ? "recebimento" : "pagamento"} ${criterio === "pago" ? (ehReceb ? "recebido" : "pago") : criterio === "tudo" ? "nem nota" : "com vencimento"} em ${rotuloMes(mes)}.`
             : "Nada com esse filtro."}
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
           <div className="hidden grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_300px] gap-3 border-b px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
-            <span>{criterio === "pago" ? (ehReceb ? "Recebido" : "Pago") : "Vence"}</span>
+            <span>{criterio === "pago" ? (ehReceb ? "Recebido" : "Pago") : criterio === "tudo" ? "Data" : "Vence"}</span>
             <span>{ehReceb ? "Cliente" : "Fornecedor"}</span>
             <span>Descrição</span>
             <span className="text-right">Valor</span>
@@ -481,21 +532,22 @@ export function NfConciliacao({
             ? (lista as Recebimento[]).map((r) => (
               <div key={r.chave} className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 lg:grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_300px] lg:items-center">
                 <div className="text-sm tabular-nums text-muted-foreground">
-                  {dataBr(criterio === "pago" ? r.pagoEm : r.vencimento)}
-                  {criterio === "vencimento" && (
-                    <span className={cn("ml-2 text-[11px] lg:ml-0 lg:block", r.quitado ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
-                      {r.quitado ? "pago" : "em aberto"}
+                  {dataBr(r.dia)}
+                  {criterio !== "pago" && (
+                    <span className={cn("ml-2 text-[11px] lg:ml-0 lg:block", r.tipo === "nota" ? "text-muted-foreground" : r.quitado ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                      {r.tipo === "nota" ? "emitida" : r.quitado ? "pago" : "em aberto"}
                     </span>
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{r.cliente}</div>
                   {r.tipo === "avulso" && <div className="text-[11px] text-muted-foreground">recebimento avulso</div>}
+                  {r.tipo === "nota" && <div className="text-[11px] text-muted-foreground">nota sem recebimento ligado</div>}
                 </div>
                 <div className="min-w-0 truncate text-sm text-muted-foreground" title={r.descricao}>{r.descricao}</div>
                 <div className="text-sm font-semibold tabular-nums lg:text-right">
                   {brl(valorDe(r))}
-                  {criterio === "pago" && r.recebido != null && Math.abs(r.recebido - r.valor) > 0.005 && (
+                  {criterio !== "vencimento" && r.quitado && r.recebido != null && Math.abs(r.recebido - r.valor) > 0.005 && (
                     <div className="text-[11px] font-normal text-muted-foreground">cobrado {brl(r.valor)}</div>
                   )}
                 </div>
@@ -596,7 +648,7 @@ export function NfConciliacao({
 
       <p className="text-xs text-muted-foreground">
         {ehReceb
-          ? "Entram as parcelas de clientes e os recebimentos avulsos. Nota cancelada ou com erro não conta como emitida."
+          ? "Tudo do mês junta o que foi recebido, o que vence e toda nota emitida no mês, mesmo de parcela ainda não paga. Nota cancelada ou com erro não conta como emitida."
           : "A NF fica guardada no lançamento, separada do boleto. PDF, imagem ou XML, até 15 MB."}
       </p>
     </div>
