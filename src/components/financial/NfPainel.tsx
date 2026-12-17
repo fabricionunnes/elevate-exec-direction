@@ -183,7 +183,7 @@ export function NfPainel({
           onValueChange={escolherMes}
           options={opcoesMes}
           placeholder="Mês"
-          className="h-10 min-w-0 flex-1 font-semibold sm:w-[250px] sm:flex-none"
+          className="h-10 min-w-0 flex-1 font-semibold sm:w-[290px] sm:flex-none"
         />
         <Button variant="outline" size="icon" className="h-10 w-10 shrink-0" onClick={() => escolherMes(somaMes(mes, 1))} disabled={mes >= hoje} title="Mês seguinte">
           <ChevronRight className="h-4 w-4" />
