@@ -10,7 +10,7 @@ import type { ExtrasAlpha, Negocio } from "./analise";
 const TIPO: Record<Negocio["tipo"], string> = { venda: "Vendi para um membro", compra: "Comprei de um membro", indicacao: "Indicação recebida", parceria: "Parceria" };
 const STATUS: Record<Negocio["status"], string> = { em_conversa: "Em conversa", fechado: "Fechado", perdido: "Não avançou" };
 const num = (v: string) => Number(String(v).replace(/\./g, "").replace(",", ".")) || 0;
-const INVESTIMENTO_ANO = 18000;
+const INVESTIMENTO_ANO = 24000;
 
 export function NegociosAlpha({ x, ano, projectId, onSalvo }: { x: ExtrasAlpha; ano: number; projectId: string; onSalvo: () => void }) {
   const db = supabase as any;

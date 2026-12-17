@@ -137,7 +137,7 @@ input.bad { border-color: #C0392B; background: #FFF6F5; }
     <div id="pixAntes">
       <div class="resumo">
         <div class="emp" id="resEmpresa">Sua empresa</div>
-        <div class="v">R$ 1.500 <small>por mês · 12 meses</small></div>
+        <div class="v">R$ 2.000 <small>por mês · 12 meses</small></div>
         <ul>
           <li><b>Hoje:</b> a 1ª mensalidade, no QR Code do Pix.</li>
           <li><b>Depois:</b> 11 mensalidades debitadas sozinhas todo dia 10, <span id="resPeriodo">de fevereiro a dezembro de 2027</span>.</li>
@@ -150,14 +150,14 @@ input.bad { border-color: #C0392B; background: #FFF6F5; }
           <li>O banco pede para autorizar o Pix Automático. Confirme.</li>
           <li>Pronto. As próximas mensalidades saem sozinhas, e você pode ver ou cancelar a autorização no app do banco.</li>
         </ol>
-        <label class="aceite"><input type="checkbox" id="aceite" /><span>Entendo que o UNV Mastermind Alpha custa <b>R$ 1.500 por mês por 12 meses</b>. Pago agora a 1ª mensalidade e autorizo o débito das 11 seguintes no dia 10 de cada mês.</span></label>
+        <label class="aceite"><input type="checkbox" id="aceite" /><span>Entendo que o UNV Mastermind Alpha custa <b>R$ 2.000 por mês por 12 meses</b>. Pago agora a 1ª mensalidade e autorizo o débito das 11 seguintes no dia 10 de cada mês.</span></label>
         <p class="err" id="errPix" role="alert"></p>
-        <button type="button" class="btn" id="goPix">Gerar o Pix de R$ 1.500</button>
+        <button type="button" class="btn" id="goPix">Gerar o Pix de R$ 2.000</button>
       </div>
     </div>
     <div id="pixQr" class="card centro" hidden>
       <p class="sub" style="margin-top:0">Pague no app do banco e confirme a autorização do Pix Automático.</p>
-      <div class="qr"><img id="qrImg" alt="QR Code do Pix de R$ 1.500" /></div>
+      <div class="qr"><img id="qrImg" alt="QR Code do Pix de R$ 2.000" /></div>
       <div class="cola" id="cola"></div>
       <button type="button" class="btn navy" id="copiar">Copiar código Pix</button>
       <div class="espera"><span class="spin" aria-hidden="true"></span><span>Esperando o pagamento. Esta tela muda sozinha.</span></div>
@@ -334,7 +334,7 @@ function gerarPix(retomando){
     $("pixAntes").hidden = true; $("pixQr").hidden = false;
     acompanhar();
   }).catch(function(e){
-    $("goPix").disabled = false; $("goPix").textContent = "Gerar o Pix de R$ 1.500";
+    $("goPix").disabled = false; $("goPix").textContent = "Gerar o Pix de R$ 2.000";
     if(retomando){ $("pixAntes").hidden = false; $("pixQr").hidden = true; }
     if(e.code === "contratacao_invalida"){ try { localStorage.removeItem(CHAVE); } catch(x){} view("vDados"); return; }
     if(e.code === "contrato_pendente"){ irContrato(false); return; }
