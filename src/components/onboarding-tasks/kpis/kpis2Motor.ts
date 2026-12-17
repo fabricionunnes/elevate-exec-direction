@@ -260,13 +260,13 @@ const escH = (s: any) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 const semAcento = (s: string) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Transforma o retorno da RPC kpis2_dados no formato que o motor usa.
- *  o.unidade / o.time recortam por cadastro do vendedor; o.feriado(iso) diz se o dia é feriado. */
+ *  o.unidade / o.time / o.setor / o.pessoa recortam por cadastro do vendedor; o.rotulo é o texto do recorte; o.feriado(iso) diz se o dia é feriado. */
 export function prepararDados(b: any, o: any = {}): any {
   const cfg = b.cfg || {}, feriado = o.feriado || (() => false);
   const util = (iso) => { const w = new Date(iso + "T12:00").getDay(); if (w === 6 && !cfg.sab) return false; if (w === 0 && !cfg.dom) return false; if (!cfg.fer && feriado(iso)) return false; return true };
   const diasUteisMes = (m) => { const y = +m.slice(0, 4), n = +m.slice(5); let c = 0; const t = new Date(y, n, 0).getDate(); for (let d = 1; d <= t; d++) if (util(m + "-" + String(d).padStart(2, "0"))) c++; return { uteis: c, total: t } };
-  const filtrado = !!(o.unidade || o.time);
-  const noRec = (p) => (!o.unidade || p.unidade === o.unidade) && (!o.time || p.time === o.time);
+  const filtrado = !!(o.unidade || o.time || o.setor || o.pessoa);
+  const noRec = (p) => (!o.unidade || p.unidade === o.unidade) && (!o.time || p.time === o.time) && (!o.setor || p.setor === o.setor) && (!o.pessoa || p.id === o.pessoa);
   const lider = new Set((b.setores || []).filter((s) => /lideran|caixa/.test(semAcento(s.nome))).map((s) => s.id));
   const caixa = new Set((b.setores || []).filter((s) => /caixa/.test(semAcento(s.nome))).map((s) => s.id));
   const ehLider = (p) => !!p && !!p.setor && lider.has(p.setor);
@@ -274,7 +274,7 @@ export function prepararDados(b: any, o: any = {}): any {
   const todas = b.pessoas || [];
   const pessoas = todas.filter((p) => (p.ativo || comLanc.has(p.id)) && noRec(p));
   const idx = new Map(pessoas.map((p, i) => [p.id, i]));
-  const kpisB = (b.kpis || []).filter((k) => !filtrado || !k.unidade || !o.unidade || k.unidade === o.unidade);
+  const kpisB = (b.kpis || []).filter((k) => !filtrado || ((!k.unidade || !o.unidade || k.unidade === o.unidade) && (!k.time || !o.time || k.time === o.time) && (!k.pessoa || !o.pessoa || k.pessoa === o.pessoa)));
   const chave = new Map(kpisB.map((k, i) => [k.id, "k" + i]));
   const dias = {}, sp = {}, mesesTot = {};
   kpisB.forEach((k) => { const c = chave.get(k.id); dias[c] = {}; sp[c] = {}; mesesTot[c] = {} });
@@ -298,6 +298,10 @@ export function prepararDados(b: any, o: any = {}): any {
     const l = porMesKpi.get(m + "|" + k.id) || [];
     const emp = l.filter((x) => !x.un && !x.ti && !x.pe);
     let v = null;
+    if (o.pessoa || o.setor) {
+      // vendedor ou setor: a meta do recorte é a soma da meta de cada vendedor dele (já na escala do mês)
+      let s = null; pessoas.forEach((p) => { const x = metaPessoa(k, m, p); if (x != null) s = (s || 0) + x }); return s;
+    }
     if (filtrado) {
       if (o.time) v = nivel(l.filter((x) => x.ti === o.time && !x.pe));
       if (v == null && o.unidade && !o.time) v = nivel(l.filter((x) => x.un === o.unidade && !x.ti && !x.pe));
@@ -343,7 +347,7 @@ export function prepararDados(b: any, o: any = {}): any {
   const recente = (k) => { const d = dias[k.k] || {}; for (const x in d) if (x.slice(0, 7) >= (mesesNav[mesesNav.length - 2] || mesAtual) && d[x] > 0) return 1; return 0 };
   const nota = (k) => ((metasMes[k.k] || {})[mesAtual] ? 2 : 0) + recente(k) + (k.t === "R$" ? 0.5 : 0);
   const main = mains.length ? [...mains].sort((x, y) => nota(y) - nota(x))[0].k : null;
-  return { empresa: escH(b.empresa || ""), hoje, mesMin, mesNav: mesesNav[1] || mesesNav[0], kpis, mains: mains.map((k) => k.k), main, vend, dias, sp, mesesTot, metasMes, util, filtrado };
+  return { empresa: escH(b.empresa || ""), hoje, mesMin, mesNav: mesesNav[1] || mesesNav[0], kpis, mains: mains.map((k) => k.k), main, vend, dias, sp, mesesTot, metasMes, util, filtrado, recorte: escH(o.rotulo || ""), soUm: !!o.pessoa };
 }
 
 /** Monta o painel dentro de `root`. opts: { inicial:{tela,mes,main}, onTela(tela,info), onLancar() } */
@@ -446,9 +450,9 @@ const delta=(v,inv)=>v==null?'<span class="dl neu">sem base</span>':`<span class
   const semTxt = () => (mon(MAIN) ? "sem faturar" : "sem resultado");
 
   function alertas(m) { const a = [], c = calc(m, null); if (!c.cur || !c.pass.length || (ehPer(m) && !c.rest)) return a;
-    if (c.meta && c.pProj < 100) a.push({ g: c.pProj < 90 ? "bad" : "warn", t: `Time projeta fechar em ${fP(c.pProj)} da meta`, s: `No ritmo atual faltariam ${fR(c.meta - c.proj)}. Precisa de ${fR(c.nec)} por dia útil, hoje faz ${fR(c.ritmo)}.`, go: "ritmo" });
+    if (c.meta && c.pProj < 100) a.push({ g: c.pProj < 90 ? "bad" : "warn", t: `${D.soUm && D.vend[0] ? D.vend[0].n : "Time"} projeta fechar em ${fP(c.pProj)} da meta`, s: `No ritmo atual faltariam ${fR(c.meta - c.proj)}. Precisa de ${fR(c.nec)} por dia útil, hoje faz ${fR(c.ritmo)}.`, go: "ritmo" });
     const t = time(m).filter((x) => x.meta);
-    const crit = t.filter((x) => x.pRit < 70).sort((x, y) => x.fech - x.esp - (y.fech - y.esp)).slice(0, 3);
+    const crit = (D.soUm ? [] : t).filter((x) => x.pRit < 70).sort((x, y) => x.fech - x.esp - (y.fech - y.esp)).slice(0, 3);
     crit.forEach((x) => a.push({ g: "bad", t: `${x.n} em ${fP(x.pRit)} do ritmo`, s: `${fR(x.esp - x.fech)} abaixo do esperado até hoje.${x.sem >= 2 ? ` Há ${x.sem} dias úteis ${semTxt()}.` : ""}`, v: x.i }));
     t.filter((x) => x.sem >= 2 && !crit.includes(x)).sort((x, y) => y.sem - x.sem).slice(0, 2).forEach((x) => a.push({ g: "warn", t: `${x.n} há ${x.sem} dias úteis ${semTxt()}`, s: x.ult ? `Último lançamento com resultado em ${dd(x.ult)}.` : "Nenhum resultado no \u2060mês.", v: x.i }));
     const tk = ticket(m, null); if (tk.prev && tk.real < tk.prev * 0.95) a.push({ g: "warn", t: `Ticket médio caiu ${fP((1 - tk.real / tk.prev) * 100)}`, s: `${fMoney(tk.real)} agora contra ${fMoney(tk.prev)} no mesmo período do \u2060mês anterior.`, go: "indic" });
@@ -729,7 +733,7 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     const pc = Math.min(100, c.pMeta || 0), C = 2 * Math.PI * 42;
     return [`<div class="grid"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="fs">Abrir em tela cheia</button><span class="sm">É a tela pra deixar na TV do time. Em tela cheia ela ocupa o monitor inteiro.</span></div>
   <div class="tv" id="tv"><div class="tvw">
-   <div class="tvh"><div><b>${D.empresa.toUpperCase()}</b><span>${mesLbl(m)}${cur ? " · " + c.rest + (c.rest === 1 ? " dia útil pela frente" : " dias úteis pela frente") : " · \u2060mês fechado"}</span></div><div class="tck num" id="ck"></div></div>
+   <div class="tvh"><div><b>${D.empresa.toUpperCase()}</b><span>${D.recorte ? D.recorte + " · " : ""}${mesLbl(m)}${cur ? " · " + c.rest + (c.rest === 1 ? " dia útil pela frente" : " dias úteis pela frente") : " · \u2060mês fechado"}</span></div><div class="tck num" id="ck"></div></div>
    <div class="tvb">
     <div class="tv1"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="#7CC4FF" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * pc) / 100} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="52" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">${c.meta ? fP(c.pMeta) : "–"}</text><text x="50" y="63" text-anchor="middle" font-size="5.5" letter-spacing="1" fill="rgba(255,255,255,.7)">DA META</text></svg>
      <div class="tvn num">${fR(c.real)}</div><div class="tvs num">${c.meta ? "de " + fR(c.meta) : nm()}</div>
@@ -747,7 +751,7 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
   function topo() { const c = calc(S.mes, null), cur = c.cur, ep = ehPer(S.mes), hist = S.tela === "evol" || S.tela === "padroes";
     const mains = D.mains.length > 1 ? `<div class="seg" title="Qual meta principal guia o painel">${D.mains.map((k) => `<button class="${k === MAIN ? "on" : ""}" data-main="${k}">${kp(k).n}</button>`).join("")}</div>` : "";
     const sub = hist && ep ? " · esta tela usa o histórico inteiro, o período não se aplica" : ep ? (cur ? " · dados até " + dd(D.hoje) + ", contando hoje · " + c.pass.length + " de " + c.dias.length + (c.dias.length === 1 ? " dia útil" : " dias úteis") : " · período fechado · " + c.dias.length + (c.dias.length === 1 ? " dia útil" : " dias úteis")) : cur ? " · dados até " + dd(D.hoje) + ", " + c.pass.length + " de " + c.dias.length + " dias úteis fechados" : " · mês fechado";
-    return `<div class="top"><div><h1>${TIT[S.tela]}</h1><div class="sub">${D.empresa} · ${mesLbl(S.mes)}${sub}</div></div><div class="sp"></div>${mains}
+    return `<div class="top"><div><h1>${TIT[S.tela]}</h1><div class="sub">${D.empresa}${D.recorte ? " · " + D.recorte : ""} · ${mesLbl(S.mes)}${sub}</div></div><div class="sp"></div>${mains}
     <div class="perw"><div class="mesnav"><button data-mes="-1" title="Período anterior" ${okPer(navPer(S.mes, -1)) ? "" : "disabled"}>‹</button><button class="perbt" data-acao="per" title="Escolher o período"><b>${mesLbl(S.mes)}</b><i>▾</i></button><button data-mes="1" title="Próximo período" ${!cur && okPer(navPer(S.mes, 1)) ? "" : "disabled"}>›</button></div>${S.perAb ? popPer() : ""}</div>${opts.onLancar ? '<button class="btn pri" data-acao="lancar">Lançar vendas</button>' : ""}</div>` }
   const pintaTopo = () => { $("#topo").innerHTML = tx(topo()) };
   const aplicarPer = () => { const a = ($("#pde") || {}).value, b = ($("#pate") || {}).value, msg = $("#perm"), avisa = (t) => { if (msg) msg.textContent = t };
