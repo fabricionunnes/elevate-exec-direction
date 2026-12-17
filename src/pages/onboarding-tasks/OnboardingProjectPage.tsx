@@ -73,6 +73,7 @@ import { Settings, Sparkles, Building2, Wand2, UserCircle, Route, LayoutList, Ca
 import { generateProjectFullReportPDF, type ReportPeriod, type ReportKind } from "@/components/project-report/generateProjectFullReportPDF";
 import { WelcomeHeader } from "@/components/onboarding-tasks/WelcomeHeader";
 import { NexusHeader } from "@/components/onboarding-tasks/NexusHeader";
+import { ProjectSystemsButton } from "@/components/onboarding-tasks/ProjectSystemsButton";
 import { ChurnReasonDialog } from "@/components/onboarding-tasks/ChurnReasonDialog";
 import { NoticePeriodDialog } from "@/components/onboarding-tasks/NoticePeriodDialog";
 
@@ -322,12 +323,7 @@ const OnboardingProjectPage = () => {
   const [noticePeriodLoading, setNoticePeriodLoading] = useState(false);
   const [churnLoading, setChurnLoading] = useState(false);
   const [cancellationSignalLoading, setCancellationSignalLoading] = useState(false);
-  const [showCrmDialog, setShowCrmDialog] = useState(false);
-  const [crmDialogMode, setCrmDialogMode] = useState<"view" | "edit">("view");
   const [showDocsDialog, setShowDocsDialog] = useState(false);
-  const [crmLinkInput, setCrmLinkInput] = useState("");
-  const [crmLoginInput, setCrmLoginInput] = useState("");
-  const [crmPasswordInput, setCrmPasswordInput] = useState("");
   const [docsLinkInput, setDocsLinkInput] = useState("");
   const [kpiDefaultTab, setKpiDefaultTab] = useState<string | undefined>(undefined);
   const [showProjectMenuPermissions, setShowProjectMenuPermissions] = useState(false);
@@ -1454,39 +1450,10 @@ const OnboardingProjectPage = () => {
                 </>
               )}
               {/* UNV Social is now a tab, removed standalone button */}
-              {/* CRM Button */}
-              {project.crm_link ? (
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="h-7 px-2 text-xs"
-                  onClick={() => {
-                    setCrmLinkInput(project.crm_link || "");
-                    setCrmLoginInput(project.crm_login || "");
-                    setCrmPasswordInput(project.crm_password || "");
-                    setCrmDialogMode("view");
-                    setShowCrmDialog(true);
-                  }}
-                >
-                  <ExternalLink className="h-3 w-3 mr-1" />
-                  CRM
-                </Button>
-              ) : currentUserRole && currentUserRole !== "client" && (
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-7 px-2 text-xs text-muted-foreground"
-                  onClick={() => {
-                    setCrmLinkInput("");
-                    setCrmLoginInput("");
-                    setCrmPasswordInput("");
-                    setCrmDialogMode("edit");
-                    setShowCrmDialog(true);
-                  }}
-                >
-                  <Plus className="h-3 w-3 mr-1" />
-                  CRM
-                </Button>
+              {/* Sistemas do cliente (antigo botão CRM): vários sistemas, cada um com nome, link, login e senha.
+                  Só a equipe vê; a regra de acesso da tabela barra o resto. */}
+              {projectId && (currentUserRole === "admin" || currentUserRole === "cs" || currentUserRole === "consultant") && (
+                <ProjectSystemsButton projectId={projectId} />
               )}
               {/* Documentos Button */}
               {project.documents_link ? (
@@ -2265,168 +2232,6 @@ const OnboardingProjectPage = () => {
         onConfirm={handleNoticePeriodConfirm}
         isLoading={noticePeriodLoading}
       />
-
-      {/* CRM Link Dialog */}
-      <Dialog open={showCrmDialog} onOpenChange={setShowCrmDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>{crmDialogMode === "view" ? "Acesso ao CRM" : "Editar CRM"}</span>
-              {crmDialogMode === "view" && currentUserRole && currentUserRole !== "client" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setCrmDialogMode("edit")}
-                  className="h-8 px-2"
-                >
-                  <Pencil className="h-4 w-4 mr-1" />
-                  Editar
-                </Button>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          
-          {crmDialogMode === "view" ? (
-            <div className="space-y-4">
-              {/* Go to CRM Button */}
-              {crmLinkInput && (
-                <Button
-                  className="w-full gap-2"
-                  onClick={() => window.open(crmLinkInput, "_blank")}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Acessar CRM
-                </Button>
-              )}
-              
-              {/* Login field */}
-              <div>
-                <Label className="text-muted-foreground text-xs">Login</Label>
-                <div className="flex gap-2 mt-1">
-                  <div className="flex-1 p-2 bg-muted rounded-md text-sm font-mono">
-                    {crmLoginInput || <span className="text-muted-foreground italic">Não informado</span>}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                      if (crmLoginInput) {
-                        navigator.clipboard.writeText(crmLoginInput);
-                        toast.success("Login copiado!");
-                      }
-                    }}
-                    disabled={!crmLoginInput}
-                    title="Copiar login"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              
-              {/* Password field */}
-              <div>
-                <Label className="text-muted-foreground text-xs">Senha</Label>
-                <div className="flex gap-2 mt-1">
-                  <div className="flex-1 p-2 bg-muted rounded-md text-sm font-mono">
-                    {crmPasswordInput || <span className="text-muted-foreground italic">Não informado</span>}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                      if (crmPasswordInput) {
-                        navigator.clipboard.writeText(crmPasswordInput);
-                        toast.success("Senha copiada!");
-                      }
-                    }}
-                    disabled={!crmPasswordInput}
-                    title="Copiar senha"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              
-              <Button variant="outline" onClick={() => setShowCrmDialog(false)} className="w-full">
-                Fechar
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div>
-                <Label>URL do CRM do cliente</Label>
-                <Input
-                  value={crmLinkInput}
-                  onChange={(e) => setCrmLinkInput(e.target.value)}
-                  placeholder="https://crm.exemplo.com/cliente/..."
-                />
-              </div>
-              <div>
-                <Label>Login</Label>
-                <Input
-                  value={crmLoginInput}
-                  onChange={(e) => setCrmLoginInput(e.target.value)}
-                  placeholder="usuario@email.com"
-                />
-              </div>
-              <div>
-                <Label>Senha</Label>
-                <Input
-                  value={crmPasswordInput}
-                  onChange={(e) => setCrmPasswordInput(e.target.value)}
-                  placeholder="senha123"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline" 
-                  onClick={() => {
-                    if (project?.crm_link) {
-                      setCrmDialogMode("view");
-                    } else {
-                      setShowCrmDialog(false);
-                    }
-                  }} 
-                  className="flex-1"
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  onClick={async () => {
-                    try {
-                      const { error } = await supabase
-                        .from("onboarding_projects")
-                        .update({ 
-                          crm_link: crmLinkInput || null,
-                          crm_login: crmLoginInput || null,
-                          crm_password: crmPasswordInput || null
-                        })
-                        .eq("id", projectId);
-                      if (error) throw error;
-                      setProject(prev => prev ? { 
-                        ...prev, 
-                        crm_link: crmLinkInput || null,
-                        crm_login: crmLoginInput || null,
-                        crm_password: crmPasswordInput || null
-                      } : null);
-                      setCrmDialogMode("view");
-                      toast.success("Dados do CRM atualizados");
-                    } catch (error) {
-                      console.error("Error updating CRM data:", error);
-                      toast.error("Erro ao atualizar dados do CRM");
-                    }
-                  }}
-                  className="flex-1"
-                >
-                  Salvar
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* Documents Link Dialog */}
       <Dialog open={showDocsDialog} onOpenChange={setShowDocsDialog}>
