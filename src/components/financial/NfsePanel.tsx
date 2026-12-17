@@ -104,7 +104,7 @@ export function NfsePanel() {
   // O painel é a primeira tela: "quero um dashboard que vai ser a primeira tela, pra mostrar o valor que emiti
   // de NF, o valor que não emiti, o imposto a pagar".
   const [visao, setVisao] = useState<"painel" | "notas" | "recebimentos" | "pagamentos">("painel");
-  const [confInicio, setConfInicio] = useState<{ mes?: string; filtro?: "sem" }>({});
+  const [confInicio, setConfInicio] = useState<{ mes?: string; filtro?: "sem"; criterio?: "pago" }>({});
   const [govInicial, setGovInicial] = useState<NfseInicial | null>(null);
   const [versaoConf, setVersaoConf] = useState(0);
   const [emitDialogOpen, setEmitDialogOpen] = useState(false);
@@ -993,7 +993,7 @@ export function NfsePanel() {
       {visao === "painel" && (
         <NfPainel
           versao={versaoConf}
-          onVerRecebimentos={(mes) => { setConfInicio({ mes, filtro: "sem" }); setVisao("recebimentos"); }}
+          onVerRecebimentos={(mes) => { setConfInicio({ mes, filtro: "sem", criterio: "pago" }); setVisao("recebimentos"); }}
           onVerPagamentos={(mes) => { setConfInicio({ mes, filtro: "sem" }); setVisao("pagamentos"); }}
         />
       )}
@@ -1005,6 +1005,7 @@ export function NfsePanel() {
           versao={versaoConf}
           mesInicial={confInicio.mes}
           filtroInicial={confInicio.filtro}
+          criterioInicial={confInicio.criterio}
           onEmitir={(ini) => { setGovInicial(ini); setGovDialog(true); }}
           onVerNota={(n) => handleVerPdf(n as NfseRecord)}
         />
