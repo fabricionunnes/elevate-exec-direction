@@ -213,6 +213,25 @@ const CSS = `.k2{--bg:#F3F5F8;--card:#FFFFFF;--card2:#F8FAFC;--ink:#0B1F33;--mut
 .k2 button:disabled{cursor:default}
 .k2 .btn.pri:hover{filter:brightness(.94)}
 .k2 .mesnav b{white-space:nowrap}
+.k2 .perw{position:relative;display:inline-flex}
+.k2 .mesnav .perbt{width:auto;padding:0 8px;display:inline-flex;align-items:center;gap:6px;font:inherit}
+.k2 .mesnav .perbt:hover{background:var(--card2)}
+.k2 .mesnav .perbt b{min-width:96px;font-size:13px}
+.k2 .mesnav .perbt i{font-style:normal;font-size:10px;color:var(--mut)}
+.k2 .perpop{position:absolute;top:calc(100% + 6px);right:0;z-index:40;width:276px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(8,43,72,.2);padding:10px;text-align:left}
+.k2 .perpop .perl{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:2px 2px 6px}
+.k2 .perpop .pero{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.k2 .perpop .pero button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;padding:7px 9px;border-radius:8px;cursor:pointer;text-align:left}
+.k2 .perpop .pero button:hover{background:var(--card2)}
+.k2 .perpop .pero button.on{background:var(--navy);border-color:var(--navy);color:var(--bg);font-weight:600}
+.k2 .perpop .perd{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.k2 .perpop label{display:grid;gap:3px;font-size:11px;color:var(--mut);min-width:0}
+.k2 .perpop input{font:inherit;font-size:12.5px;padding:6px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%;min-width:0;box-sizing:border-box}
+.k2[data-tema=dark] .perpop input{color-scheme:dark}
+.k2 .perpop .perap{width:100%;margin-top:8px;border:0;background:var(--acc);color:#fff;font:inherit;font-size:13px;font-weight:600;padding:8px;border-radius:8px;cursor:pointer}
+.k2 .perpop .perm{font-size:11.5px;color:var(--bad);padding-top:6px}
+.k2 .perpop .perm:empty{display:none}
+.k2[data-w=sm] .perpop{right:auto;left:0;max-width:calc(100vw - 32px)}
 .k2 .seg{flex-wrap:wrap}
 .k2 .seg button{white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .k2 .four{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
@@ -353,12 +372,35 @@ export function montarKpis2(root: any, D: any, opts: any = {}): any {
   const fP = (v) => (v == null || !isFinite(v) ? "–" : Math.round(v) + "%");
   const fK = (k, v) => (mon(k) ? fMoney(v || 0) : fN(v));
   const dd = (s) => s.slice(8) + "/" + s.slice(5, 7);
-  const mesLbl = (m) => { const n = +m.slice(5), y = m.slice(0, 4); return MES[n - 1][0].toUpperCase() + MES[n - 1].slice(1) + " " + y };
-  const prevM = (m) => { let y = +m.slice(0, 4), n = +m.slice(5) - 1; if (!n) { n = 12; y-- } return y + "-" + String(n).padStart(2, "0") };
-  const nextM = (m) => { let y = +m.slice(0, 4), n = +m.slice(5) + 1; if (n > 12) { n = 1; y++ } return y + "-" + String(n).padStart(2, "0") };
+  const mesLbl = (m) => { if (ehPer(m)) { const p = per(m), dt = p.ini === p.fim ? dC(p.ini) : dC(p.ini) + " a " + dC(p.fim), pr = PRE().find((x) => x[1] === m); return pr ? pr[0] + " · " + dt : dt } const n = +m.slice(5), y = m.slice(0, 4); return MES[n - 1][0].toUpperCase() + MES[n - 1].slice(1) + " " + y };
+  // Período (Fabrício, 16/12/2026: "tem que ter um lugar pra filtrar por data, período... hoje, essa semana,
+  // semana passada"). S.mes guarda "AAAA-MM" (mês) ou "AAAA-MM-DD~AAAA-MM-DD" (intervalo). No intervalo o dia
+  // de hoje CONTA no realizado (quem escolhe "Hoje" quer ver hoje); no mês continua valendo só dia fechado.
+  // A meta do intervalo é a meta do mês proporcional aos dias úteis que caem nele.
+  const ehPer = (m) => m.length > 7;
+  const iso = (dt) => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+  const maisDias = (d, n) => { const dt = new Date(d + "T12:00"); dt.setDate(dt.getDate() + n); return iso(dt) };
+  const mkPer = (a, b) => a + "~" + b;
+  const per = (m) => (ehPer(m) ? { ini: m.slice(0, 10), fim: m.slice(11) } : { ini: m + "-01", fim: m + "-" + String(new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()).padStart(2, "0") });
+  const den = (m) => { if (!ehPer(m)) return (d) => d.startsWith(m); const p = per(m); return (d) => d >= p.ini && d <= p.fim };
+  const nDias = (m) => { const p = per(m); return Math.round((new Date(p.fim + "T12:00").getTime() - new Date(p.ini + "T12:00").getTime()) / 864e5) + 1 };
+  const okPer = (m) => { if (typeof m !== "string") return false; if (!ehPer(m)) return /^\d{4}-\d\d$/.test(m) && m >= D.mesNav && m <= D.hoje.slice(0, 7);
+    if (!/^\d{4}-\d\d-\d\d~\d{4}-\d\d-\d\d$/.test(m)) return false; const p = per(m); return p.ini <= p.fim && p.ini >= D.mesNav + "-01" && p.ini <= D.hoje && nDias(m) <= 400 };
+  const navPer = (m, s) => { if (!ehPer(m)) return s < 0 ? prevMes(m) : nextMes(m); const p = per(m), n = nDias(m) * s; return mkPer(maisDias(p.ini, n), maisDias(p.fim, n)) };
+  const PRE = () => { const h = D.hoje, seg = maisDias(h, -((new Date(h + "T12:00").getDay() + 6) % 7)), ma = h.slice(0, 7);
+    return [["Hoje", mkPer(h, h)], ["Ontem", mkPer(maisDias(h, -1), maisDias(h, -1))], ["Esta semana", mkPer(seg, maisDias(seg, 6))], ["Semana passada", mkPer(maisDias(seg, -7), maisDias(seg, -1))],
+      ["Últimos 7 dias", mkPer(maisDias(h, -6), h)], ["Últimos 30 dias", mkPer(maisDias(h, -29), h)], ["Este mês", ma], ["Mês passado", prevMes(ma)]].filter((x) => okPer(x[1])) };
+  const dC = (d) => d.slice(8) + "/" + d.slice(5, 7) + (d.slice(0, 4) !== D.hoje.slice(0, 4) ? "/" + d.slice(2, 4) : "");
+  const tx = (h) => (ehPer(S.mes) ? String(h).replace(/\u2060mês/g, "período").replace(/\u2060Mês/g, "Período") : String(h).replace(/\u2060/g, ""));
+  // período de comparação: o mesmo tamanho logo antes (um dia só compara com o dia útil anterior)
+  const prevM = (m) => { if (!ehPer(m)) return prevMes(m); const p = per(m), n = nDias(m); if (n === 1) { let d = maisDias(p.ini, -1), i = 0; while (!D.util(d) && i++ < 10) d = maisDias(d, -1); return mkPer(d, d) } return mkPer(maisDias(p.ini, -n), maisDias(p.fim, -n)) };
+  const metaPer = (g, m) => { if (!g) return null; if (!ehPer(m)) return g[m] || null; const q = {}; du(m).forEach((d) => { const mm = d.slice(0, 7); q[mm] = (q[mm] || 0) + 1 }); let t = 0; for (const mm in q) { const tot = du(mm).length; if (g[mm] && tot) t += (g[mm] * q[mm]) / tot } return t || null };
+  const prevMes = (m) => { let y = +m.slice(0, 4), n = +m.slice(5) - 1; if (!n) { n = 12; y-- } return y + "-" + String(n).padStart(2, "0") };
+  const nextMes = (m) => { let y = +m.slice(0, 4), n = +m.slice(5) + 1; if (n > 12) { n = 1; y++ } return y + "-" + String(n).padStart(2, "0") };
   const duC = {};
-  function du(m) { if (duC[m]) return duC[m]; const y = +m.slice(0, 4), n = +m.slice(5), o = []; for (let d = 1; d <= new Date(y, n, 0).getDate(); d++) { const s = m + "-" + String(d).padStart(2, "0"); if (D.util(s)) o.push(s) } return (duC[m] = o) }
-  const atual = (m) => m === D.hoje.slice(0, 7);
+  function du(m) { if (duC[m]) return duC[m]; const p = per(m), o = []; for (let d = p.ini, i = 0; d <= p.fim && i < 800; d = maisDias(d, 1), i++) if (D.util(d)) o.push(d); return (duC[m] = o) }
+  const atual = (m) => { const p = per(m); return p.ini <= D.hoje && p.fim >= D.hoje };
+  if (ini.mes && okPer(ini.mes)) S.mes = ini.mes;
   const src = (k, v) => (v == null ? D.dias[k] || {} : (D.sp[k] || {})[v] || {});
   const soma = (o, f) => { let a = 0; for (const d in o) if (f(d)) a += o[d]; return a };
   function papeis() {
@@ -373,19 +415,19 @@ export function montarKpis2(root: any, D: any, opts: any = {}): any {
   const CC = new Map();
   function calc(m, v, k = MAIN) {
     const ck = m + "|" + v + "|" + k, cc = CC.get(ck); if (cc) return cc;
-    const dias = du(m), cur = atual(m), o = src(k, v);
-    const pass = cur ? dias.filter((d) => d < D.hoje) : dias; // dias úteis fechados (hoje não conta)
-    const real = soma(o, (d) => d.startsWith(m)), fech = cur ? soma(o, (d) => d.startsWith(m) && d < D.hoje) : real;
-    const meta = (v == null ? (D.metasMes[k] || {})[m] : ((D.vend[v].meta || {})[k] || {})[m]) || null;
+    const dias = du(m), cur = atual(m), o = src(k, v), dn = den(m), hc = ehPer(m), lim = (d) => (hc ? d <= D.hoje : d < D.hoje);
+    const pass = cur ? dias.filter(lim) : dias; // dias úteis fechados (hoje não conta)
+    const real = soma(o, dn), fech = cur ? soma(o, (d) => dn(d) && lim(d)) : real;
+    const meta = metaPer(v == null ? D.metasMes[k] : (D.vend[v].meta || {})[k], m);
     const rest = dias.length - pass.length, ritmo = pass.length ? fech / pass.length : 0;
-    const proj = cur ? ritmo * dias.length : real;
+    const proj = cur ? (hc ? Math.max(ritmo * dias.length, real) : ritmo * dias.length) : real;
     // comparação justa: mês anterior até o mesmo número de dias úteis (ou inteiro, se o mês já fechou)
-    const pm = prevM(m), pd = du(pm).slice(0, pass.length), corte = pd.length ? pd[pd.length - 1] : null, po = src(k, v);
-    let temPrev = false; for (const d in po) if (d.startsWith(pm)) { temPrev = true; break }
-    const prev = !temPrev || pm < D.mesMin ? null : cur ? (corte ? soma(po, (d) => d.startsWith(pm) && d <= corte) : null) : soma(po, (d) => d.startsWith(pm));
-    let ult = null; for (const d in o) if (d.startsWith(m) && o[d] > 0 && (!ult || d > ult)) ult = d;
-    const sem = cur ? dias.filter((d) => d < D.hoje && (!ult || d > ult)).length : 0;
-    const oc = src(k, null), ex = new Set(dias); for (const d in oc) if (d.startsWith(m) && oc[d] > 0) ex.add(d);
+    const pm = prevM(m), pdn = den(pm), pd = du(pm).slice(0, pass.length), corte = pd.length ? pd[pd.length - 1] : null, po = src(k, v);
+    let temPrev = false; for (const d in po) if (pdn(d)) { temPrev = true; break }
+    const prev = !temPrev || per(pm).ini < D.mesMin + "-01" ? null : cur ? (corte ? soma(po, (d) => pdn(d) && d <= corte) : null) : soma(po, pdn);
+    let ult = null; for (const d in o) if (dn(d) && o[d] > 0 && (!ult || d > ult)) ult = d;
+    const sem = cur ? dias.filter((d) => lim(d) && (!ult || d > ult)).length : 0;
+    const oc = src(k, null), ex = new Set(dias); for (const d in oc) if (dn(d) && oc[d] > 0) ex.add(d);
     const eixo = [...ex].sort();
     const r = { dias, pass, eixo, real, fech, meta, rest, ritmo, proj, prev, ult, sem, cur,
       esp: meta ? (meta * pass.length) / dias.length : null, nec: meta && rest ? Math.max(0, meta - fech) / rest : 0,
@@ -395,7 +437,7 @@ export function montarKpis2(root: any, D: any, opts: any = {}): any {
   }
   function st(c) { if (c.meta == null) return { c: "neu", t: "Sem meta", i: "–" };
     if (!c.cur) return c.pMeta >= 100 ? { c: "good", t: "Bateu a meta", i: "✓" } : c.pMeta >= 70 ? { c: "warn", t: "Ficou perto", i: "!" } : { c: "bad", t: "Não bateu", i: "✕" };
-    if (c.pRit == null) return { c: "neu", t: "Início do mês", i: "–" };
+    if (c.pRit == null) return { c: "neu", t: "Início do \u2060mês", i: "–" };
     return c.pRit >= 100 ? { c: "good", t: "No ritmo", i: "✓" } : c.pRit >= 85 ? { c: "warn", t: "Atenção", i: "!" } : { c: "bad", t: "Abaixo do ritmo", i: "✕" } }
 const pill=s=>`<span class="pill ${s.c}">${s.i} ${s.t}</span>`;
 const delta=(v,inv)=>v==null?'<span class="dl neu">sem base</span>':`<span class="dl ${Math.abs(v)<1?'neu':((v>0)!==!!inv?'good':'bad')}">${v>0?'▲':'▼'} ${Math.abs(v).toFixed(0)}%</span>`;
@@ -403,23 +445,24 @@ const delta=(v,inv)=>v==null?'<span class="dl neu">sem base</span>':`<span class
   function time(m) { return D.vend.map((x, i) => ({ i, n: x.n, fora: x.fora, ...calc(m, i) })).filter((x) => !x.fora && (x.meta || x.real)) }
   const semTxt = () => (mon(MAIN) ? "sem faturar" : "sem resultado");
 
-  function alertas(m) { const a = [], c = calc(m, null); if (!c.cur || !c.pass.length) return a;
+  function alertas(m) { const a = [], c = calc(m, null); if (!c.cur || !c.pass.length || (ehPer(m) && !c.rest)) return a;
     if (c.meta && c.pProj < 100) a.push({ g: c.pProj < 90 ? "bad" : "warn", t: `Time projeta fechar em ${fP(c.pProj)} da meta`, s: `No ritmo atual faltariam ${fR(c.meta - c.proj)}. Precisa de ${fR(c.nec)} por dia útil, hoje faz ${fR(c.ritmo)}.`, go: "ritmo" });
     const t = time(m).filter((x) => x.meta);
     const crit = t.filter((x) => x.pRit < 70).sort((x, y) => x.fech - x.esp - (y.fech - y.esp)).slice(0, 3);
     crit.forEach((x) => a.push({ g: "bad", t: `${x.n} em ${fP(x.pRit)} do ritmo`, s: `${fR(x.esp - x.fech)} abaixo do esperado até hoje.${x.sem >= 2 ? ` Há ${x.sem} dias úteis ${semTxt()}.` : ""}`, v: x.i }));
-    t.filter((x) => x.sem >= 2 && !crit.includes(x)).sort((x, y) => y.sem - x.sem).slice(0, 2).forEach((x) => a.push({ g: "warn", t: `${x.n} há ${x.sem} dias úteis ${semTxt()}`, s: x.ult ? `Último lançamento com resultado em ${dd(x.ult)}.` : "Nenhum resultado no mês.", v: x.i }));
-    const tk = ticket(m, null); if (tk.prev && tk.real < tk.prev * 0.95) a.push({ g: "warn", t: `Ticket médio caiu ${fP((1 - tk.real / tk.prev) * 100)}`, s: `${fMoney(tk.real)} agora contra ${fMoney(tk.prev)} no mesmo período do mês anterior.`, go: "indic" });
-    if (P.pnf) { const p = calc(m, null, P.pnf); if (p.prev != null && p.fech > p.prev * 1.5) a.push({ g: "warn", t: `${fMoney(p.fech)} em ${kp(P.pnf).n.toLowerCase()}`, s: `Era ${fMoney(p.prev)} no mesmo período do mês anterior. Dinheiro vendido que ainda não virou faturamento.`, go: "indic" }) }
+    t.filter((x) => x.sem >= 2 && !crit.includes(x)).sort((x, y) => y.sem - x.sem).slice(0, 2).forEach((x) => a.push({ g: "warn", t: `${x.n} há ${x.sem} dias úteis ${semTxt()}`, s: x.ult ? `Último lançamento com resultado em ${dd(x.ult)}.` : "Nenhum resultado no \u2060mês.", v: x.i }));
+    const tk = ticket(m, null); if (tk.prev && tk.real < tk.prev * 0.95) a.push({ g: "warn", t: `Ticket médio caiu ${fP((1 - tk.real / tk.prev) * 100)}`, s: `${fMoney(tk.real)} agora contra ${fMoney(tk.prev)} no mesmo período do \u2060mês anterior.`, go: "indic" });
+    if (P.pnf) { const p = calc(m, null, P.pnf); if (p.prev != null && p.fech > p.prev * 1.5) a.push({ g: "warn", t: `${fMoney(p.fech)} em ${kp(P.pnf).n.toLowerCase()}`, s: `Era ${fMoney(p.prev)} no mesmo período do \u2060mês anterior. Dinheiro vendido que ainda não virou faturamento.`, go: "indic" }) }
     const top = t.filter((x) => x.pRit >= 110).sort((x, y) => y.pRit - x.pRit)[0]; if (top) a.push({ g: "good", t: `${top.n} em ${fP(top.pRit)} do ritmo`, s: `Projeta ${fR(top.proj)} contra meta de ${fR(top.meta)}.`, v: top.i });
     return a }
-const alHtml=a=>a.length?a.map(x=>`<div class="al ${x.v!=null||x.go?'clk':''}" ${x.v!=null?`data-v="${x.v}"`:x.go?`data-go="${x.go}"`:''}><div class="ic ${x.g}">${x.g==='good'?'✓':x.g==='bad'?'✕':'!'}</div><div><b>${x.t}</b><span>${x.s}</span></div></div>`).join(''):'<div class="note">Mês fechado. Os alertas aparecem no mês em andamento.</div>';
+const alHtml=a=>a.length?a.map(x=>`<div class="al ${x.v!=null||x.go?'clk':''}" ${x.v!=null?`data-v="${x.v}"`:x.go?`data-go="${x.go}"`:''}><div class="ic ${x.g}">${x.g==='good'?'✓':x.g==='bad'?'✕':'!'}</div><div><b>${x.t}</b><span>${x.s}</span></div></div>`).join(''):'<div class="note">\u2060Mês fechado. Os alertas aparecem no \u2060mês em andamento.</div>';
   const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
   const tip = $("#tip");
-function showTip(e,h){tip.innerHTML=h;tip.style.display='block';const r=root.getBoundingClientRect(),w=tip.offsetWidth;let x=e.clientX-r.left+14;if(e.clientX+14+w>innerWidth-8)x=e.clientX-r.left-w-14;tip.style.left=Math.max(0,x)+'px';tip.style.top=(e.clientY-r.top-10)+'px'}
+function showTip(e,h){tip.innerHTML=tx(h);tip.style.display='block';const r=root.getBoundingClientRect(),w=tip.offsetWidth;let x=e.clientX-r.left+14;if(e.clientX+14+w>innerWidth-8)x=e.clientX-r.left-w-14;tip.style.left=Math.max(0,x)+'px';tip.style.top=(e.clientY-r.top-10)+'px'}
 const hideTip=()=>tip.style.display='none';
 function eixoY(max){const p=Math.pow(10,Math.floor(Math.log10(max||1))),n=max/p,st=(n<=2?.5:n<=5?1:2)*p,o=[];for(let v=0;v<=max*1.001;v+=st)o.push(v);return o}
 function chart(el,{labels,bars,lines=[],ref,fmt=fR,h=240,tipf,mark}){
+  if(!el)return;if(!labels.length){el.innerHTML='<div class="note">Nenhum dia útil nem lançamento neste período.</div>';return}
   const W=el.clientWidth||600,L=58,R=14,T=12,B=26,iw=W-L-R,ih=h-T-B,n=labels.length;
   let max=Math.max(1,...(bars||[]).map(b=>b||0),...lines.flatMap(l=>l.v.filter(x=>x!=null)),ref?ref.v:0)*1.08;
   const ys=eixoY(max);max=Math.max(max,ys[ys.length-1]);
@@ -432,7 +475,7 @@ function chart(el,{labels,bars,lines=[],ref,fmt=fR,h=240,tipf,mark}){
   lines.forEach(l=>{let d='';l.v.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+x(i)+','+y(v)});s+=`<path d="${d}" fill="none" stroke="${l.c}" stroke-width="2" ${l.dash?'stroke-dasharray="6 5"':''} stroke-linejoin="round"/>`;
     if(l.end){let li=l.v.length-1;while(li>0&&l.v[li]==null)li--;s+=`<circle cx="${x(li)}" cy="${y(l.v[li])}" r="4" fill="${l.c}" stroke="${css('--card')}" stroke-width="2"/>`}});
   s+=`<line id="cx" y1="${T}" y2="${T+ih}" stroke="${mu}" stroke-width="1" style="display:none"/><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
-  el.innerHTML=s;const sv=el.firstChild,cx=sv.querySelector('#cx');
+  el.innerHTML=tx(s);const sv=el.firstChild,cx=sv.querySelector('#cx');
   sv.onmousemove=e=>{const r=sv.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-r.left-L)/bw)));cx.setAttribute('x1',x(i));cx.setAttribute('x2',x(i));cx.style.display='';showTip(e,tipf(i))};
   sv.onmouseleave=()=>{cx.style.display='none';hideTip()}
 }
@@ -452,21 +495,21 @@ const ult30=(k,v)=>{const a=[...du(prevM(S.mes)),...du(S.mes)].filter(d=>d<=D.ho
       tipf: (i) => `<b>${dd(ex[i])}</b>${c.cur && ex[i] === D.hoje ? " (hoje, parcial)" : ""}<br>${f(o[ex[i]] || 0)}` }) }
 const legAcum=`<div class="leg"><span><i style="border-color:var(--serie)"></i>Realizado acumulado</span><span><i style="border-color:var(--serie);border-top-style:dashed"></i>Projeção no ritmo atual</span><span><i style="border-color:var(--serie2)"></i>Meta acumulada</span></div>`;
   const T: any = {};
-function cenarios(c,m,v){const o=src(MAIN,v);
-  if(c.cur&&!c.pass.length)return `<span class="lbl">Cenários de fechamento</span><div class="cen"><div class="vd">Primeiro dia útil do mês. Os cenários aparecem amanhã, com o primeiro dia fechado.</div></div>`;
-  if(!c.cur){const ds=c.eixo.length?c.eixo:[m+'-01'],best=ds.reduce((a,d)=>(o[d]||0)>(o[a]||0)?d:a,ds[0]),md=c.meta&&c.dias.length?c.meta/c.dias.length:null,ac=md?c.dias.filter(d=>(o[d]||0)>=md).length:null;
-    return `<span class="lbl">Como foi o mês</span><div class="cen"><div class="row"><div class="t"><span>Melhor dia</span><b class="num">${dd(best)} · ${fR(o[best]||0)}</b></div></div>${md?`<div class="row"><div class="t"><span>Dias acima da meta diária</span><b class="num">${ac} de ${c.dias.length}</b></div></div>`:''}<div class="row"><div class="t"><span>Contra o mês anterior</span><b class="num">${c.dPrev!=null?(c.dPrev>0?'+':'')+c.dPrev.toFixed(0)+'%':'sem base'}</b></div></div></div>`}
+function cenarios(c,m,v){const o=src(MAIN,v),fp=ehPer(m)&&!c.rest; // intervalo que termina hoje: não há o que projetar
+  if(c.cur&&!c.pass.length&&!fp)return `<span class="lbl">Cenários de fechamento</span><div class="cen"><div class="vd">Primeiro dia útil do \u2060mês. Os cenários aparecem amanhã, com o primeiro dia fechado.</div></div>`;
+  if(!c.cur||fp){const ds=c.eixo.length?c.eixo:[per(m).ini],best=ds.reduce((a,d)=>(o[d]||0)>(o[a]||0)?d:a,ds[0]),md=c.meta&&c.dias.length?c.meta/c.dias.length:null,ac=md?c.dias.filter(d=>(o[d]||0)>=md).length:null;
+    return `<span class="lbl">Como foi o \u2060mês</span><div class="cen"><div class="row"><div class="t"><span>Melhor dia</span><b class="num">${dd(best)} · ${fR(o[best]||0)}</b></div></div>${md?`<div class="row"><div class="t"><span>Dias acima da meta diária</span><b class="num">${ac} de ${c.dias.length}</b></div></div>`:''}<div class="row"><div class="t"><span>Contra o \u2060mês anterior</span><b class="num">${c.dPrev!=null?(c.dPrev>0?'+':'')+c.dPrev.toFixed(0)+'%':'sem base'}</b></div></div></div>`}
   const p=c.pass,u5=p.slice(-5),r5=u5.reduce((a,d)=>a+(o[d]||0),0)/Math.max(1,u5.length);let b5=0;
   for(let i=0;i+5<=p.length;i++){const s=p.slice(i,i+5).reduce((a,d)=>a+(o[d]||0),0)/5;if(s>b5)b5=s}
-  const s5=p.length>=5,cs=[['No ritmo do mês',c.proj],[s5?'No ritmo dos últimos 5 dias':'No ritmo do último dia',c.fech+(s5?r5:(o[p[p.length-1]]||0))*c.rest]];if(s5)cs.push(['Repetindo a melhor semana',c.fech+b5*c.rest]);
-  return `<span class="lbl">Cenários de fechamento</span><div class="cen">${cs.map(([t,val])=>{const pc=c.meta?val/c.meta*100:0;return `<div class="row"><div class="t"><span>${t}</span><b class="num">${fR(val)}${c.meta?' · '+fP(pc):''}</b></div>${c.meta?`<div class="tr"><i style="width:${Math.min(100,pc/1.2)}%;background:${pc>=100?'#6EE7A8':pc>=90?'#FFD166':'#7CC4FF'}"></i><u></u></div>`:''}</div>`}).join('')}${c.meta?`<div class="obs">O traço branco é a meta.</div><div class="vd">${!s5?(cs[0][1]>=c.meta?'No ritmo atual o mês bate a meta.':`No ritmo atual o mês não bate a meta. Precisa de <b>${fR(c.nec)} por dia útil</b>, e vem fazendo ${fR(c.ritmo)}.`):cs[2][1]<c.meta?`Nem repetindo a melhor semana o mês bate a meta. Precisa de <b>${fR(c.nec)} por dia</b>, e a melhor semana fez ${fR(b5)}.`:cs[0][1]>=c.meta?'No ritmo atual o mês bate a meta.':`Dá pra bater: a melhor semana do mês fez <b>${fR(b5)} por dia</b>, acima dos ${fR(c.nec)} necessários.`}</div>`:''}</div>`}
+  const s5=p.length>=5,cs=[['No ritmo do \u2060mês',c.proj],[s5?'No ritmo dos últimos 5 dias':'No ritmo do último dia',c.fech+(s5?r5:(o[p[p.length-1]]||0))*c.rest]];if(s5)cs.push(['Repetindo a melhor semana',c.fech+b5*c.rest]);
+  return `<span class="lbl">Cenários de fechamento</span><div class="cen">${cs.map(([t,val])=>{const pc=c.meta?val/c.meta*100:0;return `<div class="row"><div class="t"><span>${t}</span><b class="num">${fR(val)}${c.meta?' · '+fP(pc):''}</b></div>${c.meta?`<div class="tr"><i style="width:${Math.min(100,pc/1.2)}%;background:${pc>=100?'#6EE7A8':pc>=90?'#FFD166':'#7CC4FF'}"></i><u></u></div>`:''}</div>`}).join('')}${c.meta?`<div class="obs">O traço branco é a meta.</div><div class="vd">${!s5?(cs[0][1]>=c.meta?'No ritmo atual o \u2060mês bate a meta.':`No ritmo atual o \u2060mês não bate a meta. Precisa de <b>${fR(c.nec)} por dia útil</b>, e vem fazendo ${fR(c.ritmo)}.`):cs[2][1]<c.meta?`Nem repetindo a melhor semana o \u2060mês bate a meta. Precisa de <b>${fR(c.nec)} por dia</b>, e a melhor semana fez ${fR(b5)}.`:cs[0][1]>=c.meta?'No ritmo atual o \u2060mês bate a meta.':`Dá pra bater: a melhor semana do \u2060mês fez <b>${fR(b5)} por dia</b>, acima dos ${fR(c.nec)} necessários.`}</div>`:''}</div>`}
 function hero(c,titulo,m=S.mes,v=null){const s=st(c),p=Math.min(100,c.pMeta||0),e=c.cur&&c.esp&&c.meta?Math.min(100,c.esp/c.meta*100):null,hj=c.cur?(src(MAIN,v)[D.hoje]||0):null,ac=c.cur&&c.meta&&c.ritmo?(c.nec/c.ritmo-1)*100:null;
   return `<div class="c hx"><div class="l"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="lbl">${titulo}</span>${pill(s)}</div>
   <div class="big num">${fR(c.real)}</div><div class="sub2">de ${c.meta?fR(c.meta)+' · <b>'+fP(c.pMeta)+' da meta</b>':'meta não definida'}</div>
   ${c.meta?`<div class="prog"><i style="width:${p}%"></i>${e!=null?`<u style="left:${e}%"><span>esperado até hoje · ${fR(c.esp)}</span></u>`:''}</div>`:'<div style="height:18px"></div>'}
   <div class="mini num"><div><b>${fR(c.ritmo)}</b><span>ritmo ${c.cur?'atual':'médio'} por dia útil</span></div>
-  <div><b>${c.cur&&c.meta?fR(c.nec):'–'}</b><span>necessário por dia útil${ac!=null&&ac>0?' · '+fP(ac)+' acima do ritmo':''}</span></div>
-  <div><b>${c.cur?c.rest:c.dias.length}</b><span>${c.cur?'dias úteis restantes, com hoje':'dias úteis no mês'}</span></div>
+  <div><b>${c.cur&&c.meta&&c.rest?fR(c.nec):'–'}</b><span>necessário por dia útil${ac!=null&&ac>0?' · '+fP(ac)+' acima do ritmo':''}</span></div>
+  <div><b>${c.cur?c.rest:c.dias.length}</b><span>${c.cur?(ehPer(m)?'dias úteis restantes, depois de hoje':'dias úteis restantes, com hoje'):'dias úteis no \u2060mês'}</span></div>
   <div><b>${hj!=null?fR(hj):fR(c.dias.length?c.real/c.dias.length:0)}</b><span>${hj!=null?'hoje até agora':'média por dia útil'}</span></div></div></div>
   <div class="r">${cenarios(c,m,v)}</div></div>`}
   function decomp(m, v) { if (!P.vendas || !mon(MAIN)) return ""; return decompBase(m, v) }
@@ -478,13 +521,13 @@ function decompBase(m,v){const f=calc(m,v,MAIN),n=calc(m,v,P.vendas),a=P.atend?c
   let fr=`${dif<0?'A queda':'O ganho'} de ${fR(Math.abs(dif))} vem ${Math.abs(volM?vol:tk)>=Math.abs(dif)*.8?(dif<0?'quase toda':'quase todo'):'principalmente'} de ${volM?`quantidade: foram <b>${fN(Math.abs(n.fech-n.prev))} vendas a ${n.fech<n.prev?'menos':'mais'}</b>`:`ticket: cada venda vale <b>${fR(Math.abs(t1-t0))} a ${t1<t0?'menos':'mais'}</b>`}. `;
   fr+=volM?`O ticket médio ${tkIgual?'ficou praticamente igual':t1>t0?'subiu':'caiu'} (de ${fR(t0)} pra ${fR(t1)}).`:`A quantidade foi de ${fN(n.prev)} pra ${fN(n.fech)} vendas.`;
   if(a.prev&&a.fech&&a.dPrev!=null)fr+=` Os atendimentos ${a.fech<a.prev?'caíram':'subiram'} ${fP(Math.abs(a.dPrev))}${volM&&dif<0&&a.fech<a.prev?', então o problema começa na entrada do funil':''}.`;
-  return `<div class="c"><h3>Por que ${nm().toLowerCase()} ${dif>=0?'subiu':'caiu'} ${fP(Math.abs(f.dPrev))}</h3><p class="d">Contra o mesmo número de dias úteis do mês anterior, separado em quantidade de vendas e valor de cada venda.</p>
-  ${row('Mês anterior',0,f.prev,'neu',fR(f.prev))}${row('Quantidade de vendas',f.prev,f.prev+vol,vol>=0?'good':'bad',sg(vol))}${row('Ticket médio',f.prev+vol,f.prev+vol+tk,tk>=0?'good':'bad',sg(tk))}${row('Este mês',0,f.fech,'ser',fR(f.fech))}
+  return `<div class="c"><h3>Por que ${nm().toLowerCase()} ${dif>=0?'subiu':'caiu'} ${fP(Math.abs(f.dPrev))}</h3><p class="d">Contra o mesmo número de dias úteis do \u2060mês anterior, separado em quantidade de vendas e valor de cada venda.</p>
+  ${row('\u2060Mês anterior',0,f.prev,'neu',fR(f.prev))}${row('Quantidade de vendas',f.prev,f.prev+vol,vol>=0?'good':'bad',sg(vol))}${row('Ticket médio',f.prev+vol,f.prev+vol+tk,tk>=0?'good':'bad',sg(tk))}${row('Este \u2060mês',0,f.fech,'ser',fR(f.fech))}
   <div class="note" style="margin-top:14px;color:var(--ink)">${fr}</div></div>`}
 function gapCard(m){const t=time(m).filter(x=>x.meta);const cur=atual(m);if(!t.length||(cur&&!calc(m,null).pass.length))return '';
   const g=t.map(x=>({...x,g:cur?x.fech-x.esp:x.real-x.meta})).sort((a,b)=>a.g-b.g),neg=g.filter(x=>x.g<0),tn=neg.reduce((a,x)=>a+x.g,0),mx=Math.max(...g.map(x=>Math.abs(x.g)),1);
   const top=g.slice(0,6),pos=g.slice(-2).filter(x=>x.g>0&&!top.includes(x)),show=[...top,...pos],t3=neg.slice(0,3).reduce((a,x)=>a+x.g,0);
-  return `<div class="c"><h3>Onde está a diferença pra meta</h3><p class="d">Quanto cada vendedor está acima ou abaixo ${cur?'do esperado até hoje':'da meta do mês'}. Clique pra abrir a ficha.</p>
+  return `<div class="c"><h3>Onde está a diferença pra meta</h3><p class="d">Quanto cada vendedor está acima ou abaixo ${cur?'do esperado até hoje':'da meta do \u2060mês'}. Clique pra abrir a ficha.</p>
   ${show.map(x=>`<div class="gp" data-v="${x.i}"><span>${x.n}</span><div class="gt"><i class="${x.g<0?'bad':'good'}" style="${x.g<0?'right':'left'}:50%;width:${Math.abs(x.g)/mx*50}%"></i></div><b class="num">${x.g<0?'− ':'+ '}${fR(Math.abs(x.g))}</b></div>`).join('')}
   ${neg.length?`<div class="note" style="margin-top:14px;color:var(--ink)"><b>${neg.length} de ${t.length}</b> vendedores estão abaixo e somam ${fR(-tn)}. Os 3 maiores respondem por <b>${fP(t3/tn*100)}</b> disso.</div>`:''}</div>`}
 function hojeCard(m){if(!atual(m)||!time(m).length)return '';const o=D.sp[MAIN]||{},l=time(m).map(x=>({...x,h:(o[x.i]||{})[D.hoje]||0})).sort((a,b)=>b.h-a.h),ok=l.filter(x=>x.h>0),tot=ok.reduce((a,x)=>a+x.h,0),c=calc(m,null);
@@ -500,8 +543,8 @@ function mapa(el,m){const cur=atual(m),t=time(m).filter(x=>x.meta&&x.dPrev!=null
   s+=`<text x="${L+iw/2}" y="${h-3}" text-anchor="middle" font-size="11" fill="${mu}">${cur?'% do ritmo da meta':'% da meta'}</text>`;
   [[L+iw-8,T+15,'end','No ritmo e crescendo'],[L+iw-8,T+ih-8,'end','No ritmo, mas caindo'],[L+8,T+15,'start','Abaixo, mas reagindo'],[L+8,T+ih-8,'start','Abaixo e caindo']].forEach(q=>s+=`<text x="${q[0]}" y="${q[1]}" text-anchor="${q[2]}" font-size="11" font-weight="600" fill="${mu}">${q[3]}</text>`);
   t.forEach(x=>{const k=st(x).c,ini=escH(x.n.replace(/&[#a-z0-9]+;/g,'').split(' ').filter(Boolean).map(w=>w[0]).join('').slice(0,2).toUpperCase());s+=`<g class="dot" data-v="${x.i}" style="cursor:pointer"><circle cx="${X(px(x))}" cy="${Y(x.dPrev)}" r="14" fill="${css('--'+k+'bg')}" stroke="${css('--'+k)}" stroke-width="2"/><text x="${X(px(x))}" y="${Y(x.dPrev)+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${css('--'+k)}">${ini}</text></g>`});
-  el.innerHTML=s+'</svg>';
-  el.querySelectorAll('.dot').forEach(d=>{const x=t.find(y=>y.i==d.dataset.v);d.onmousemove=e=>showTip(e,`<b>${x.n}</b><br>${cur?'Ritmo':'Meta'}: ${fP(px(x))}<br>Contra o mês anterior: ${x.dPrev>0?'+':''}${x.dPrev.toFixed(0)}%<br>Realizado: ${fR(x.real)}`);d.onmouseleave=hideTip})}
+  el.innerHTML=tx(s+'</svg>');
+  el.querySelectorAll('.dot').forEach(d=>{const x=t.find(y=>y.i==d.dataset.v);d.onmousemove=e=>showTip(e,`<b>${x.n}</b><br>${cur?'Ritmo':'Meta'}: ${fP(px(x))}<br>Contra o \u2060mês anterior: ${x.dPrev>0?'+':''}${x.dPrev.toFixed(0)}%<br>Realizado: ${fR(x.real)}`);d.onmouseleave=hideTip})}
   function contraTime(m, v) { const d = calc(m, v).pass.length || 1, n = time(m).length || 1, f1 = (x) => x.toFixed(1).replace(".", ",");
     const ms = [[`${nm()} por dia útil`, calc(m, v).ritmo, calc(m, null).ritmo / n, fR]];
     if (P.vendas) { ms.push(["Ticket médio", ticket(m, v).real, ticket(m, null).real, fMoney]); ms.push([`${kp(P.vendas).n} por dia útil`, calc(m, v, P.vendas).fech / d, calc(m, null, P.vendas).fech / d / n, f1]) }
@@ -515,12 +558,12 @@ function mapa(el,m){const cur=atual(m),t=time(m).filter(x=>x.meta&&x.dPrev!=null
     const rk = time(m).sort((a, b) => b.real - a.real).slice(0, 6), cam = `<div class="c"><h3>Caminho até a meta</h3><p class="d">Realizado acumulado por dia contra a meta e a projeção.</p>${legAcum}<div id="g1"></div></div>`;
     return [`<div class="grid">
   <div class="hero">${hero(c, nm() + " · meta principal", m, null)}
-    <div class="c"><h3>Exige atenção</h3><p class="d">O que cobrar hoje, em ordem de gravidade. Clique pra abrir.</p>${c.cur && !c.pass.length ? '<div class="note">Primeiro dia útil do mês. Os alertas começam amanhã, com o primeiro dia fechado.</div>' : al.length || !c.cur ? alHtml(al) : c.meta ? '<div class="note">Nada pra cobrar agora. O time está no ritmo.</div>' : '<div class="note">Sem meta cadastrada pra este mês. Cadastre a meta em Configuração pra os alertas aparecerem.</div>'}</div></div>
-  ${ks.length ? `<div class="tiles">${ks.map((k) => `<div class="tile" data-kpi="${k.k}"><span class="lbl">${k.n}</span><div class="v num">${fK(k.k, k.v)}</div>${delta(k.d, k.inv)} <span class="sm">vs mês anterior</span>${spark(k.sp)}</div>`).join("")}</div>` : ""}
+    <div class="c"><h3>Exige atenção</h3><p class="d">O que cobrar hoje, em ordem de gravidade. Clique pra abrir.</p>${c.cur && !c.pass.length ? '<div class="note">Primeiro dia útil do \u2060mês. Os alertas começam amanhã, com o primeiro dia fechado.</div>' : al.length || !c.cur ? alHtml(al) : c.meta ? '<div class="note">Nada pra cobrar agora. O time está no ritmo.</div>' : '<div class="note">Sem meta cadastrada pra este \u2060mês. Cadastre a meta em Configuração pra os alertas aparecerem.</div>'}</div></div>
+  ${ks.length ? `<div class="tiles">${ks.map((k) => `<div class="tile" data-kpi="${k.k}"><span class="lbl">${k.n}</span><div class="v num">${fK(k.k, k.v)}</div>${delta(k.d, k.inv)} <span class="sm">vs \u2060mês anterior</span>${spark(k.sp)}</div>`).join("")}</div>` : ""}
   ${dc && gc ? `<div class="two" style="grid-template-columns:1fr 1fr">${dc}${gc}</div>` : dc || gc}
   ${hj ? `<div class="two">${cam}${hj}</div>` : cam}
   <div class="two"><div class="c"><h3>${nm()} por dia</h3><p class="d">Cada barra é um dia. A linha tracejada é quanto precisa entrar por dia útil pra bater a meta.</p><div id="g2"></div></div>
-    <div class="c"><h3>Ranking do mês</h3><p class="d">${nm()} e % da meta individual.</p>${rk.length ? rk.map((x, i) => `<div class="rk" data-v="${x.i}"><em>${i + 1}</em><b>${x.n}</b><span class="num" style="font-weight:650">${fR(x.real)}</span><span class="pill ${st(x).c}" style="min-width:52px;justify-content:center">${fP(x.pMeta)}</span></div>`).join("") : '<div class="note">Sem lançamento por vendedor neste mês.</div>'}<div style="margin-top:10px"><button class="btn" data-go="time">Ver o time inteiro</button></div></div></div>
+    <div class="c"><h3>Ranking do \u2060mês</h3><p class="d">${nm()} e % da meta individual.</p>${rk.length ? rk.map((x, i) => `<div class="rk" data-v="${x.i}"><em>${i + 1}</em><b>${x.n}</b><span class="num" style="font-weight:650">${fR(x.real)}</span><span class="pill ${st(x).c}" style="min-width:52px;justify-content:center">${fP(x.pMeta)}</span></div>`).join("") : '<div class="note">Sem lançamento por vendedor neste \u2060mês.</div>'}<div style="margin-top:10px"><button class="btn" data-go="time">Ver o time inteiro</button></div></div></div>
   </div>`, () => { gAcum($("#g1"), m, null); gDia($("#g2"), m, null) }] };
 
   T.ritmo = () => { const m = S.mes, c = calc(m, null); if (S.sim == null || S.simM !== m + MAIN) { S.sim = Math.round(c.ritmo); S.simM = m + MAIN }
@@ -530,9 +573,9 @@ function mapa(el,m){const cur=atual(m),t=time(m).filter(x=>x.meta&&x.dPrev!=null
     const md = c.meta && c.dias.length ? c.meta / c.dias.length : null, mx = Math.max(Math.round(c.nec * 1.6), Math.round(c.ritmo * 1.6), 10), stp = mx > 20000 ? 500 : mx > 2000 ? 50 : mx > 200 ? 5 : 1;
     return [`<div class="grid">${hero(c, "Ritmo da meta · " + nm(), m, null)}
   <div class="two"><div class="c"><h3>Caminho até a meta</h3><p class="d">Onde o time está contra onde deveria estar em cada dia.</p>${legAcum}<div id="g1"></div></div>
-   <div class="c"><h3>Simulador de fechamento</h3><p class="d">Arraste pra ver como o mês fecha fazendo esse valor por dia útil daqui pra frente.</p>
+   <div class="c"><h3>Simulador de fechamento</h3><p class="d">Arraste pra ver como o \u2060mês fecha fazendo esse valor por dia útil daqui pra frente.</p>
     ${c.cur && c.rest ? `<div class="lbl">${nm()} por dia útil</div><div class="big num" id="simV" style="font-size:30px"></div><input type="range" id="sim" min="0" max="${mx}" step="${stp}" value="${S.sim}">
-    <div class="mini num" style="grid-template-columns:1fr 1fr;margin-top:16px"><div><b id="simF"></b><span>fecha o mês em</span></div><div><b id="simP"></b><span>${c.meta ? "da meta" : "sem meta cadastrada"}</span></div></div>` : '<div class="note">Disponível no mês em andamento.</div>'}</div></div>
+    <div class="mini num" style="grid-template-columns:1fr 1fr;margin-top:16px"><div><b id="simF"></b><span>fecha o \u2060mês em</span></div><div><b id="simP"></b><span>${c.meta ? "da meta" : "sem meta cadastrada"}</span></div></div>` : '<div class="note">Disponível no \u2060mês em andamento.</div>'}</div></div>
   <div class="c"><h3>Semana a semana</h3><p class="d">Realizado de cada semana contra o que a meta pedia pros dias úteis dela.</p>
    <div style="overflow:auto"><table class="num"><thead><tr><th>Semana</th><th>Dias</th><th>Realizado</th><th>Meta da semana</th><th>% da meta</th><th>Diferença</th></tr></thead><tbody>
    ${sem.filter((s) => s && s.d.length).map((s, i) => { const mt = md != null ? md * s.d.length : null, p = mt ? (s.r / mt) * 100 : null, ab = c.cur && s.d[0] > D.hoje, and = c.cur && !ab && s.d[s.d.length - 1] >= D.hoje; return `<tr><td>Semana ${i + 1}${and ? ' <span class="pill neu">em andamento</span>' : ""}</td><td>${dd(s.d[0])} a ${dd(s.d[s.d.length - 1])} · ${s.d.length} ${s.d.length > 1 ? "dias úteis" : "dia útil"}</td><td>${ab ? "–" : fR(s.r)}</td><td>${mt != null ? fR(mt) : "–"}</td><td>${ab || p == null ? "–" : `<span class="pill ${p >= 100 ? "good" : p >= 85 ? "warn" : "bad"}">${fP(p)}</span>`}</td><td>${ab || mt == null ? "–" : fR(s.r - mt)}</td></tr>` }).join("")}</tbody></table></div></div>
@@ -544,15 +587,15 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
   t.sort((a,b)=>{const f=ord[S.ord],x=f(a),y=f(b);return x<y?-1:x>y?1:0});
   const top3=[...t].sort((a,b)=>b.real-a.real).slice(0,3).reduce((a,x)=>a+x.real,0),cnt=k=>cm.filter(x=>st(x).c===k).length;
   const th=(k,l)=>`<th data-ord="${k}">${l}${S.ord===k?' ▾':''}</th>`;
-  if(!t.length)return ['<div class="note">Nenhum vendedor com meta ou lançamento neste mês.</div>',null];
+  if(!t.length)return ['<div class="note">Nenhum vendedor com meta ou lançamento neste \u2060mês.</div>',null];
   return [`<div class="grid"><div class="four">
    <div class="c"><span class="lbl">${calc(m,null).cur?'No ritmo':'Bateram a meta'}</span><div class="big num" style="font-size:30px;color:var(--good)">${cnt('good')}<small> de ${cm.length}</small></div></div>
    <div class="c"><span class="lbl">Atenção</span><div class="big num" style="font-size:30px;color:var(--warn)">${cnt('warn')}</div></div>
    <div class="c"><span class="lbl">${calc(m,null).cur?'Abaixo do ritmo':'Não bateram'}</span><div class="big num" style="font-size:30px;color:var(--bad)">${cnt('bad')}</div></div>
    <div class="c"><span class="lbl">Concentração</span><div class="big num" style="font-size:30px">${fP(top3/tot*100)}</div><span class="sm">do resultado vem dos 3 primeiros</span></div></div>
-  <div class="c"><h3>Mapa do time</h3><p class="d">Cada círculo é um vendedor. Pra direita, mais perto da meta. Pra cima, crescendo contra o mês anterior. Passe o mouse ou clique.</p><div id="gm"></div></div>
+  <div class="c"><h3>Mapa do time</h3><p class="d">Cada círculo é um vendedor. Pra direita, mais perto da meta. Pra cima, crescendo contra o \u2060mês anterior. Passe o mouse ou clique.</p><div id="gm"></div></div>
   <div class="c"><h3>Time comercial</h3><p class="d">Clique no cabeçalho pra ordenar e no vendedor pra abrir a ficha. O traço preto na barra é onde ele deveria estar hoje.</p>
-  <div style="overflow:auto"><table class="num tl3"><thead><tr><th>#</th>${th('nome','Vendedor')}<th>Situação</th>${th('real','Realizado')}<th>Meta</th>${th('pmeta','% da meta')}${th('proj','Projeção')}<th>Precisa/dia</th>${th('prev','vs mês ant.')}${th('sem',mon(MAIN)?'Sem faturar':'Sem resultado')}</tr></thead><tbody>
+  <div style="overflow:auto"><table class="num tl3"><thead><tr><th>#</th>${th('nome','Vendedor')}<th>Situação</th>${th('real','Realizado')}<th>Meta</th>${th('pmeta','% da meta')}${th('proj','Projeção')}<th>Precisa/dia</th>${th('prev','vs \u2060mês ant.')}${th('sem',mon(MAIN)?'Sem faturar':'Sem resultado')}</tr></thead><tbody>
   ${t.map((x,i)=>{const s=st(x),e=x.cur&&x.esp?Math.min(100,x.esp/x.meta*100):null;return `<tr class="rw" data-v="${x.i}"><td>${i+1}</td><td style="font-weight:600">${x.n}</td><td>${pill(s)}</td><td>${fR(x.real)}</td><td>${x.meta?fR(x.meta):'–'}</td>
    <td><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end"><div class="bar"><i style="width:${Math.min(100,x.pMeta||0)}%;background:var(--${s.c==='neu'?'serie2':s.c})"></i>${e!=null?`<u style="left:${e}%"></u>`:''}</div><span style="min-width:36px">${fP(x.pMeta)}</span></div></td>
    <td>${x.meta?fP(x.pProj):'–'}</td><td>${x.cur&&x.meta?fR(x.nec):'–'}</td><td>${delta(x.dPrev)}</td><td>${x.sem?x.sem+(x.sem>1?' dias':' dia'):'–'}</td></tr>`}).join('')}</tbody></table></div></div></div>`,()=>mapa($('#gm'),m)]};
@@ -561,10 +604,10 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     const c = calc(m, v), x = D.vend[v], tk = ticket(m, v), t = time(m).sort((a, b) => b.real - a.real), pos = t.findIndex((y) => y.i === v) + 1;
     const med = t.length ? t.reduce((a, y) => a + y.real, 0) / t.length : 0, tkT = ticket(m, null), oc = P.orc ? calc(m, v, P.orc) : null;
     const cob = []; if (c.cur && c.meta && c.pRit != null) { if (c.pRit < 100) cob.push(`Está ${fR(c.esp - c.fech)} abaixo do esperado até hoje. Pra bater a meta precisa de <b>${fR(c.nec)} por dia útil</b>, e vem fazendo ${fR(c.ritmo)}.`); else cob.push(`Está ${fR(c.fech - c.esp)} acima do esperado. Mantendo o ritmo, fecha em <b>${fP(c.pProj)}</b> da meta.`) }
-    if (!c.cur && c.meta) cob.push(`Fechou o mês em <b>${fP(c.pMeta)}</b> da meta (${fR(c.real)} de ${fR(c.meta)}).`);
+    if (!c.cur && c.meta) cob.push(`Fechou o \u2060mês em <b>${fP(c.pMeta)}</b> da meta (${fR(c.real)} de ${fR(c.meta)}).`);
     if (c.sem >= 2) cob.push(`${c.sem} dias úteis seguidos ${semTxt()}${c.ult ? ` (último em ${dd(c.ult)})` : ""}.`);
     if (tk.real && tkT.real) cob.push(`Ticket médio de ${fMoney(tk.real)}, ${tk.real >= tkT.real ? "acima" : "abaixo"} da média do time (${fMoney(tkT.real)}).`);
-    if (c.dPrev != null) cob.push(`Fez ${Math.abs(c.dPrev).toFixed(0)}% ${c.dPrev >= 0 ? "a mais" : "a menos"} que no mesmo período do mês anterior.`);
+    if (c.dPrev != null) cob.push(`Fez ${Math.abs(c.dPrev).toFixed(0)}% ${c.dPrev >= 0 ? "a mais" : "a menos"} que no mesmo período do \u2060mês anterior.`);
     if (oc && oc.fech && c.fech) cob.push(`Converteu ${fP((c.fech / oc.fech) * 100)} do valor orçado em faturamento (${fMoney(oc.fech)} em orçamentos).`);
     const tl = [];
     if (P.vendas) { const nv = calc(m, v, P.vendas); tl.push([kp(P.vendas).n, fN(nv.fech), delta(nv.dPrev)]); tl.push(["Ticket médio", fMoney(tk.real), delta(tk.prev ? ((tk.real - tk.prev) / tk.prev) * 100 : null)]) }
@@ -572,7 +615,7 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     D.kpis.filter((k) => k.k !== MAIN && k.k !== P.vendas && k.k !== P.atend).slice(0, Math.max(0, 3 - tl.length)).forEach((k) => { const y = calc(m, v, k.k); tl.push([k.n, fK(k.k, y.fech), delta(y.dPrev, k.inv)]) });
     tl.push(["Contra a média do time", med ? fP((c.real / med) * 100) : "–", `<span class="sm">média de ${fR(med)} por vendedor</span>`]);
     return [`<div class="crumb"><a data-go="time">Time comercial</a> › ${x.n}</div><div class="grid">
-  <div class="hero">${hero(c, x.n + (pos ? " · " + pos + "º no ranking" : ""), m, v)}<div class="c"><h3>Pontos pra reunião com ${x.n.split(" ")[0]}</h3><p class="d">Gerado a partir dos números do mês.</p><ul class="cob">${cob.map((l) => `<li>${l}</li>`).join("") || "<li>Sem dados suficientes neste mês.</li>"}</ul></div></div>
+  <div class="hero">${hero(c, x.n + (pos ? " · " + pos + "º no ranking" : ""), m, v)}<div class="c"><h3>Pontos pra reunião com ${x.n.split(" ")[0]}</h3><p class="d">Gerado a partir dos números do \u2060mês.</p><ul class="cob">${cob.map((l) => `<li>${l}</li>`).join("") || "<li>Sem dados suficientes neste \u2060mês.</li>"}</ul></div></div>
   <div class="four" style="grid-template-columns:repeat(${tl.length},1fr)">${tl.map((y) => `<div class="c"><span class="lbl">${y[0]}</span><div class="big num" style="font-size:26px">${y[1]}</div>${y[2]}</div>`).join("")}</div>
   <div class="two"><div class="c"><h3>Caminho até a meta individual</h3><p class="d">Realizado acumulado contra a meta dele.</p>${legAcum}<div id="g1"></div></div>${contraTime(m, v)}</div>
   ${decomp(m, v)}
@@ -583,10 +626,10 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     const rows = D.kpis.map((k) => { const x = calc(m, null, k.k); return { k: k.k, n: k.n, main: k.k === MAIN, pr: k.principal, inv: k.inv, v: x.fech, p: x.prev, d: x.dPrev, meta: x.meta, pm: x.pMeta } });
     if (P.vendas) rows.push({ k: "ticket", n: "Ticket médio", v: tk.real, p: tk.prev, d: tk.prev ? ((tk.real - tk.prev) / tk.prev) * 100 : null });
     const sel = !S.kpi || S.kpi === "ticket" || !kp(S.kpi) ? MAIN : S.kpi, sn = kp(sel).n;
-    return [`<div class="grid"><div class="c"><h3>Todos os indicadores</h3><p class="d">Mês até ontem contra o mesmo número de dias úteis do mês anterior. Clique num indicador pra ver o dia a dia.</p>
-  <div style="overflow:auto"><table class="num"><thead><tr><th>Indicador</th><th></th><th>No mês</th><th>Mês anterior, mesmo período</th><th>Variação</th><th>Meta</th><th>% da meta</th><th>Últimos 26 dias úteis</th></tr></thead><tbody>
+    return [`<div class="grid"><div class="c"><h3>Todos os indicadores</h3><p class="d">\u2060Mês até ontem contra o mesmo número de dias úteis do \u2060mês anterior. Clique num indicador pra ver o dia a dia.</p>
+  <div style="overflow:auto"><table class="num"><thead><tr><th>Indicador</th><th></th><th>No \u2060mês</th><th>\u2060Mês anterior, mesmo período</th><th>Variação</th><th>Meta</th><th>% da meta</th><th>Últimos 26 dias úteis</th></tr></thead><tbody>
   ${rows.map((r) => `<tr class="rw" data-kpi="${r.k}" ${r.k === sel ? 'style="background:var(--card2)"' : ""}><td style="font-weight:600">${r.n}</td><td>${r.main ? '<span class="pill neu">meta principal</span>' : r.pr ? '<span class="pill neu">principal</span>' : ""}</td><td>${fK(r.k, r.v)}</td><td>${r.p != null ? fK(r.k, r.p) : "–"}</td><td>${delta(r.d, r.inv)}</td><td>${r.meta ? fK(r.k, r.meta) : "–"}</td><td>${r.meta ? fP(r.pm) : "–"}</td><td style="width:170px">${r.k === "ticket" ? "" : spark(ult30(r.k), 160, 24)}</td></tr>`).join("")}</tbody></table></div></div>
-  <div class="c"><h3>${sn} por dia</h3><p class="d">Dia a dia no mês selecionado.</p><div id="g2"></div></div></div>`,
+  <div class="c"><h3>${sn} por dia</h3><p class="d">Dia a dia no \u2060mês selecionado.</p><div id="g2"></div></div></div>`,
     () => gDia($("#g2"), m, null, sel)] };
 
   T.evol = () => { const f = D.mesesTot[MAIN] || {}, MM = D.metasMes[MAIN] || {}, ma = D.hoje.slice(0, 7), ms = Object.keys(f).filter((x) => x <= ma).sort(), n = P.vendas ? D.mesesTot[P.vendas] || {} : null, c = calc(ma, null);
@@ -636,23 +679,23 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     const dm = D.dias[MAIN] || {}, dq = D.dias[P.orc] || {};
     const wk = (mm) => semanasDe(mm).map((w) => { const ds = w.filter((d) => !atual(mm) || d < D.hoje), F = ds.reduce((s, d) => s + (dm[d] || 0), 0), O = ds.reduce((s, d) => s + (dq[d] || 0), 0); return ds.length && O ? (F / O) * 100 : null });
     const w1 = wk(m), w0 = prevM(m) >= D.mesMin ? wk(prevM(m)) : [], top = t[0];
-    const tl = [tileC("Conversão em valor", fP(cv), cvP != null ? `<span class="dl ${cv >= cvP ? "good" : "bad"}">${cv >= cvP ? "▲" : "▼"} ${fd1(Math.abs(cv - cvP))} pontos</span> vs mês anterior` : "de " + no.toLowerCase() + " vira " + nm().toLowerCase()),
-      tileC(nm() + " por atendimento", fR(pa), paP ? delta((pa / paP - 1) * 100) + " vs mês anterior" : "")];
+    const tl = [tileC("Conversão em valor", fP(cv), cvP != null ? `<span class="dl ${cv >= cvP ? "good" : "bad"}">${cv >= cvP ? "▲" : "▼"} ${fd1(Math.abs(cv - cvP))} pontos</span> vs \u2060mês anterior` : "de " + no.toLowerCase() + " vira " + nm().toLowerCase()),
+      tileC(nm() + " por atendimento", fR(pa), paP ? delta((pa / paP - 1) * 100) + " vs \u2060mês anterior" : "")];
     if (n) tl.push(tileC(kp(P.vendas).n + " por atendimento", a.fech ? fd1(n.fech / a.fech) : "–", fN(n.fech) + " em " + fN(a.fech) + " atendimentos"));
     tl.push(tileC("Dinheiro na mesa", fMoney(nc), "orçado que não virou venda" + (P.pnf ? " nem pedido" : "")));
     return [`<div class="grid">
   <div class="four">${tl.join("")}</div>
-  <div class="c"><h3>Do atendimento ao dinheiro</h3><p class="d">Cada etapa do caminho e a taxa de passagem de uma pra outra. A variação é contra o mesmo período do mês anterior.</p>
+  <div class="c"><h3>Do atendimento ao dinheiro</h3><p class="d">Cada etapa do caminho e a taxa de passagem de uma pra outra. A variação é contra o mesmo período do \u2060mês anterior.</p>
    <div class="flow">${et.map((e, i) => `${i ? `<div class="fa"><span>${e[3]}</span><i></i></div>` : ""}<div class="fx"><span class="lbl">${e[0]}</span><b class="num">${e[1]}</b>${e[2] != null ? delta(e[2]) : i === 3 ? '<span class="dl neu">já descontado</span>' : delta(null)}</div>`).join("")}</div></div>
   <div class="two" style="grid-template-columns:1fr 1fr">
    <div class="c"><h3>Pra onde foi o valor orçado</h3><p class="d">Tudo que foi orçado no período, dividido pelo que aconteceu com ele.</p>
     <div class="stk">${seg.map((x) => `<i style="width:${(x[1] / tot) * 100}%;background:${x[2]}"></i>`).join("")}</div>
     ${seg.map((x) => `<div class="lg"><i style="background:${x[2]}"></i><span>${x[0]}</span><b class="num">${fMoney(x[1])}</b><em class="num">${fP((x[1] / tot) * 100)}</em></div>`).join("")}
     <div class="note" style="margin-top:12px;color:var(--ink)">Cada ponto de conversão a mais vale <b>${fMoney(o.fech / 100)}</b> no período. ${top && top.nc ? `O maior valor parado está com <b>${top.n}</b>: ${fMoney(top.nc)} orçados sem virar venda.` : ""}</div></div>
-   <div class="c"><h3>Conversão por semana</h3><p class="d">Quanto do valor orçado em cada semana virou ${nm().toLowerCase()}.</p><div class="leg"><span><i class="sq" style="background:var(--serie)"></i>${mesLbl(m)}</span><span><i style="border-color:var(--mut);border-top-style:dashed"></i>Mês anterior</span></div><div id="g1"></div></div></div>
+   <div class="c"><h3>Conversão por semana</h3><p class="d">Quanto do valor orçado em cada semana virou ${nm().toLowerCase()}.</p><div class="leg"><span><i class="sq" style="background:var(--serie)"></i>${mesLbl(m)}</span><span><i style="border-color:var(--mut);border-top-style:dashed"></i>\u2060Mês anterior</span></div><div id="g1"></div></div></div>
   <div class="c"><h3>Conversão por vendedor</h3><p class="d">Ordenado por valor parado. O traço preto na barra é a conversão do time. Clique pra abrir a ficha.</p><div style="overflow:auto"><table class="num"><thead><tr><th>#</th><th>Vendedor</th><th>Atendimentos</th><th>Orçado</th><th>Realizado</th><th>Conversão</th><th></th><th>Por atendimento</th><th>Valor parado</th></tr></thead><tbody>
-   ${t.map((x, i) => `<tr class="rw" data-v="${x.i}"><td>${i + 1}</td><td style="font-weight:600">${x.n}</td><td>${fN(x.A)}</td><td>${fMoney(x.O)}</td><td>${fR(x.F)}</td><td>${x.cv != null ? fP(x.cv) : "–"}</td><td><div class="bar"><i style="width:${Math.min(100, x.cv || 0)}%;background:var(--${x.cv == null ? "serie2" : x.cv >= cv ? "good" : x.cv >= cv * 0.8 ? "warn" : "bad"})"></i><u style="left:${Math.min(100, cv)}%"></u></div></td><td>${x.pa != null ? fR(x.pa) : "–"}</td><td style="font-weight:650">${fMoney(x.nc)}</td></tr>`).join("") || '<tr><td colspan="9" style="text-align:left">Sem lançamento por vendedor neste mês.</td></tr>'}</tbody></table></div></div>
-  </div>`, () => chart($("#g1"), { labels: w1.map((_, i) => "Semana " + (i + 1)), bars: w1, lines: w0.length ? [{ v: w1.map((_, i) => w0[i] ?? null), c: css("--mut"), dash: true }] : [], fmt: (v) => Math.round(v) + "%", h: 230, tipf: (i) => `<b>Semana ${i + 1}</b><br>${mesLbl(m)}: ${w1[i] != null ? fP(w1[i]) : "sem dado"}<br>Mês anterior: ${w0[i] != null ? fP(w0[i]) : "sem dado"}` })] };
+   ${t.map((x, i) => `<tr class="rw" data-v="${x.i}"><td>${i + 1}</td><td style="font-weight:600">${x.n}</td><td>${fN(x.A)}</td><td>${fMoney(x.O)}</td><td>${fR(x.F)}</td><td>${x.cv != null ? fP(x.cv) : "–"}</td><td><div class="bar"><i style="width:${Math.min(100, x.cv || 0)}%;background:var(--${x.cv == null ? "serie2" : x.cv >= cv ? "good" : x.cv >= cv * 0.8 ? "warn" : "bad"})"></i><u style="left:${Math.min(100, cv)}%"></u></div></td><td>${x.pa != null ? fR(x.pa) : "–"}</td><td style="font-weight:650">${fMoney(x.nc)}</td></tr>`).join("") || '<tr><td colspan="9" style="text-align:left">Sem lançamento por vendedor neste \u2060mês.</td></tr>'}</tbody></table></div></div>
+  </div>`, () => chart($("#g1"), { labels: w1.map((_, i) => "Semana " + (i + 1)), bars: w1, lines: w0.length ? [{ v: w1.map((_, i) => w0[i] ?? null), c: css("--mut"), dash: true }] : [], fmt: (v) => Math.round(v) + "%", h: 230, tipf: (i) => `<b>Semana ${i + 1}</b><br>${mesLbl(m)}: ${w1[i] != null ? fP(w1[i]) : "sem dado"}<br>\u2060Mês anterior: ${w0[i] != null ? fP(w0[i]) : "sem dado"}` })] };
 
 
   T.lanc = () => { const m = S.mes, cur = atual(m), c = calc(m, null), ds = c.eixo, ks = D.kpis.map((k) => k.k), L = (i, d) => ks.some((k) => spv(k, i, d) != null), fatd = (i, d) => spv(MAIN, i, d) || 0, ut = new Set(c.dias);
@@ -666,64 +709,80 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
     const ult = []; for (const d of [...ds].reverse()) { if (cur && d > D.hoje) continue; vs.filter((x) => L(x.i, d)).sort((x, y) => fatd(y.i, d) - fatd(x.i, d)).forEach((x) => ult.push([d, x])); if (ult.length >= 10) break }
     const ox = D.kpis.filter((k) => k.k !== MAIN).slice(0, 4);
     return [`<div class="grid">
-  <div class="four">${tileC(hjUtil ? "Lançaram hoje" : "Vendedores no mês", hjUtil ? `${lh}<small> de ${cob.length}</small>` : vs.length, hjUtil ? (cob.length - lh ? `${cob.length - lh} ainda não lançaram` : "todo mundo lançou") : "com lançamento ou ativos")}
-   ${tileC("Preenchimento do mês", obr.length ? fP((1 - tf / tc) * 100) : "–", "dos dias úteis fechados têm lançamento")}
+  <div class="four">${tileC(hjUtil ? "Lançaram hoje" : "Vendedores no \u2060mês", hjUtil ? `${lh}<small> de ${cob.length}</small>` : vs.length, hjUtil ? (cob.length - lh ? `${cob.length - lh} ainda não lançaram` : "todo mundo lançou") : "com lançamento ou ativos")}
+   ${tileC("Preenchimento do \u2060mês", obr.length ? fP((1 - tf / tc) * 100) : "–", "dos dias úteis fechados têm lançamento")}
    ${tileC("Dias sem lançamento", tf, "somando o time, só dias úteis")}
    ${tileC("Com pendência", cob.filter((x) => x.p.length).length, "faltou lançar nos últimos 5 dias úteis")}</div>
-  <div class="c"><h3>Mapa de lançamentos do mês</h3><p class="d">Cada quadrado é um dia de um vendedor. Quanto mais forte o azul, maior o resultado do dia pra ele. Passe o mouse.</p>
+  <div class="c"><h3>Mapa de lançamentos do \u2060mês</h3><p class="d">Cada quadrado é um dia de um vendedor. Quanto mais forte o azul, maior o resultado do dia pra ele. Passe o mouse.</p>
     <div class="leg"><span><i class="sq" style="background:var(--serie)"></i>Lançou</span><span><i class="sq" style="background:var(--badbg);outline:1px solid var(--bad)"></i>Sem lançamento</span><span><i class="sq" style="outline:1.5px dashed var(--warn)"></i>Falta lançar hoje</span><span><i class="sq" style="background:var(--card2);outline:1px solid var(--line)"></i>Dia não útil ou que ainda não chegou</span></div>
     <div style="overflow:auto"><div class="hm" id="hm" style="grid-template-columns:150px repeat(${ds.length},minmax(15px,1fr)) 40px"><span></span>${ds.map((d) => `<span class="hd num">${d.slice(8)}</span>`).join("")}<span class="hd">Falta</span>
      ${vs.map((x) => `<span class="hn" data-v="${x.i}">${x.n}</span>${ds.map((d) => cell(x, d)).join("")}<span class="hd num" style="font-weight:700;color:var(--${x.falt.length ? "bad" : "mut"})">${x.falt.length || "–"}</span>`).join("")}</div></div></div>
   <div class="two" style="grid-template-columns:1fr 1.6fr;align-items:start">
    <div class="c"><h3>Pendências</h3><p class="d">Quem precisa ser lembrado de lançar.</p>${pend.length ? pend.slice(0, 10).map((x) => `<div class="pd"><div><b data-v="${x.i}" style="cursor:pointer">${x.n}</b><span>${[hjUtil && !x.hoje ? "hoje" : null, ...x.p.map(dd)].filter(Boolean).join(", ")}</span></div></div>`).join("") : '<div class="note">Ninguém com pendência.</div>'}${opts.onLancar ? '<div style="margin-top:12px"><button class="btn pri" data-acao="lancar">Lançar vendas</button></div>' : ""}</div>
    <div class="c"><h3>Últimos lançamentos</h3><p class="d">Os mais recentes, do maior pro menor em cada dia.</p><div style="overflow:auto"><table class="num"><thead><tr><th>Dia</th><th>Vendedor</th><th>${nm()}</th>${ox.map((k) => `<th>${k.n}</th>`).join("")}</tr></thead><tbody>
-    ${ult.slice(0, 10).map(([d, x]) => `<tr><td>${dd(d)}</td><td style="font-weight:600">${x.n}</td><td>${fRf(fatd(x.i, d))}</td>${ox.map((k) => `<td>${spv(k.k, x.i, d) != null ? fK(k.k, spv(k.k, x.i, d)) : "–"}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="9" style="text-align:left">Sem lançamento neste mês.</td></tr>'}</tbody></table></div></div></div>
+    ${ult.slice(0, 10).map(([d, x]) => `<tr><td>${dd(d)}</td><td style="font-weight:600">${x.n}</td><td>${fRf(fatd(x.i, d))}</td>${ox.map((k) => `<td>${spv(k.k, x.i, d) != null ? fK(k.k, spv(k.k, x.i, d)) : "–"}</td>`).join("")}</tr>`).join("") || '<tr><td colspan="9" style="text-align:left">Sem lançamento neste \u2060mês.</td></tr>'}</tbody></table></div></div></div>
   </div>`, () => { const h = $("#hm"); h.onmousemove = (e) => { const q = e.target.closest(".hc"); q ? showTip(e, q.dataset.t) : hideTip() }; h.onmouseleave = hideTip }] };
 
   T.gv = () => { const m = S.mes, c = calc(m, null), cur = c.cur, t = time(m).sort((x, y) => y.real - x.real), mx = Math.max(...t.map((x) => x.real), 1), o = D.sp[MAIN] || {}, dm = D.dias[MAIN] || {};
     const hj = cur ? t.map((x) => ({ n: x.n, h: (o[x.i] || {})[D.hoje] || 0 })).filter((x) => x.h).sort((x, y) => y.h - x.h) : [], th = cur ? dm[D.hoje] || 0 : 0;
-    const bd = Object.keys(dm).filter((d) => d.startsWith(m)).sort((x, y) => dm[y] - dm[x]).slice(0, 6);
+    const bd = Object.keys(dm).filter(den(m)).sort((x, y) => dm[y] - dm[x]).slice(0, 6);
     const pc = Math.min(100, c.pMeta || 0), C = 2 * Math.PI * 42;
     return [`<div class="grid"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="fs">Abrir em tela cheia</button><span class="sm">É a tela pra deixar na TV do time. Em tela cheia ela ocupa o monitor inteiro.</span></div>
   <div class="tv" id="tv"><div class="tvw">
-   <div class="tvh"><div><b>${D.empresa.toUpperCase()}</b><span>${mesLbl(m)}${cur ? " · " + c.rest + (c.rest === 1 ? " dia útil pela frente" : " dias úteis pela frente") : " · mês fechado"}</span></div><div class="tck num" id="ck"></div></div>
+   <div class="tvh"><div><b>${D.empresa.toUpperCase()}</b><span>${mesLbl(m)}${cur ? " · " + c.rest + (c.rest === 1 ? " dia útil pela frente" : " dias úteis pela frente") : " · \u2060mês fechado"}</span></div><div class="tck num" id="ck"></div></div>
    <div class="tvb">
     <div class="tv1"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="9"/><circle cx="50" cy="50" r="42" fill="none" stroke="#7CC4FF" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * pc) / 100} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="52" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">${c.meta ? fP(c.pMeta) : "–"}</text><text x="50" y="63" text-anchor="middle" font-size="5.5" letter-spacing="1" fill="rgba(255,255,255,.7)">DA META</text></svg>
      <div class="tvn num">${fR(c.real)}</div><div class="tvs num">${c.meta ? "de " + fR(c.meta) : nm()}</div>
      <div class="tvk num">${c.meta ? `<div><b>${fR(Math.max(0, c.meta - c.real))}</b><span>faltam</span></div>` : ""}<div><b>${cur && c.meta ? fR(c.nec) : fR(c.ritmo)}</b><span>${cur && c.meta ? "por dia pra bater" : "média por dia útil"}</span></div></div></div>
-    <div class="tv2"><h4>Ranking do mês</h4>${t.slice(0, 8).map((x, i) => `<div class="tvr"><em class="${i < 3 ? "p" + (i + 1) : ""}">${i + 1}</em><span>${x.n}</span><div><i style="width:${(x.real / mx) * 100}%"></i></div><b class="num">${fR(x.real)}</b><u class="num">${x.meta ? fP(x.pMeta) : ""}</u></div>`).join("") || '<div class="tvs">Sem lançamento por vendedor.</div>'}</div>
+    <div class="tv2"><h4>Ranking do \u2060mês</h4>${t.slice(0, 8).map((x, i) => `<div class="tvr"><em class="${i < 3 ? "p" + (i + 1) : ""}">${i + 1}</em><span>${x.n}</span><div><i style="width:${(x.real / mx) * 100}%"></i></div><b class="num">${fR(x.real)}</b><u class="num">${x.meta ? fP(x.pMeta) : ""}</u></div>`).join("") || '<div class="tvs">Sem lançamento por vendedor.</div>'}</div>
     <div class="tv3"><h4>${cur ? "Hoje" : "Melhores dias"}</h4>${cur ? `<div class="tvn num" style="font-size:2.6em">${fR(th)}</div>${c.meta ? `<div class="tvs num">o dia pede ${fR(c.nec)}</div><div class="tvp"><i style="width:${Math.min(100, c.nec ? (th / c.nec) * 100 : 0)}%"></i></div>` : '<div style="height:1em"></div>'}${hj.slice(0, 6).map((x) => `<div class="tvl"><span>${x.n}</span><b class="num">${fR(x.h)}</b></div>`).join("")}` : bd.map((d) => `<div class="tvl"><span>${WD[dow(d)]}, ${dd(d)}</span><b class="num">${fR(dm[d])}</b></div>`).join("")}</div></div>
-   <div class="tvf">${cur && hj[0] ? `Destaque de hoje: <b>${hj[0].n}</b> com ${fR(hj[0].h)}` : t[0] ? `Melhor do mês: <b>${t[0].n}</b> com ${fR(t[0].real)}` : ""}</div></div></div></div>`,
+   <div class="tvf">${cur && hj[0] ? `Destaque de hoje: <b>${hj[0].n}</b> com ${fR(hj[0].h)}` : t[0] ? `Melhor do \u2060mês: <b>${t[0].n}</b> com ${fR(t[0].real)}` : ""}</div></div></div></div>`,
     () => { clearInterval(relogio); const tk = () => { const e = $("#ck"); if (!e) { clearInterval(relogio); return } e.textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) }; tk(); relogio = setInterval(tk, 15000);
       $("#fs").onclick = () => { const e = $("#tv"); e.requestFullscreen && e.requestFullscreen() } }] };
 
   let relogio: any = null;
   const TIT = { visao: "Visão geral", ritmo: "Ritmo da meta", time: "Time comercial", ficha: "Ficha do vendedor", indic: "Indicadores", evol: "Evolução", padroes: "Padrões de venda", funil: "Funil e conversão", lanc: "Lançamentos", gv: "Gestão à vista" };
-  function topo() { const c = calc(S.mes, null), cur = c.cur;
+  function popPer() { const p = per(S.mes), mn = D.mesNav + "-01", de = p.ini < mn ? mn : p.ini > D.hoje ? D.hoje : p.ini, ate = p.fim > D.hoje ? D.hoje : p.fim;
+    return `<div class="perpop"><div class="perl">Atalhos</div><div class="pero">${PRE().map((x) => `<button data-per="${x[1]}" class="${x[1] === S.mes ? "on" : ""}">${x[0]}</button>`).join("")}</div><div class="perl">Entre datas</div><div class="perd"><label>De<input type="date" id="pde" min="${mn}" max="${D.hoje}" value="${de}"></label><label>Até<input type="date" id="pate" min="${mn}" max="${D.hoje}" value="${ate}"></label></div><button class="perap" data-acao="peraplicar">Aplicar</button><div class="perm" id="perm"></div></div>` }
+  function topo() { const c = calc(S.mes, null), cur = c.cur, ep = ehPer(S.mes), hist = S.tela === "evol" || S.tela === "padroes";
     const mains = D.mains.length > 1 ? `<div class="seg" title="Qual meta principal guia o painel">${D.mains.map((k) => `<button class="${k === MAIN ? "on" : ""}" data-main="${k}">${kp(k).n}</button>`).join("")}</div>` : "";
-    return `<div class="top"><div><h1>${TIT[S.tela]}</h1><div class="sub">${D.empresa} · ${mesLbl(S.mes)}${cur ? " · dados até " + dd(D.hoje) + ", " + c.pass.length + " de " + c.dias.length + " dias úteis fechados" : " · mês fechado"}</div></div><div class="sp"></div>${mains}
-    <div class="mesnav"><button data-mes="-1" ${S.mes <= D.mesNav ? "disabled" : ""}>‹</button><b>${mesLbl(S.mes)}</b><button data-mes="1" ${cur ? "disabled" : ""}>›</button></div>${opts.onLancar ? '<button class="btn pri" data-acao="lancar">Lançar vendas</button>' : ""}</div>` }
+    const sub = hist && ep ? " · esta tela usa o histórico inteiro, o período não se aplica" : ep ? (cur ? " · dados até " + dd(D.hoje) + ", contando hoje · " + c.pass.length + " de " + c.dias.length + (c.dias.length === 1 ? " dia útil" : " dias úteis") : " · período fechado · " + c.dias.length + (c.dias.length === 1 ? " dia útil" : " dias úteis")) : cur ? " · dados até " + dd(D.hoje) + ", " + c.pass.length + " de " + c.dias.length + " dias úteis fechados" : " · mês fechado";
+    return `<div class="top"><div><h1>${TIT[S.tela]}</h1><div class="sub">${D.empresa} · ${mesLbl(S.mes)}${sub}</div></div><div class="sp"></div>${mains}
+    <div class="perw"><div class="mesnav"><button data-mes="-1" title="Período anterior" ${okPer(navPer(S.mes, -1)) ? "" : "disabled"}>‹</button><button class="perbt" data-acao="per" title="Escolher o período"><b>${mesLbl(S.mes)}</b><i>▾</i></button><button data-mes="1" title="Próximo período" ${!cur && okPer(navPer(S.mes, 1)) ? "" : "disabled"}>›</button></div>${S.perAb ? popPer() : ""}</div>${opts.onLancar ? '<button class="btn pri" data-acao="lancar">Lançar vendas</button>' : ""}</div>` }
+  const pintaTopo = () => { $("#topo").innerHTML = tx(topo()) };
+  const aplicarPer = () => { const a = ($("#pde") || {}).value, b = ($("#pate") || {}).value, msg = $("#perm"), avisa = (t) => { if (msg) msg.textContent = t };
+    if (!a || !b) return avisa("Escolha as duas datas.");
+    let i = a <= b ? a : b, f = a <= b ? b : a; const mn = D.mesNav + "-01"; if (i < mn) i = mn; if (f > D.hoje) f = D.hoje; if (i > f) return avisa("Período fora dos dados disponíveis.");
+    const mm = i.slice(0, 7), m = i === mm + "-01" && f === per(mm).fim ? mm : mkPer(i, f); // mês cheio vira a visão de mês
+    if (!okPer(m)) return avisa("Período fora dos dados disponíveis.");
+    S.mes = m; S.perAb = false; S.sim = null; render() };
   function render() { CC.clear(); tema(); papeis(); erro = null;
     if (!T[S.tela] || (S.tela === "funil" && !temFunil())) S.tela = "visao";
     let html, after;
     try { [html, after] = T[S.tela]() } catch (e) { console.error("[kpis2] tela", S.tela, e); erro = e; html = '<div class="note">Não consegui montar esta tela com os dados desta empresa. Use a versão clássica enquanto isso é corrigido.</div>'; after = null }
-    $("#topo").innerHTML = topo(); $("#tela").innerHTML = html;
+    if (ehPer(S.mes) && !okPer(S.mes)) S.mes = D.hoje.slice(0, 7);
+    pintaTopo(); $("#tela").innerHTML = tx(html);
     try { after && after() } catch (e) { console.error("[kpis2] gráficos", S.tela, e); erro = e }
     opts.onTela && opts.onTela(S.tela === "ficha" ? "time" : S.tela, { alertas: alertas(D.hoje.slice(0, 7)).filter((a) => a.g !== "good").length, funil: temFunil(), mes: S.mes, main: MAIN }) }
-  const clique = (e) => { const q = (s) => e.target.closest(s), g = q("[data-go]"), v = q("[data-v]"), k = q("[data-kpi]"), o = q("[data-ord]"), mn = q("[data-main]"), ms = q("[data-mes]"), ac = q("[data-acao]");
-    if (ac) { if (ac.dataset.acao === "lancar" && opts.onLancar) opts.onLancar(); return }
+  const clique = (e) => { const q = (s) => e.target.closest(s), g = q("[data-go]"), v = q("[data-v]"), k = q("[data-kpi]"), o = q("[data-ord]"), mn = q("[data-main]"), ms = q("[data-mes]"), ac = q("[data-acao]"), pr = q("[data-per]"), noPop = q(".perpop");
+    if (S.perAb && !noPop && !(ac && ac.dataset.acao === "per")) { S.perAb = false; pintaTopo() }
+    if (pr) { if (okPer(pr.dataset.per)) { S.mes = pr.dataset.per; S.perAb = false; S.sim = null; render() } return }
+    if (ac) { const qual = ac.dataset.acao; if (qual === "lancar" && opts.onLancar) opts.onLancar(); else if (qual === "per") { S.perAb = !S.perAb; pintaTopo() } else if (qual === "peraplicar") aplicarPer(); return }
+    if (noPop) return;
     if (mn) { MAIN = mn.dataset.main; S.kpi = null; S.sim = null; render(); return }
-    if (ms) { if (ms.disabled) return; S.mes = ms.dataset.mes === "-1" ? prevM(S.mes) : nextM(S.mes); render(); return }
+    if (ms) { if (ms.disabled) return; const nv = navPer(S.mes, ms.dataset.mes === "-1" ? -1 : 1); if (okPer(nv)) { S.mes = nv; S.sim = null; render() } return }
     if (o) { S.ord = o.dataset.ord; render(); return }
     if (v) { S.vend = +v.dataset.v; S.tela = "ficha"; render(); subir(); return }
     if (k) { S.kpi = k.dataset.kpi; S.tela = "indic"; render(); subir(); return }
     if (g) { S.tela = g.dataset.go; render(); subir() } };
   const subir = () => { try { const r = root.getBoundingClientRect(); if (r.top < 0) root.scrollIntoView({ block: "start" }) } catch (e) { /* sem rolagem */ } };
   root.addEventListener("click", clique);
+  const cliqueFora = (e) => { if (S.perAb && !root.contains(e.target)) { S.perAb = false; pintaTopo() } };
+  document.addEventListener("mousedown", cliqueFora);
   let rz: any, larg = root.clientWidth;
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { if (Math.abs(root.clientWidth - larg) < 8) return; larg = root.clientWidth; clearTimeout(rz); rz = setTimeout(render, 150) }) : null;
   ro && ro.observe(root);
   render();
-  return { ir(t) { if (T[t]) { S.tela = t; render() } }, ficha(i) { if (D.vend[i]) { S.vend = i; S.tela = "ficha"; render() } }, definir(o) { if (o.mes && o.mes >= D.mesNav && o.mes <= D.hoje.slice(0, 7)) S.mes = o.mes; if (o.main && D.mains.includes(o.main)) MAIN = o.main; render() }, estado: () => ({ tela: S.tela, mes: S.mes, main: MAIN }), erro: () => erro, telas: () => Object.keys(T), render,
-    destruir() { clearInterval(relogio); clearTimeout(rz); ro && ro.disconnect(); root.removeEventListener("click", clique); root.innerHTML = "" } };
+  return { ir(t) { if (T[t]) { S.tela = t; render() } }, ficha(i) { if (D.vend[i]) { S.vend = i; S.tela = "ficha"; render() } }, definir(o) { if (o.mes && okPer(o.mes)) S.mes = o.mes; if (o.main && D.mains.includes(o.main)) MAIN = o.main; render() }, estado: () => ({ tela: S.tela, mes: S.mes, main: MAIN }), erro: () => erro, telas: () => Object.keys(T), render,
+    destruir() { clearInterval(relogio); clearTimeout(rz); ro && ro.disconnect(); root.removeEventListener("click", clique); document.removeEventListener("mousedown", cliqueFora); root.innerHTML = "" } };
 }
