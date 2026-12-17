@@ -30,6 +30,11 @@ async function chamar(body: Record<string, unknown>) {
   return data;
 }
 
+const semAcento = (t: string, minusculo = true) => {
+  const limpo = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  return minusculo ? limpo.toLowerCase() : limpo;
+};
+
 export function ProjectAirysPanel({ companyId }: { companyId: string }) {
   const [conversas, setConversas] = useState<Conversa[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -107,15 +112,23 @@ export function ProjectAirysPanel({ companyId }: { companyId: string }) {
     }
   };
 
-  const vendedoras = useMemo(
-    () => [...new Set(conversas.map((c) => c.vendedora).filter(Boolean))] as string[],
-    [conversas],
-  );
+  // O Airys pode ter a mesma pessoa cadastrada com e sem acento (Évelin / Evelin).
+  const vendedoras = useMemo(() => {
+    const porChave = new Map<string, string>();
+    for (const c of conversas) {
+      if (!c.vendedora) continue;
+      const chave = semAcento(c.vendedora);
+      const atual = porChave.get(chave);
+      // fica com a grafia acentuada
+      if (!atual || (atual === semAcento(atual, false) && c.vendedora !== semAcento(c.vendedora, false))) porChave.set(chave, c.vendedora);
+    }
+    return [...porChave.values()];
+  }, [conversas]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return conversas
-      .filter((c) => !vendedora || c.vendedora === vendedora)
+      .filter((c) => !vendedora || semAcento(c.vendedora || "") === semAcento(vendedora))
       .filter((c) => !termo || c.nome.toLowerCase().includes(termo) || (c.telefone || "").includes(termo))
       .filter((c) => filtro === "todas" || (filtro === "quentes" ? c.lead?.nivel === "quente" : !!c.esperando_desde))
       .sort((a, b) => filtro === "quentes"
