@@ -126,6 +126,7 @@ export function NfConciliacao({
   const [recebimentos, setRecebimentos] = useState<Recebimento[]>([]);
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [confirmaLote, setConfirmaLote] = useState(false);
   const pedido = useRef(0);
   const arquivo = useRef<HTMLInputElement>(null);
   const alvoUpload = useRef<Pagamento | null>(null);
@@ -255,6 +256,7 @@ export function NfConciliacao({
 
   useEffect(() => { carregar(); }, [carregar, versao]);
   useEffect(() => { setFiltro("todos"); setBusca(""); }, [visao]);
+  useEffect(() => { setConfirmaLote(false); }, [busca, filtro, mes, criterio, visao]);
 
   // ── recebimentos: vincular nota já emitida ──
   const vincular = async (r: Recebimento) => {
@@ -311,6 +313,25 @@ export function NfConciliacao({
     setPagamentos((l) => l.map((x) => (x.id === p.id ? { ...x, dispensada: v } : x)));
   };
 
+  // Em lote: o que a busca trouxe e está sem NF vira "não precisa" (taxas do Asaas, folha, imposto).
+  const dispensarLote = async (ids: string[]) => {
+    setOcupado("lote");
+    try {
+      for (let i = 0; i < ids.length; i += 150) {
+        const { error } = await (supabase as any).from("financial_payables")
+          .update({ nf_dispensada: true }).in("id", ids.slice(i, i + 150)).is("nf_path", null);
+        if (error) throw error;
+      }
+      toast.success(`${ids.length} pagamento${ids.length === 1 ? "" : "s"} marcado${ids.length === 1 ? "" : "s"} como "não precisa de NF"`);
+    } catch (e: any) {
+      toast.error("Não consegui marcar todos: " + (e?.message || "erro"));
+    } finally {
+      setOcupado(null);
+      setConfirmaLote(false);
+      carregar();
+    }
+  };
+
   // ── resumo e filtro ──
   const ehReceb = visao === "recebimentos";
   const estado = (x: any): Filtro => {
@@ -339,6 +360,7 @@ export function NfConciliacao({
     ...(ehReceb ? [] : [{ id: "dispensa" as Filtro, nome: "Não precisa de NF", cor: "text-muted-foreground" }]),
   ];
   const ehMesAtual = mes >= mesAtual();
+  const idsLote = !ehReceb && busca.trim() ? (lista as Pagamento[]).filter((p) => !p.nfPath && !p.dispensada).map((p) => p.id) : [];
 
   return (
     <div className="space-y-4">
@@ -397,6 +419,27 @@ export function NfConciliacao({
         ))}
       </div>
 
+      {idsLote.length > 1 && (
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground">
+            A busca trouxe <b className="text-foreground">{idsLote.length} pagamentos sem NF</b>. Se nenhum deles tem nota (taxa, folha, imposto), marque todos de uma vez.
+          </span>
+          {confirmaLote ? (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Marcar os {idsLote.length}?</span>
+              <Button variant="outline" size="sm" className="h-8" disabled={ocupado === "lote"} onClick={() => setConfirmaLote(false)}>Não</Button>
+              <Button size="sm" className="h-8" disabled={ocupado === "lote"} onClick={() => dispensarLote(idsLote)}>
+                {ocupado === "lote" && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />} Sim, marcar
+              </Button>
+            </span>
+          ) : (
+            <Button variant="outline" size="sm" className="h-8 shrink-0" onClick={() => setConfirmaLote(true)}>
+              <Ban className="mr-1 h-3.5 w-3.5" /> Marcar os {idsLote.length} como "não precisa"
+            </Button>
+          )}
+        </div>
+      )}
+
       {erro && (
         <div className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           Não consegui carregar. {erro}
@@ -415,7 +458,7 @@ export function NfConciliacao({
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
-          <div className="hidden grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_minmax(250px,auto)] gap-3 border-b px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
+          <div className="hidden grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_300px] gap-3 border-b px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground lg:grid">
             <span>{criterio === "pago" ? (ehReceb ? "Recebido" : "Pago") : "Vence"}</span>
             <span>{ehReceb ? "Cliente" : "Fornecedor"}</span>
             <span>Descrição</span>
@@ -424,7 +467,7 @@ export function NfConciliacao({
           </div>
           {ehReceb
             ? (lista as Recebimento[]).map((r) => (
-              <div key={r.chave} className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 lg:grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_minmax(250px,auto)] lg:items-center">
+              <div key={r.chave} className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 lg:grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_300px] lg:items-center">
                 <div className="text-sm tabular-nums text-muted-foreground">
                   {dataBr(criterio === "pago" ? r.pagoEm : r.vencimento)}
                   {criterio === "vencimento" && (
@@ -479,7 +522,7 @@ export function NfConciliacao({
               </div>
             ))
             : (lista as Pagamento[]).map((p) => (
-              <div key={p.id} className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 lg:grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_minmax(250px,auto)] lg:items-center">
+              <div key={p.id} className="grid grid-cols-1 gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 lg:grid-cols-[84px_minmax(0,1.5fr)_minmax(0,1.6fr)_110px_300px] lg:items-center">
                 <div className="text-sm tabular-nums text-muted-foreground">
                   {dataBr(criterio === "pago" ? p.pagoEm : p.vencimento)}
                   {criterio === "vencimento" && (
