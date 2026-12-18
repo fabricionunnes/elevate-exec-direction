@@ -28,6 +28,7 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const ASAAS_KEY = Deno.env.get("ASAAS_API_KEY") || "";
 const ASAAS_BASE = "https://api.asaas.com/v3";
 const ASAAS_BANK_ID = "6e9a3135-5826-4633-adf1-a63ef5b70e96"; // financial_banks: Asaas
+const CARTAO_BANK_ID = "44e15dac-b6d1-49f2-a1cd-319ae7d62062"; // financial_banks: Cartão de crédito Asaas
 const AVISO_FALLBACK = "5531989840003";
 // Conciliação é assunto do Financeiro: o aviso sai pela instância do setor,
 // não pela pessoal do Fabrício.
@@ -73,8 +74,24 @@ const FEE_TYPES = new Set([
   "PAYMENT_SMS_NOTIFICATION_FEE",
   "INVOICE_FEE",
   "PHONE_CALL_NOTIFICATION_FEE",
-  "INSTANT_TEXT_MESSAGE_FEE"
+  "INSTANT_TEXT_MESSAGE_FEE",
+  "PAYMENT_DUNNING_REQUEST_FEE"
 ]);
+// Tipo de taxa que o Asaas criar amanhã também é taxa: toda SAÍDA cujo tipo termina
+// em _FEE vira despesa de taxa, sem esperar alguém cadastrar o nome aqui (18/12/2026:
+// a taxa de negativação caía na fila "pra classificar" toda vez).
+const ehTaxa = (e) => FEE_TYPES.has(String(e.entry_type)) || (e.kind === "debit" && /_FEE$/.test(String(e.entry_type || "")));
+// Cartão Asaas de limite garantido: depósito de limite, resgate de limite e débito da
+// fatura são o dinheiro mudando de lugar entre a conta Asaas e a conta "Cartão de
+// crédito Asaas" do Nexus (as compras do cartão são baixadas nessa conta). Decisão do
+// Fabrício em 18/12/2026: vira transferência sozinha, com os dois lados lançados.
+const CARTAO_ROTULO = {
+  ASAAS_CARD_SECURED_CREDIT_LIMIT_DEPOSIT: "depósito de limite garantido",
+  ASAAS_CARD_SECURED_CREDIT_LIMIT_WITHDRAWAL: "resgate de limite garantido",
+  ASAAS_CARD_BILL_PAYMENT: "pagamento da fatura do cartão",
+};
+const ehCartao = (e) => !!CARTAO_ROTULO[String(e.entry_type)] || /^ASAAS_CARD_SECURED_CREDIT_LIMIT/.test(String(e.entry_type || ""));
+const rotuloCartao = (e) => CARTAO_ROTULO[String(e.entry_type)] || "limite garantido do cartão";
 // Nome legível pro lançamento no razão quando o extrato não casa com título.
 const ROTULO = {
   PAYMENT_RECEIVED: "Recebimento Asaas sem título",
@@ -97,10 +114,13 @@ const rotulo = (e) => ROTULO[String(e.entry_type)] || e.description || e.entry_t
 // existe um lançamento manual do mesmo tipo e valor perto da data, o dinheiro
 // já está no razão — a conciliação NÃO repete (foi isso que dobrou 4,2 mil em
 // 02/09 e 987 em 03/09).
-async function jaLancadoManual(supabase, bankId, tipo, valorCents, dia) {
+async function jaLancadoManual(supabase, bankId, tipo, valorCents, dia, soTipoRef = null) {
   const ini = new Date(new Date(dia + "T12:00:00Z").getTime() - 3 * 86400000).toISOString();
   const fim = new Date(new Date(dia + "T12:00:00Z").getTime() + 4 * 86400000).toISOString();
-  const { data } = await supabase.from("financial_bank_transactions").select("id").eq("bank_id", bankId).eq("type", tipo).eq("amount_cents", valorCents).neq("reference_type", "statement_entry").gte("created_at", ini).lte("created_at", fim).limit(1);
+  let q = supabase.from("financial_bank_transactions").select("id").eq("bank_id", bankId).eq("type", tipo).eq("amount_cents", valorCents).neq("reference_type", "statement_entry").gte("created_at", ini).lte("created_at", fim);
+  // cartão: só uma TRANSFERÊNCIA manual conta (uma conta paga do mesmo valor não é o depósito de limite)
+  if (soTipoRef) q = q.eq("reference_type", soTipoRef);
+  const { data } = await q.limit(1);
   return !!(data && data.length);
 }
 // Pix de saída pra um fornecedor que JÁ tem pagamento manual perto da data, mas com
@@ -166,6 +186,117 @@ async function lancarNoRazao(supabase, e, tipo, descricao, refType, refId, dryRu
     p_amount: tipo === "credit" ? valor : -valor
   });
   return true;
+}
+// Lado do cartão de uma transferência conta Asaas ↔ cartão. Uma vez só por lançamento
+// do extrato (reference_id = id do lançamento) e só se a conta do cartão existir ativa.
+async function lancarLadoCartao(supabase, e, dryRun) {
+  if (dryRun) return false;
+  const { data: bk } = await supabase.from("financial_banks").select("id, is_active").eq("id", CARTAO_BANK_ID).maybeSingle();
+  if (!bk || bk.is_active === false) return false;
+  const { data: dup } = await supabase.from("financial_bank_transactions").select("id").eq("bank_id", CARTAO_BANK_ID).eq("reference_type", "transfer").eq("reference_id", e.id).limit(1);
+  if (dup?.length) return false;
+  const valor = Math.abs(e.amount_cents);
+  // saiu da conta Asaas → entrou no cartão; entrou na conta Asaas → saiu do cartão
+  const tipo = e.kind === "credit" ? "debit" : "credit";
+  const { error } = await supabase.from("financial_bank_transactions").insert({
+    bank_id: CARTAO_BANK_ID,
+    type: tipo,
+    amount_cents: valor,
+    description: `${tipo === "credit" ? "Transferência de Asaas" : "Transferência para Asaas"} (${rotuloCartao(e)})`,
+    reference_type: "transfer",
+    reference_id: e.id
+  });
+  if (error) return false;
+  await supabase.rpc("increment_bank_balance", { p_bank_id: CARTAO_BANK_ID, p_amount: tipo === "credit" ? valor : -valor });
+  return true;
+}
+// "Cobrança recebida - fatura nr. 998254485 ACEVIC" → { nr: "998254485", nome: "ACEVIC" }
+function pagadorDoExtrato(e) {
+  const m = String(e.description || "").match(/fatura nr\.\s*(\d+)\s+(.+)$/i);
+  return m ? { nr: m[1], nome: m[2].trim() } : { nr: null, nome: "" };
+}
+const GENERICAS = new Set(["ltda", "eireli", "epp", "mei", "comercio", "servicos", "servico", "empresa", "brasil", "grupo", "mensalidade", "recebimento", "consultoria", "fatura", "asaas", "entrada", "parcela", "para", "dos", "das"]);
+function nomeParecido(pagador, titulo) {
+  const a = tokensNome(pagador).filter((t) => t.length >= 4 && !GENERICAS.has(t));
+  const b = new Set(tokensNome(titulo));
+  return a.some((t) => b.has(t));
+}
+// O time baixou o título na mão (fatura ou conta a receber) e o extrato ficou sem saber
+// de quem era: 30 dos 110 recebimentos "sem título" de jul a dez/2026 eram isso. Acha a
+// baixa manual do mesmo valor perto da data. Só liga com UM candidato livre e, quando o
+// nome do pagador não aparece no título (cobrança paga por terceiro), só se nenhum outro
+// recebimento do extrato puder ser a mesma baixa.
+async function baixaManualDoTitulo(supabase, e, soPorNome = false) {
+  const bruto = Math.abs(e.amount_cents);
+  const meio = new Date(e.entry_date + "T12:00:00Z").getTime();
+  const ini = new Date(meio - 3 * 86400000).toISOString();
+  const fim = new Date(meio + 4 * 86400000).toISOString();
+  const { data: txs } = await supabase.from("financial_bank_transactions").select("id, amount_cents, reference_type, reference_id, description, created_at").eq("bank_id", e.bank_id).eq("type", "credit").in("reference_type", ["invoice", "receivable"]).in("amount_cents", [bruto, bruto - 199, bruto - 398]).gte("created_at", ini).lte("created_at", fim);
+  const cand = (txs || []).filter((t) => t.reference_id);
+  if (!cand.length) return null;
+  const { data: ligados } = await supabase.from("financial_statement_entries").select("match_id").eq("status", "matched").in("match_id", cand.map((t) => t.reference_id));
+  const usados = new Set((ligados || []).map((l) => l.match_id));
+  const livres = cand.filter((t) => !usados.has(t.reference_id));
+  if (livres.length !== 1) return null;
+  const t = livres[0];
+  if (nomeParecido(pagadorDoExtrato(e).nome, t.description)) return { tx: t, porNome: true };
+  if (soPorNome) return null;
+  const dia = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const feito = new Date(t.created_at).getTime();
+  const v = Number(t.amount_cents);
+  const { data: outros } = await supabase.from("financial_statement_entries").select("id").eq("bank_id", e.bank_id).eq("kind", "credit").in("status", ["pending", "review"]).neq("id", e.id).in("amount_cents", [v, v + 199, v + 398]).gte("entry_date", dia(feito - 4 * 86400000)).lte("entry_date", dia(feito + 3 * 86400000)).limit(1);
+  return outros?.length ? null : { tx: t, porNome: false };
+}
+// "O dinheiro já está no razão?" pra um recebimento. Um crédito do mesmo valor perto da
+// data só conta se ainda não for de OUTRO lançamento do extrato: antes, a mensalidade de
+// R$ 1.000 de um cliente fazia a de R$ 1.000 de outro parecer "já lançada", o dinheiro
+// não entrava e a diferença aparecia depois como resíduo.
+async function creditoManualLivre(supabase, e) {
+  const bruto = Math.abs(e.amount_cents);
+  const meio = new Date(e.entry_date + "T12:00:00Z").getTime();
+  const { data: txs } = await supabase.from("financial_bank_transactions").select("id, reference_id").eq("bank_id", e.bank_id).eq("type", "credit").in("amount_cents", [bruto, bruto - 199, bruto - 398]).neq("reference_type", "statement_entry").gte("created_at", new Date(meio - 3 * 86400000).toISOString()).lte("created_at", new Date(meio + 4 * 86400000).toISOString());
+  const lista = txs || [];
+  if (!lista.length) return false;
+  const ids = lista.map((t) => t.reference_id).filter(Boolean);
+  let usados = new Set();
+  if (ids.length) {
+    const { data } = await supabase.from("financial_statement_entries").select("match_id").eq("status", "matched").neq("id", e.id).in("match_id", ids);
+    usados = new Set((data || []).map((l) => l.match_id));
+  }
+  return lista.some((t) => !t.reference_id || !usados.has(t.reference_id));
+}
+// Cliente pagou por uma cobrança do Asaas que o Nexus não conhece (parcela recriada,
+// cobrança feita direto no Asaas — caso ACEVIC, 14/12/2026). Descobre de quem é pelo
+// CPF/CNPJ do cliente no Asaas e procura a fatura em aberto dessa empresa com o mesmo
+// valor e vencimento perto. Só devolve fatura com candidato ÚNICO.
+const soDigitos = (s) => String(s || "").replace(/\D/g, "");
+let empresasCache = null;
+async function faturaPeloCliente(supabase, e) {
+  if (!e.provider_payment_id) return null;
+  let cli = null;
+  try {
+    const pay = await asaasGet(`/payments/${e.provider_payment_id}`);
+    if (!pay?.customer) return null;
+    cli = await asaasGet(`/customers/${pay.customer}`);
+  } catch {
+    return null;
+  }
+  const doc = soDigitos(cli?.cpfCnpj);
+  if (doc.length < 11) return null;
+  if (!empresasCache) {
+    empresasCache = [];
+    for (let de = 0; de < 5000; de += 1000) {
+      const { data } = await supabase.from("onboarding_companies").select("id, name, cnpj, owner_cpf").range(de, de + 999);
+      empresasCache.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+  }
+  const emps = empresasCache.filter((c) => soDigitos(c.cnpj) === doc || soDigitos(c.owner_cpf) === doc);
+  if (!emps.length) return null;
+  const valor = Math.abs(e.amount_cents);
+  const { data: invs } = await supabase.from("company_invoices").select("id, company_id, description, amount_cents, total_with_fees_cents, due_date, status, pagarme_charge_id").in("company_id", emps.map((c) => c.id)).in("status", ["pending", "overdue"]);
+  const perto = (invs || []).filter((i) => (Number(i.amount_cents) === valor || Number(i.total_with_fees_cents) === valor) && i.due_date && dayDiff(i.due_date, e.entry_date) <= 20);
+  return { empresa: emps[0].name, fatura: perto.length === 1 ? perto[0] : null, candidatas: perto.length };
 }
 async function asaasGet(path) {
   const r = await fetch(`${ASAAS_BASE}${path}`, {
@@ -271,16 +402,46 @@ Deno.serve(async (req)=>{
     const { data: pendentes } = await supabase.from("financial_statement_entries").select("*").eq("provider", "asaas").eq("status", "pending").order("entry_date", {
       ascending: false
     }).limit(500);
-    let autoMatched = 0, needsReview = 0, feeCount = 0, transferCount = 0, invoiceCount = 0, semTitulo = 0;
+    let autoMatched = 0, needsReview = 0, feeCount = 0, transferCount = 0, invoiceCount = 0, semTitulo = 0, cartaoCount = 0, ligadosBaixaManual = 0;
+    const cobrancasSobrando = []; // fatura baixada por outra cobrança: a original segue aberta no Asaas
     const correcoes = [];       // pagamentos manuais ajustados pro valor real do Pix
     const ambiguos = [];        // Pix com mais de um pagamento manual candidato: lançado avulso, avisa
     const txCorrigidas = new Set();
     const revisar = [];
     const conciliados = [];
+    // 2.0) Antes de tudo: recebimento cujo título já foi baixado na mão e o nome do pagador
+    // confere. Fecha esses primeiro pra que a baixa de um cliente não seja confundida com
+    // o recebimento de outro do mesmo valor nas regras seguintes (a ordem não pode mandar).
+    const jaLigados = new Set();
+    for (const e of pendentes || []) {
+      if (e.kind !== "credit" || String(e.entry_type) !== "PAYMENT_RECEIVED") continue;
+      if (e.provider_payment_id) {
+        const { data: r1 } = await supabase.from("financial_receivables").select("id").eq("asaas_payment_id", e.provider_payment_id).limit(1);
+        const { data: r2 } = r1?.length ? { data: r1 } : await supabase.from("company_invoices").select("id").eq("pagarme_charge_id", e.provider_payment_id).limit(1);
+        if (r2?.length) continue; // tem título pelo id do Asaas: a regra exata cuida
+      }
+      const achou = await baixaManualDoTitulo(supabase, e, true);
+      if (!achou) continue;
+      if (!dryRun) {
+        await supabase.from("financial_statement_entries").update({
+          status: "matched",
+          match_kind: achou.tx.reference_type,
+          match_id: achou.tx.reference_id,
+          match_confidence: "high",
+          match_reason: `título já baixado manualmente (${String(achou.tx.description || "").slice(0, 120)}): mesmo valor e data próxima, nome do pagador confere`,
+          auto_settled: false,
+          ledger_posted: true,
+          updated_at: new Date().toISOString()
+        }).eq("id", e.id);
+      }
+      jaLigados.add(e.id);
+      ligadosBaixaManual++;
+    }
     for (const e of pendentes || []){
+      if (jaLigados.has(e.id)) continue;
       let patch = null;
       // 2a) taxa/custo do Asaas — explica o saldo, não é baixa de título
-      if (FEE_TYPES.has(String(e.entry_type))) {
+      if (ehTaxa(e)) {
         let feeId = null;
         // recebimento desta cobrança baixado na mão pelo líquido (bruto − taxa)?
         let taxaJaDescontada = false;
@@ -326,6 +487,26 @@ Deno.serve(async (req)=>{
           };
           feeCount++;
         }
+      }
+      // 2a1) cartão Asaas: transferência entre a conta Asaas e a conta do cartão
+      if (!patch && ehCartao(e)) {
+        const tipo = e.kind === "credit" ? "credit" : "debit";
+        const manual = await jaLancadoManual(supabase, e.bank_id, tipo, Math.abs(e.amount_cents), e.entry_date, "transfer");
+        let lancou = false;
+        if (!manual) {
+          lancou = await lancarNoRazao(supabase, e, tipo, `${tipo === "debit" ? "Transferência para Cartão de crédito Asaas" : "Transferência de Cartão de crédito Asaas"} (${rotuloCartao(e)})`, "statement_entry", e.id, dryRun);
+          if (lancou) await lancarLadoCartao(supabase, e, dryRun);
+        }
+        patch = {
+          status: "matched",
+          match_kind: "transfer",
+          match_confidence: "exact",
+          match_reason: manual ? `cartão Asaas (${rotuloCartao(e)}): transferência já lançada manualmente no razão` : `cartão Asaas (${rotuloCartao(e)}): transferência entre a conta Asaas e a conta do cartão, lançada nos dois lados`,
+          auto_settled: false,
+          ledger_posted: true
+        };
+        transferCount++;
+        cartaoCount++;
       }
       // 2a2) transferência/antecipação: identifica e tira do meio do caminho
       // Pix Automático (débito recorrente autorizado: Starlink, Ebanx, Allugator...) é conta
@@ -426,6 +607,52 @@ Deno.serve(async (req)=>{
           }
         }
       }
+      // 2b3) crédito: o título já foi baixado na mão — só liga o extrato a ele
+      if (!patch && e.kind === "credit" && String(e.entry_type) === "PAYMENT_RECEIVED") {
+        const achou = await baixaManualDoTitulo(supabase, e);
+        if (achou) {
+          patch = {
+            status: "matched",
+            match_kind: achou.tx.reference_type,
+            match_id: achou.tx.reference_id,
+            match_confidence: "high",
+            match_reason: `título já baixado manualmente (${String(achou.tx.description || "").slice(0, 120)}): mesmo valor e data próxima${achou.porNome ? ", nome do pagador confere" : ", único recebimento possível"}`,
+            auto_settled: false,
+            ledger_posted: true
+          };
+          ligadosBaixaManual++;
+        }
+      }
+      // 2b4) crédito: cobrança que o Nexus não conhece — fatura em aberto do mesmo cliente (CPF/CNPJ)
+      let clienteIdentificado = "";
+      if (!patch && e.kind === "credit" && String(e.entry_type) === "PAYMENT_RECEIVED" && !dryRun) {
+        const jaManual = await creditoManualLivre(supabase, e);
+        const achou = jaManual ? null : await faturaPeloCliente(supabase, e);
+        if (achou?.empresa) clienteIdentificado = achou.empresa;
+        if (achou?.fatura) {
+          const inv = achou.fatura;
+          await supabase.from("company_invoices").update({
+            status: "paid",
+            paid_at: new Date(`${e.entry_date}T12:00:00Z`).toISOString(),
+            paid_amount_cents: e.amount_cents,
+            updated_at: new Date().toISOString()
+          }).eq("id", inv.id);
+          await lancarNoRazao(supabase, e, "credit", `Recebimento: ${inv.description || achou.empresa}`.trim(), "invoice", inv.id, dryRun);
+          patch = {
+            status: "matched",
+            match_kind: "invoice",
+            match_id: inv.id,
+            match_confidence: "high",
+            match_reason: `fatura em aberto do mesmo cliente (${achou.empresa}, CPF/CNPJ confere), mesmo valor e vencimento próximo — paga por outra cobrança do Asaas (${e.provider_payment_id})`,
+            auto_settled: true,
+            ledger_posted: true
+          };
+          autoMatched++;
+          invoiceCount++;
+          conciliados.push(`+${brl(e.amount_cents)} ${inv.description || achou.empresa}`.trim());
+          if (inv.pagarme_charge_id && inv.pagarme_charge_id !== e.provider_payment_id) cobrancasSobrando.push(`${achou.empresa}: ${inv.description || ""} (${brl(e.amount_cents)})`.trim());
+        }
+      }
       // 2c) crédito sem id: valor idêntico + data perto + candidato ÚNICO
       if (!patch && e.kind === "credit") {
         const { data: cands } = await supabase.from("financial_receivables").select("id, description, due_date, amount, status").neq("status", "paid").eq("amount", e.amount_cents / 100);
@@ -454,16 +681,21 @@ Deno.serve(async (req)=>{
           conciliados.push(`+${brl(e.amount_cents)} ${c.description || ""}`.trim());
         } else {
           const bruto = Math.abs(e.amount_cents);
-          const jaNoRazao = await jaLancadoManual(supabase, e.bank_id, "credit", bruto, e.entry_date) || await jaLancadoManual(supabase, e.bank_id, "credit", bruto - 199, e.entry_date) || await jaLancadoManual(supabase, e.bank_id, "credit", bruto - 398, e.entry_date);
+          const jaNoRazao = await creditoManualLivre(supabase, e);
           // Não achou título — mas o dinheiro ENTROU na conta. Lança no razão
           // agora e deixa na fila só a classificação. Era isso que fazia a fila
           // virar diferença de saldo.
-          const lancou = jaNoRazao ? false : await lancarNoRazao(supabase, e, "credit", `${rotulo(e)}${e.description ? ` — ${e.description}` : ""}`, "statement_entry", e.id, dryRun);
+          const quem = pagadorDoExtrato(e);
+          const nomeCli = clienteIdentificado || quem.nome;
+          const descSemTitulo = String(e.entry_type) === "PAYMENT_RECEIVED" && nomeCli
+            ? `Recebimento: ${nomeCli} (sem fatura no Nexus${quem.nr ? `, cobrança Asaas nr. ${quem.nr}` : ""})`
+            : `${rotulo(e)}${e.description ? ` — ${e.description}` : ""}`;
+          const lancou = jaNoRazao ? false : await lancarNoRazao(supabase, e, "credit", descSemTitulo, "statement_entry", e.id, dryRun);
           patch = {
             status: "review",
             match_confidence: "none",
             ledger_posted: jaNoRazao || lancou,
-            match_reason: (perto.length === 0 ? "nenhum recebível em aberto com esse valor/vencimento" : `${perto.length} recebíveis possíveis — precisa escolher`) + (jaNoRazao ? " · dinheiro já lançado manualmente no razão (só classificar)" : lancou ? " · dinheiro já entrou no razão pelo extrato (falta só dizer de qual título é)" : "")
+            match_reason: (clienteIdentificado ? `cliente identificado pelo CPF/CNPJ: ${clienteIdentificado} · ` : "") + (perto.length === 0 ? "nenhum recebível em aberto com esse valor/vencimento" : `${perto.length} recebíveis possíveis — precisa escolher`) + (jaNoRazao ? " · dinheiro já lançado manualmente no razão (só classificar)" : lancou ? " · dinheiro já entrou no razão pelo extrato (falta só dizer de qual título é)" : "")
           };
           needsReview++;
           if (lancou) semTitulo++;
@@ -651,7 +883,7 @@ Deno.serve(async (req)=>{
     };
     if (!dryRun) {
       const semSecret = contas.filter((c)=>c.erro);
-      const houveNovidade = imported > 0 || autoMatched > 0 || needsReview > 0 || filaQuitada > 0 || residuo != null || semSecret.length > 0 || correcoes.length > 0 || ambiguos.length > 0;
+      const houveNovidade = imported > 0 || ligadosBaixaManual > 0 || autoMatched > 0 || needsReview > 0 || filaQuitada > 0 || residuo != null || semSecret.length > 0 || correcoes.length > 0 || ambiguos.length > 0;
       if (houveNovidade) {
         const linhas = [
           "🏦 *Conciliação bancária — Asaas*",
@@ -659,7 +891,9 @@ Deno.serve(async (req)=>{
           `📥 Lançamentos novos no extrato: ${imported}`,
           `✅ Conciliados automaticamente: ${autoMatched}`,
           feeCount ? `🧾 Taxas do Asaas identificadas: ${feeCount}` : "",
-          transferCount ? `🔁 Transferências/antecipações: ${transferCount}` : "",
+          transferCount ? `🔁 Transferências/antecipações: ${transferCount}${cartaoCount ? ` (${cartaoCount} do cartão Asaas)` : ""}` : "",
+          ligadosBaixaManual ? `🔗 Recebimentos ligados a título já baixado na mão: ${ligadosBaixaManual}` : "",
+          ...cobrancasSobrando.map((c)=>`⚠️ ${c}: fatura baixada por outra cobrança. A cobrança original continua aberta no Asaas, cancele pra não cobrar de novo.`),
           semTitulo ? `💰 Lançados no razão sem título casado: ${semTitulo}` : "",
           ...correcoes.map((c)=>`✏️ Pagamento corrigido pelo Pix real: ${c.fornecedor}, ${c.conta}. Estava ${brl(c.de_cents)}, o Pix foi ${brl(c.para_cents)}. Confira se a conta ficou com o restante pendente.`),
           ...ambiguos.map((a)=>`⚠️ Pix de ${brl(a.valor_cents)} para ${a.favorecido}: ${a.candidatos} pagamentos manuais possíveis com outro valor. Lancei o Pix avulso, confira se não duplicou.`),
@@ -705,6 +939,9 @@ Deno.serve(async (req)=>{
       needs_review: needsReview,
       taxas: feeCount,
       transferencias: transferCount,
+      cartao: cartaoCount,
+      ligados_baixa_manual: ligadosBaixaManual,
+      cobrancas_sobrando: cobrancasSobrando,
       faturas: invoiceCount,
       sem_titulo_lancados: semTitulo,
       pagamentos_corrigidos: correcoes,
