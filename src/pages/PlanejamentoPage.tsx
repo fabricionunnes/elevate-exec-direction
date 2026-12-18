@@ -144,6 +144,7 @@ export default function PlanejamentoPage() {
       const base = linhas.map((l) => ({
         ano: novo, grupo: l.grupo, linha: l.linha, fonte: l.fonte, unidade: l.unidade,
         ordem: l.ordem, acumulacao: l.acumulacao, valores: Array(12).fill(0), observacao: l.observacao,
+        sob_fonte: l.sob_fonte ?? null, venda: l.venda ?? false,
       }));
       const { error: e2 } = await (supabase as any).from("planejamento_linhas").insert(base);
       if (e2) toast.error("Ano criado, mas as linhas não copiaram: " + e2.message);
