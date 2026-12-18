@@ -2,7 +2,7 @@
 // para enxergar tendência; esta tela serve para a outra pergunta, que é "como
 // foi este mês", e por isso troca colunas de mês por colunas de comparação:
 // planejado, realizado, diferença e quanto do plano saiu.
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { brl, fp, num } from "@/components/painel-controle/fmt";
 import { GRUPOS, type Linha, type Realizado } from "./tipos";
 import { planejadoDe, realizadoDa, receitaPlanejadaMes } from "./Grade";
@@ -87,7 +87,7 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
               // em custo, gastar menos que o plano é bom: o sinal da cor inverte
               const bom = (v: number) => (g.sinal === -1 ? -v : v) >= 0;
               return (
-                <tbody key={g.k}>
+                <Fragment key={g.k}>
                   <tr className="gr"><td className="nome" colSpan={5}>{g.nome}</td></tr>
                   {doGrupo.map((x) => (
                     <tr key={x.l.id}>
@@ -117,7 +117,7 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                     </td>
                     <td className="tot"><b>{tr == null || !tp ? <span className="nd">-</span> : fp(tr / tp)}</b></td>
                   </tr>
-                </tbody>
+                </Fragment>
               );
             })}
           </tbody>
