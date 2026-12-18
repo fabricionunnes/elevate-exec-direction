@@ -43,6 +43,24 @@ export function realizadoDa(l: Linha, rz: Realizado): (number | null)[] {
   });
 }
 
+/** Quantidades penduradas em uma receita: vendas novas e quantos estão pagando. */
+export const filhasDe = (l: Linha, linhas: Linha[]) =>
+  l.grupo === "receita" && l.fonte
+    ? linhas.filter((x) => x.sob_fonte === l.fonte).sort((a, b) => Number(!!b.venda) - Number(!!a.venda) || a.ordem - b.ordem)
+    : [];
+
+/** Já aparece abaixo de uma receita, então não se repete em Indicadores. */
+export const ehFilha = (l: Linha, linhas: Linha[]) =>
+  !!l.sob_fonte && linhas.some((x) => x.grupo === "receita" && x.fonte === l.sob_fonte);
+
+/** O plano guarda fração de venda (6,15). Na tela é gente, então arredonda pelo
+    acumulado: os meses somam exatamente o total do ano. */
+export function inteiros(v: number[], acumulacao: "soma" | "ultimo"): number[] {
+  if (acumulacao === "ultimo") return v.map((x) => Math.round(x));
+  let ac = 0;
+  return v.map((x) => { const antes = Math.round(ac); ac += x; return Math.round(ac) - antes; });
+}
+
 const fmtPor = (u: Unidade) => (v: number | null) =>
   v == null ? "-" : u === "brl" ? brl(v) : u === "pct" ? `${num(v)}%` : num(v, 0);
 
@@ -64,7 +82,7 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
 }) {
   const porGrupo = useMemo(() => GRUPOS.map((g) => ({
     ...g,
-    itens: linhas.filter((l) => l.grupo === g.k).sort((a, b) => a.ordem - b.ordem || a.linha.localeCompare(b.linha)),
+    itens: linhas.filter((l) => l.grupo === g.k && !ehFilha(l, linhas)).sort((a, b) => a.ordem - b.ordem || a.linha.localeCompare(b.linha)),
   })).filter((g) => g.itens.length > 0), [linhas]);
 
   // subtotal de um grupo, mês a mês
@@ -121,6 +139,35 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
     );
   };
 
+  // quantidade logo abaixo da receita a que pertence
+  const linhaQtd = (l: Linha) => {
+    const p = inteiros(planDe(l), l.acumulacao);
+    const r = rzDe(l);
+    const temR = mostraRz && l.fonte != null;
+    if (!mostraPlan && !temR) return null;
+    return (
+      <tr key={l.id} className="qtd">
+        <td className="nome">
+          <button type="button" className="lk" onClick={() => onDetalhe(l)} title={l.observacao ?? undefined}>{l.linha}</button>
+        </td>
+        {visiveis(mesInicial).map((i) => (editando ? celula(l, i) : (
+          <td key={i} className={anoCorrente && i === mesAtual ? "hoje" : undefined}>
+            {mostraPlan && num(p[i], 0)}
+            {temR && <span className="pl-rz">{num(r[i], 0)}</span>}
+          </td>
+        )))}
+        <td className="tot">
+          {mostraPlan && num(totalAno(p, l.acumulacao), 0)}
+          {temR && <span className="pl-rz">{num(totalAno(r, l.acumulacao), 0)}</span>}
+        </td>
+      </tr>
+    );
+  };
+
+  // todas as vendas novas do mês, de todos os produtos
+  const vendas = linhas.filter((l) => l.venda && ehFilha(l, linhas)).map((l) => inteiros(planDe(l), "soma"));
+  const vendasMes = Array.from({ length: 12 }, (_, i) => vendas.reduce((a, v) => a + v[i], 0));
+
   const linhaSoma = (nome: string, plan: (number | null)[], rz: (number | null)[], u: Unidade, cls: string) => {
     const fmt = fmtCurto(u);
     const fmtT = fmtPor(u);
@@ -162,7 +209,8 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
               {g.itens.map((l) => {
                 const fmtT = fmtPor(l.unidade);
                 return (
-                  <tr key={l.id}>
+                  <Fragment key={l.id}>
+                  <tr>
                     <td className="nome">
                       <button type="button" className="lk" onClick={() => onDetalhe(l)} title={l.observacao ?? undefined}>
                         {l.linha}
@@ -177,6 +225,8 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
                       {mostraRz && <span className="pl-rz">{fmtT(totalAno(rzDe(l), l.acumulacao))}</span>}
                     </td>
                   </tr>
+                  {filhasDe(l, linhas).map(linhaQtd)}
+                  </Fragment>
                 );
               })}
               {g.k !== "indicador" && g.k !== "distribuicao" && linhaSoma(
@@ -185,6 +235,15 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
                 totalGrupo(g.itens, rzDe),
                 "brl",
                 "som",
+              )}
+              {g.k === "receita" && mostraPlan && vendas.length > 0 && (
+                <tr className="qtd tv">
+                  <td className="nome">Total de vendas novas no mês</td>
+                  {visiveis(mesInicial).map((i) => (
+                    <td key={i} className={anoCorrente && i === mesAtual ? "hoje" : undefined}>{num(vendasMes[i], 0)}</td>
+                  ))}
+                  <td className="tot">{num(soma(vendasMes), 0)}</td>
+                </tr>
               )}
             </Fragment>
           ))}

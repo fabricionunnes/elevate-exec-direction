@@ -18,6 +18,10 @@ export type Linha = {
   /** 12 posições, janeiro a dezembro */
   valores: number[];
   observacao: string | null;
+  /** quantidade que aparece logo abaixo da receita com esta fonte, e não em Indicadores */
+  sob_fonte?: string | null;
+  /** quantidade que é venda nova: entra no total de vendas do mês */
+  venda?: boolean;
 };
 
 export type Ano = {
