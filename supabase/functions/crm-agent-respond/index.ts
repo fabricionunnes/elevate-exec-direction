@@ -23,8 +23,48 @@ const GEMINI_RESERVA_KEY = Deno.env.get("GEMINI_API_KEY");
 // 01/12/2026: o Google tirou o gemini-2.5-flash de contas novas (404) e indicou o gemini-3.8-flash.
 const GEMINI_MODELO = Deno.env.get("GEMINI_AGENT_MODEL") || "gemini-3.8-flash";
 const GEMINI_MODELO_LEVE = Deno.env.get("GEMINI_AGENT_MODEL_LEVE") || "gemini-3.8-flash";
+// Plano gratuito do Gemini: 20 chamadas por dia. Follow-up e toque NÃO gastam essa cota (ver SEGUNDO_PLANO).
+// Se um dia o Gemini virar plano pago, GEMINI_PAGO=true libera ele pra tudo.
+const GEMINI_GRATIS = Deno.env.get("GEMINI_PAGO") !== "true";
+const SEGUNDO_PLANO = "x-unv-segundo-plano";
 const _fetchOriginal = globalThis.fetch.bind(globalThis);
 let anthropicForaAte = 0;
+// ASSINATURA DO GEMINI (18/12/2026): quando o Gemini chama uma ferramenta (consultar agenda, agendar), a resposta
+// traz uma assinatura junto da chamada e ela tem que voltar igual na pergunta seguinte. A tradução pro formato da
+// Anthropic perdia esse campo e o segundo passo morria com 400 "Function call is missing a thought_signature":
+// o lead pedia horário e ficava sem resposta. Guarda a chamada como veio (pelo id) e devolve do mesmo jeito.
+const geminiChamadas = new Map(); // id (40 caracteres) -> { tc: chamada como veio, extraMsg: campo extra da mensagem }
+const GEMINI_SEM_ASSINATURA = "skip_thought_signature_validator"; // valor que o Google aceita quando a chamada não veio do Gemini
+function geminiGuardarChamadas(bruto) {
+  try {
+    const msg = bruto?.choices?.[0]?.message;
+    const tcs = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
+    if (!tcs.length) return;
+    // só os nomes dos campos, pra conferir no log onde a assinatura veio
+    console.log("[reserva-ia] Gemini chamou ferramenta; campos:", Object.keys(tcs[0] || {}).join(","), "| extra:", JSON.stringify(Object.keys(tcs[0]?.extra_content?.google || tcs[0]?.extra_content || {})), "| mensagem:", Object.keys(msg || {}).join(","));
+    for (const tc of tcs){
+      if (!tc?.id) continue;
+      geminiChamadas.set(String(tc.id).slice(0, 40), { tc, extraMsg: msg?.extra_content ?? null });
+    }
+    while (geminiChamadas.size > 300) geminiChamadas.delete(geminiChamadas.keys().next().value);
+  } catch (_e) { /* guardar a assinatura nunca atrapalha a resposta */ }
+}
+function geminiDevolverAssinaturas(req) {
+  for (const m of Array.isArray(req?.messages) ? req.messages : []){
+    if (m?.role !== "assistant" || !Array.isArray(m.tool_calls) || !m.tool_calls.length) continue;
+    let algumaGuardada = false;
+    m.tool_calls = m.tool_calls.map((c)=>{
+      const g = geminiChamadas.get(String(c.id));
+      if (!g) return c;
+      algumaGuardada = true;
+      if (g.extraMsg && m.extra_content === undefined) m.extra_content = g.extraMsg;
+      return { ...c, ...g.tc, id: c.id };
+    });
+    // chamada que não nasceu no Gemini (veio da Anthropic ou da OpenAI no mesmo atendimento): só a primeira precisa
+    if (!algumaGuardada) m.tool_calls[0] = { ...m.tool_calls[0], extra_content: { google: { thought_signature: GEMINI_SEM_ASSINATURA } } };
+  }
+  return req;
+}
 function reservaDeveAssumir(status, txt) {
   if ([401, 402, 403, 429, 500, 502, 503, 504, 529].includes(status)) return true;
   return status === 400 && /credit balance|billing|purchase credits|quota|spend limit/i.test(String(txt || ""));
@@ -150,6 +190,7 @@ async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
     if (nome === "Gemini") {
       req.reasoning_effort = "low";
       req.max_tokens = Math.min((req.max_tokens || 1024) + 2048, 32000);
+      geminiDevolverAssinaturas(req);
     }
     const r = await _fetchOriginal(url, {
       method: "POST",
@@ -162,7 +203,9 @@ async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
       console.error(`[reserva-ia] ${nome} recusou`, r.status, nome === "Gemini" ? txt.replace(/\s+/g, " ").slice(0, 1500) : txt.slice(0, 300));
       return null;
     }
-    const conv = openAIParaAnthropic(JSON.parse(txt), req.model);
+    const bruto = JSON.parse(txt);
+    if (nome === "Gemini") geminiGuardarChamadas(bruto);
+    const conv = openAIParaAnthropic(bruto, req.model);
     conv._provedor = nome.toLowerCase();
     console.log(`[reserva-ia] respondido pela ${nome}`, req.model, conv.stop_reason);
     return new Response(JSON.stringify(conv), { status: 200, headers: { "content-type": "application/json" } });
@@ -172,9 +215,18 @@ async function reservaCompativel(body, nome, url, chave, modelo, modeloLeve) {
   }
 }
 // Ordem da reserva: OpenAI, depois Gemini. A primeira que responder vale.
-async function reservaOpenAI(body) {
-  return await reservaCompativel(body, "OpenAI", "https://api.openai.com/v1/chat/completions", OPENAI_RESERVA_KEY, OPENAI_MODELO, OPENAI_MODELO_LEVE)
-    || await reservaCompativel(body, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", GEMINI_RESERVA_KEY, GEMINI_MODELO, GEMINI_MODELO_LEVE);
+// SEGUNDO PLANO (18/12/2026): com Anthropic e OpenAI sem crédito, sobra o Gemini gratuito, 20 chamadas por dia.
+// O follow-up roda a cada 15 minutos e gastava 2 chamadas por tentativa (8 por hora); a cota acabava às 10h e o
+// lead que escrevia depois ficava sem resposta até as 5h do dia seguinte. Follow-up e toque agora só usam IA paga:
+// a cota gratuita fica inteira pra responder quem escreveu. Voltando o crédito, eles voltam sozinhos.
+async function reservaOpenAI(body, semGratis = false) {
+  const paga = await reservaCompativel(body, "OpenAI", "https://api.openai.com/v1/chat/completions", OPENAI_RESERVA_KEY, OPENAI_MODELO, OPENAI_MODELO_LEVE);
+  if (paga) return paga;
+  if (semGratis && GEMINI_GRATIS) {
+    console.log("[reserva-ia] segundo plano (follow-up ou toque): sem IA paga, cota gratuita do Gemini poupada");
+    return null;
+  }
+  return await reservaCompativel(body, "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", GEMINI_RESERVA_KEY, GEMINI_MODELO, GEMINI_MODELO_LEVE);
 }
 // CONSUMO (Fabrício, 02/12/2026: "ontem teve um gasto muito alto de tokens"): só a resposta principal entrava no
 // ai_usage_log; follow-up, toque e classificação ficavam de fora. Agora toda chamada é registrada (a principal
@@ -204,10 +256,11 @@ async function chamarIA(input, init) {
   if ((!OPENAI_RESERVA_KEY && !GEMINI_RESERVA_KEY) || !String(url || "").startsWith("https://api.anthropic.com/v1/messages")) return _fetchOriginal(input, init);
   let body = null;
   try { body = JSON.parse(String(init?.body ?? "")); } catch { return _fetchOriginal(input, init); }
+  const semGratis = !!init?.headers?.[SEGUNDO_PLANO];
   let reservaTentada = false; // sem isto a reserva era chamada duas vezes na mesma pergunta e queimava a cota do Gemini
   if (Date.now() < anthropicForaAte) {
     reservaTentada = true;
-    const alt = await reservaOpenAI(body);
+    const alt = await reservaOpenAI(body, semGratis);
     if (alt) return alt;
   }
   let r;
@@ -216,7 +269,7 @@ async function chamarIA(input, init) {
   } catch (e) {
     console.error("[reserva-ia] Anthropic fora do ar", String(e?.message || e));
     anthropicForaAte = Date.now() + 60_000;
-    const alt = reservaTentada ? null : await reservaOpenAI(body);
+    const alt = reservaTentada ? null : await reservaOpenAI(body, semGratis);
     if (alt) return alt;
     throw e;
   }
@@ -229,7 +282,7 @@ async function chamarIA(input, init) {
     const semCredito = r.status === 400 || r.status === 402 || r.status === 401 || r.status === 403;
     anthropicForaAte = Date.now() + (semCredito ? 10 * 60_000 : 60_000);
     console.error("[reserva-ia] Anthropic recusou, indo para a reserva (OpenAI, depois Gemini)", r.status, txt.slice(0, 200));
-    const alt = reservaTentada ? null : await reservaOpenAI(body);
+    const alt = reservaTentada ? null : await reservaOpenAI(body, semGratis);
     if (alt) return alt;
   }
   return new Response(txt, { status: r.status, statusText: r.statusText, headers: r.headers });
@@ -865,7 +918,7 @@ async function momentoDoLead(hist, leadNm) {
     return null;
   }
 }
-async function leadRecusou(hist, leadNm) {
+async function leadRecusou(hist, leadNm, segundoPlano = false) {
   try {
     const txt = hist.map((m)=>`${m.direction === "inbound" ? leadNm : "Atendente"}: ${m.content}`).join("\n");
     const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -873,7 +926,8 @@ async function leadRecusou(hist, leadNm) {
       headers: {
         "x-api-key": ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
-        "content-type": "application/json"
+        "content-type": "application/json",
+        ...(segundoPlano ? { [SEGUNDO_PLANO]: "1" } : {})
       },
       body: JSON.stringify({
         model: "claude-haiku-4-5-20251001",
@@ -3650,7 +3704,7 @@ Deno.serve(async (req)=>{
           const usrT = `Agora é ${agoraTxt} (Brasília).\nTentativa: ${n}ª.\nNome do contato no CRM: ${c.lead_name || "(sem nome)"}\n\nMensagem que o Fabrício enviou:\n${String(modelo).slice(0, 700)}\n\nResposta automática que voltou:\n${autos}${n === 2 ? `\n\nSeu primeiro toque (já enviado, não repita):\n${String(nossasDepois[0]?.content || "").slice(0, 300)}` : ""}`;
           const aiT = await fetch("https://api.anthropic.com/v1/messages", {
             method: "POST",
-            headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+            headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json", [SEGUNDO_PLANO]: "1" },
             body: JSON.stringify({ model: agT.model || "claude-sonnet-5", system: sysT, max_tokens: 200, messages: [{ role: "user", content: usrT }] })
           });
           if (!aiT.ok) { out.push(`${c.conversation_id}: IA ${aiT.status}`); continue; }
@@ -4145,7 +4199,7 @@ Deno.serve(async (req)=>{
                 if (jaPulou?.length) continue;
               }
             }
-            if (lastInbound && await leadRecusou(hm.slice(-8), leadNmFor(cv))) {
+            if (lastInbound && await leadRecusou(hm.slice(-8), leadNmFor(cv), true)) {
               // fica registrado: antes a mesma pergunta ia pra IA de novo a cada 15 minutos, por dias
               if (!body0.dry_run) await supabase.from("crm_ai_agent_runs").insert({
                 agent_id: agent.id, channel: b.channel, conversation_id: cv.id, mode: "followup",
@@ -4222,7 +4276,8 @@ Deno.serve(async (req)=>{
               headers: {
                 "x-api-key": ANTHROPIC_API_KEY,
                 "anthropic-version": "2023-06-01",
-                "content-type": "application/json"
+                "content-type": "application/json",
+                [SEGUNDO_PLANO]: "1"
               },
               body: JSON.stringify({
                 model: agent.model || "claude-sonnet-5",
