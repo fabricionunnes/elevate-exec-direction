@@ -139,6 +139,8 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
     );
   };
 
+  const corQtd = (p: number, r: number | null) => (r == null ? "vazio" : r >= p ? "ok" : "ruim");
+
   // quantidade logo abaixo da receita a que pertence
   const linhaQtd = (l: Linha) => {
     const p = inteiros(planDe(l), l.acumulacao);
@@ -153,7 +155,7 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
         {visiveis(mesInicial).map((i) => (editando ? celula(l, i) : (
           <td key={i} className={anoCorrente && i === mesAtual ? "hoje" : undefined}>
             {mostraPlan && num(p[i], 0)}
-            {temR && <span className="pl-rz">{num(r[i], 0)}</span>}
+            {temR && <span className={`pl-rz ${corQtd(p[i], r[i])}`}>{num(r[i], 0)}</span>}
           </td>
         )))}
         <td className="tot">
@@ -165,8 +167,9 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
   };
 
   // todas as vendas novas do mês, de todos os produtos
-  const vendas = linhas.filter((l) => l.venda && ehFilha(l, linhas)).map((l) => inteiros(planDe(l), "soma"));
-  const vendasMes = Array.from({ length: 12 }, (_, i) => vendas.reduce((a, v) => a + v[i], 0));
+  const vendas = linhas.filter((l) => l.venda && ehFilha(l, linhas));
+  const vendasMes = totalGrupo(vendas, (l) => inteiros(planDe(l), "soma")).map((v) => v ?? 0);
+  const vendasRz = totalGrupo(vendas, rzDe);
 
   const linhaSoma = (nome: string, plan: (number | null)[], rz: (number | null)[], u: Unidade, cls: string) => {
     const fmt = fmtCurto(u);
@@ -236,13 +239,19 @@ export function Grade({ linhas, realizado, visao, editando, mesAtual, anoCorrent
                 "brl",
                 "som",
               )}
-              {g.k === "receita" && mostraPlan && vendas.length > 0 && (
+              {g.k === "receita" && vendas.length > 0 && (
                 <tr className="qtd tv">
                   <td className="nome">Total de vendas novas no mês</td>
                   {visiveis(mesInicial).map((i) => (
-                    <td key={i} className={anoCorrente && i === mesAtual ? "hoje" : undefined}>{num(vendasMes[i], 0)}</td>
+                    <td key={i} className={anoCorrente && i === mesAtual ? "hoje" : undefined}>
+                      {mostraPlan && num(vendasMes[i], 0)}
+                      {mostraRz && <span className={`pl-rz ${corQtd(vendasMes[i], vendasRz[i])}`}>{num(vendasRz[i], 0)}</span>}
+                    </td>
                   ))}
-                  <td className="tot">{num(soma(vendasMes), 0)}</td>
+                  <td className="tot">
+                    {mostraPlan && num(soma(vendasMes), 0)}
+                    {mostraRz && <span className="pl-rz">{num(totalAno(vendasRz, "soma"), 0)}</span>}
+                  </td>
                 </tr>
               )}
             </Fragment>

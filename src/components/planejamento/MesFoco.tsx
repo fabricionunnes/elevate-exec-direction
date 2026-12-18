@@ -10,6 +10,25 @@ import { ehFilha, filhasDe, inteiros, planejadoDe, realizadoDa, receitaPlanejada
 const MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
              "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
+const planoQtd = (l: Linha, mes: number) =>
+  inteiros(l.valores.map((v) => Number(v) || 0), l.acumulacao)[mes];
+
+/** Quantidade (vendas, clientes, ingressos) logo abaixo da receita. */
+function LinhaQtd({ nome, dica, p, r, total = false }: {
+  nome: string; dica?: string | null; p: number; r: number | null; total?: boolean;
+}) {
+  const nd = <span className="nd">-</span>;
+  return (
+    <tr className={total ? "qtd tv" : "qtd"}>
+      <td className="nome" title={dica ?? undefined}>{nome}</td>
+      <td>{num(p, 0)}</td>
+      <td>{r == null ? nd : num(r, 0)}</td>
+      <td>{r == null ? nd : <span className={r >= p ? "pos" : "neg"}>{r > p ? "+" : ""}{num(r - p, 0)}</span>}</td>
+      <td className="tot">{r == null || !p ? nd : fp(r / p)}</td>
+    </tr>
+  );
+}
+
 export function MesFoco({ linhas, realizado, mes, fechado }: {
   linhas: Linha[];
   realizado: Realizado;
@@ -39,6 +58,8 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
       temAlgum: temR("receita") || temR("custo"),
     };
   }, [linhas, realizado, mes]);
+
+  const vendas = linhas.filter((l) => l.venda && ehFilha(l, linhas));
 
   const fmt = (l: Linha, v: number | null) =>
     v == null ? "-" : l.unidade === "qtd" ? num(v) : l.unidade === "pct" ? fp(v / 100) : brl(v);
@@ -105,19 +126,9 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                       </td>
                       <td className="tot">{x.r == null || !x.p ? <span className="nd">-</span> : fp(x.r / x.p)}</td>
                     </tr>
-                    {filhasDe(x.l, linhas).map((f) => {
-                      const p = inteiros(f.valores.map((v) => Number(v) || 0), f.acumulacao)[mes];
-                      const r = realizadoDa(f, realizado)[mes];
-                      return (
-                        <tr key={f.id} className="qtd">
-                          <td className="nome" title={f.observacao ?? undefined}>{f.linha}</td>
-                          <td>{num(p, 0)}</td>
-                          <td>{num(r, 0)}</td>
-                          <td>{r == null ? "-" : `${r - p >= 0 ? "+" : ""}${num(r - p, 0)}`}</td>
-                          <td className="tot">{r == null || !p ? "-" : fp(r / p)}</td>
-                        </tr>
-                      );
-                    })}
+                    {filhasDe(x.l, linhas).map((f) => (
+                      <LinhaQtd key={f.id} nome={f.linha} dica={f.observacao} p={planoQtd(f, mes)} r={realizadoDa(f, realizado)[mes]} />
+                    ))}
                     </Fragment>
                   ))}
                   {/* indicador mistura reais com quantidade: somar não quer dizer nada */}
@@ -133,13 +144,14 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                     </td>
                     <td className="tot"><b>{tr == null || !tp ? <span className="nd">-</span> : fp(tr / tp)}</b></td>
                   </tr>}
-                  {g.k === "receita" && linhas.some((l) => l.venda && ehFilha(l, linhas)) && (
-                    <tr className="qtd tv">
-                      <td className="nome">Total de vendas novas no mês</td>
-                      <td>{num(linhas.filter((l) => l.venda && ehFilha(l, linhas))
-                        .reduce((a, l) => a + inteiros(l.valores.map((v) => Number(v) || 0), "soma")[mes], 0), 0)}</td>
-                      <td>-</td><td>-</td><td className="tot">-</td>
-                    </tr>
+                  {g.k === "receita" && vendas.length > 0 && (
+                    <LinhaQtd
+                      total
+                      nome="Total de vendas novas no mês"
+                      p={vendas.reduce((a, l) => a + planoQtd(l, mes), 0)}
+                      r={vendas.some((l) => realizadoDa(l, realizado)[mes] != null)
+                        ? vendas.reduce((a, l) => a + (realizadoDa(l, realizado)[mes] ?? 0), 0) : null}
+                    />
                   )}
                 </Fragment>
               );
