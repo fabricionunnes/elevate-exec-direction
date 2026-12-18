@@ -316,7 +316,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
       const end = new Date(selectedYear, selectedMonth + 1, 1).toISOString().slice(0, 10);
       const { data: churned } = await supabase
         .from("onboarding_projects")
-        .select("onboarding_company_id, company_id, churn_date, churn_reason")
+        .select("id, onboarding_company_id, company_id, product_name, churn_date, churn_reason")
         .gte("churn_date", start).lt("churn_date", end);
       const lostIds = Array.from(new Set((churned || [])
         .map((p: any) => p.onboarding_company_id || p.company_id).filter(Boolean)));
@@ -332,6 +332,7 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
       // A cobrança casa pelo nome do produto na descrição ("UNV Ads - EMPRESA"); cliente sem outro projeto
       // ativo (ou sem cobrança que case) sai inteiro, como antes.
       const leaving = new Set<string>(); // ids de cobranças
+      const norm = (t: string) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
       if (isCurrentMonth) {
         const { data: saindo } = await supabase
           .from("onboarding_projects")
@@ -342,7 +343,6 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
           ? await supabase.from("onboarding_projects").select("onboarding_company_id, company_id, status").or(
               `onboarding_company_id.in.(${empresasSaindo.join(",")}),company_id.in.(${empresasSaindo.join(",")})`)
           : { data: [] as any[] };
-        const norm = (t: string) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
         // projeto saindo sem nenhuma recorrência ATIVA pra casar (ver bloco "recorrência já desligada" abaixo)
         const semCobranca: { cid: string; produto: string | null; outroAtivo: boolean }[] = [];
         (saindo || []).forEach((p: any) => {
@@ -407,19 +407,45 @@ export default function FinancialDashboardTab({ invoices, payables, banks, charg
       }
       setLeavingIds(leaving);
       if (lostIds.length) {
-        const { data: chs } = await supabase
-          .from("company_recurring_charges")
-          .select("company_id, amount_cents, recurrence, is_active, updated_at")
-          .in("company_id", lostIds);
+        // Encerrado é por PRODUTO, igual ao "saindo": cliente que fechou um projeto e segue com outro só perde
+        // a parcela do produto que saiu (Fabrício, 18/12/2026: Imobili "só solicitou cancelamento da UNV Social,
+        // ou seja, o valor aqui é mil reais e não 1300" — antes somava todas as cobranças ativas da empresa).
+        // Cliente sem outro projeto vivo no mês sai inteiro, como antes.
+        const [{ data: chs }, { data: projs }] = await Promise.all([
+          supabase
+            .from("company_recurring_charges")
+            .select("company_id, description, amount_cents, recurrence, is_active, updated_at")
+            .in("company_id", lostIds),
+          supabase
+            .from("onboarding_projects")
+            .select("id, onboarding_company_id, company_id, product_name, status, churn_date")
+            .or(`onboarding_company_id.in.(${lostIds.join(",")}),company_id.in.(${lostIds.join(",")})`),
+        ]);
+        const MORTOS = ["churned", "closed", "completed", "interno", "cancelled", "canceled", "inactive"];
+        const encerradosNoMes = new Set((churned || []).map((p: any) => p.id));
+        const ultimoDia = (l: any[]) => {
+          const d = l.map((c: any) => String(c.updated_at || "").slice(0, 10)).sort().pop();
+          return l.filter((c: any) => String(c.updated_at || "").slice(0, 10) === d);
+        };
         lostIds.forEach(cid => {
           const mine = (chs || []).filter((c: any) => c.company_id === cid);
           if (!mine.length) return;
-          const active = mine.filter((c: any) => c.is_active);
-          let current = active;
-          if (!current.length) {
-            const lastDay = mine.map((c: any) => String(c.updated_at || "").slice(0, 10)).sort().pop();
-            current = mine.filter((c: any) => String(c.updated_at || "").slice(0, 10) === lastDay);
+          // outro projeto do cliente que seguia vivo naquele mês: ativo hoje ou encerrado só depois
+          const vivos = (projs || []).filter((q: any) => (q.onboarding_company_id || q.company_id) === cid
+            && !encerradosNoMes.has(q.id)
+            && (!MORTOS.includes(q.status) || (q.churn_date && String(q.churn_date) >= end)));
+          let base = mine;
+          if (vivos.length) {
+            const saiu = (churned || []).filter((p: any) => (p.onboarding_company_id || p.company_id) === cid)
+              .map((p: any) => norm(p.product_name)).filter(Boolean);
+            const ficou = vivos.map((q: any) => norm(q.product_name)).filter(Boolean);
+            const doProduto = mine.filter((c: any) => saiu.some((n: string) => norm(c.description).startsWith(n)));
+            // cobrança sem o nome do produto ("Mensalidade - EMPRESA"): vale o que não é dos produtos que ficaram
+            base = doProduto.length ? doProduto : mine.filter((c: any) => !ficou.some((n: string) => norm(c.description).startsWith(n)));
           }
+          if (!base.length) return;
+          const active = base.filter((c: any) => c.is_active);
+          const current = active.length ? active : ultimoDia(base);
           const cents = current.reduce((s: number, c: any) => s + toMonthlyMRR(c.amount_cents || 0, c.recurrence || "monthly"), 0);
           if (cents > 0) lostByCompany.set(cid, cents);
         });
