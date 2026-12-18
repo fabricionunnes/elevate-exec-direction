@@ -5,7 +5,7 @@
 import { Fragment, useMemo } from "react";
 import { brl, fp, num } from "@/components/painel-controle/fmt";
 import { GRUPOS, type Linha, type Realizado } from "./tipos";
-import { planejadoDe, realizadoDa, receitaPlanejadaMes } from "./Grade";
+import { ehFilha, filhasDe, inteiros, planejadoDe, realizadoDa, receitaPlanejadaMes } from "./Grade";
 
 const MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
              "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -79,7 +79,7 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
           </thead>
           <tbody>
             {GRUPOS.map((g) => {
-              const doGrupo = d.itens.filter((x) => x.l.grupo === g.k);
+              const doGrupo = d.itens.filter((x) => x.l.grupo === g.k && !ehFilha(x.l, linhas));
               if (!doGrupo.length) return null;
               const tp = doGrupo.reduce((a, x) => a + x.p, 0);
               const tr = doGrupo.some((x) => x.r != null)
@@ -90,7 +90,8 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                 <Fragment key={g.k}>
                   <tr className="gr"><td className="nome" colSpan={5}>{g.nome}</td></tr>
                   {doGrupo.map((x) => (
-                    <tr key={x.l.id}>
+                    <Fragment key={x.l.id}>
+                    <tr>
                       <td className="nome" title={x.l.observacao ?? undefined}>
                         {x.l.observacao ? <u>{x.l.linha}</u> : x.l.linha}
                       </td>
@@ -104,8 +105,23 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                       </td>
                       <td className="tot">{x.r == null || !x.p ? <span className="nd">-</span> : fp(x.r / x.p)}</td>
                     </tr>
+                    {filhasDe(x.l, linhas).map((f) => {
+                      const p = inteiros(f.valores.map((v) => Number(v) || 0), f.acumulacao)[mes];
+                      const r = realizadoDa(f, realizado)[mes];
+                      return (
+                        <tr key={f.id} className="qtd">
+                          <td className="nome" title={f.observacao ?? undefined}>{f.linha}</td>
+                          <td>{num(p, 0)}</td>
+                          <td>{num(r, 0)}</td>
+                          <td>{r == null ? "-" : `${r - p >= 0 ? "+" : ""}${num(r - p, 0)}`}</td>
+                          <td className="tot">{r == null || !p ? "-" : fp(r / p)}</td>
+                        </tr>
+                      );
+                    })}
+                    </Fragment>
                   ))}
-                  <tr className="tt">
+                  {/* indicador mistura reais com quantidade: somar não quer dizer nada */}
+                  {g.k !== "indicador" && <tr className="tt">
                     <td className="nome"><b>Total de {g.nome.toLowerCase()}</b></td>
                     <td><b>{brl(tp)}</b></td>
                     <td><b>{tr == null ? <span className="nd">-</span> : brl(tr)}</b></td>
@@ -116,7 +132,15 @@ export function MesFoco({ linhas, realizado, mes, fechado }: {
                           </b>}
                     </td>
                     <td className="tot"><b>{tr == null || !tp ? <span className="nd">-</span> : fp(tr / tp)}</b></td>
-                  </tr>
+                  </tr>}
+                  {g.k === "receita" && linhas.some((l) => l.venda && ehFilha(l, linhas)) && (
+                    <tr className="qtd tv">
+                      <td className="nome">Total de vendas novas no mês</td>
+                      <td>{num(linhas.filter((l) => l.venda && ehFilha(l, linhas))
+                        .reduce((a, l) => a + inteiros(l.valores.map((v) => Number(v) || 0), "soma")[mes], 0), 0)}</td>
+                      <td>-</td><td>-</td><td className="tot">-</td>
+                    </tr>
+                  )}
                 </Fragment>
               );
             })}
