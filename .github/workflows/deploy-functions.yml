@@ -1,5 +1,18 @@
 name: Deploy Edge Functions
 
+# Publica no Nexus (xrncvhzxjmddqluxoosu) as edge functions que mudaram no push.
+#
+# Por que foi reescrito (18/12/2026): cada função tinha um passo próprio com `continue-on-error`, então o
+# job ficava verde mesmo quando a função não subia. Dez funções falhavam em silêncio havia meses, com
+# "failed to create the graph": elas importam "@supabase/supabase-js" pelo nome curto e a CLI não lê
+# sozinha o mapa de imports em supabase/functions/deno.json. A generate-invoices ficou uma versão atrás
+# sem ninguém ver. Agora:
+#   - publica toda função alterada no push, não uma lista fixa;
+#   - passa o mapa de imports pra CLI;
+#   - mantém a exigência de token (verify_jwt) que a função já tem no ar;
+#   - mostra versão antes e depois, e o job FALHA se alguma função não subir.
+# Pra publicar à mão: Actions > Deploy Edge Functions > Run workflow, com os nomes separados por espaço.
+
 on:
   push:
     branches: [main]
@@ -7,266 +20,153 @@ on:
       - 'supabase/functions/**'
       - '.github/workflows/deploy-functions.yml'
   workflow_dispatch:
+    inputs:
+      functions:
+        description: 'Funções pra publicar, separadas por espaço (ex.: generate-invoices asaas-webhook)'
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-edge-functions
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  # ── UNV project (czmyjgdixwhpfasfugkm) ────────────────────────────────────
-  deploy-unv:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.22.6
-
-      - name: Deploy agente-unv
-        continue-on-error: true
-        run: supabase functions deploy agente-unv --project-ref czmyjgdixwhpfasfugkm --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy submit-pipeline-form
-        continue-on-error: true
-        run: supabase functions deploy submit-pipeline-form --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy mastermind-submit
-        continue-on-error: true
-        run: supabase functions deploy mastermind-submit --project-ref czmyjgdixwhpfasfugkm --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-  # ── Nexus / elevate-exec-direction (xrncvhzxjmddqluxoosu) ─────────────────
   deploy-nexus:
     runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: xrncvhzxjmddqluxoosu
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: supabase/setup-cli@v1
         with:
           version: 2.22.6
 
-      # Agente de IA do CRM (WhatsApp/Instagram). Entrou no deploy automático em 01/12/2026:
-      # antes era publicado à mão e a reserva de IA (Gemini) ficou na main sem ir pro ar.
-      - name: Deploy crm-agent-respond
-        continue-on-error: true
-        run: supabase functions deploy crm-agent-respond --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+      - name: Descobrir o que publicar
+        id: alvo
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PEDIDAS: ${{ inputs.functions }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            lista=$(echo "$PEDIDAS" | tr ',;\n' '   ' | tr -s ' ' '\n' | sed '/^$/d' | sort -u)
+          else
+            arquivos=""
+            if [ -n "${ANTES:-}" ] && ! echo "$ANTES" | grep -qE '^0+$'; then
+              arquivos=$(gh api "repos/$GITHUB_REPOSITORY/compare/$ANTES...$GITHUB_SHA" --jq '.files[].filename' 2>/dev/null || true)
+            fi
+            if [ -z "$arquivos" ]; then
+              arquivos=$(git diff --name-only HEAD~1 HEAD)
+            fi
+            lista=$(echo "$arquivos" | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u)
+            # Arquivo compartilhado mudou: republica quem importa dele.
+            if echo "$arquivos" | grep -q '^supabase/functions/_shared/'; then
+              dependentes=$(grep -rlE "\.\./_shared/" supabase/functions --include='*.ts' --include='*.tsx' 2>/dev/null \
+                | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u || true)
+              lista=$(printf '%s\n%s\n' "$lista" "$dependentes" | sed '/^$/d' | sort -u)
+            fi
+            if echo "$arquivos" | grep -qx 'supabase/functions/deno.json'; then
+              echo "::warning::O mapa de imports (supabase/functions/deno.json) mudou. As funções que usam ele só pegam a mudança quando forem publicadas de novo."
+            fi
+          fi
+          # Função apagada no push não tem o que publicar.
+          final=""
+          for f in $lista; do
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ -d "supabase/functions/$f" ]; then final="$final $f"; fi
+          done
+          final=$(echo "$final" | xargs)
+          echo "Funções a publicar: ${final:-nenhuma}"
+          echo "lista=$final" >> "$GITHUB_OUTPUT"
 
-      # Automações que agendam/mandam mensagem pelo closer (Ricardo -> Fabrício em 01/12/2026)
-      - name: Deploy palestra-lead
-        continue-on-error: true
-        run: supabase functions deploy palestra-lead --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
+      - name: Publicar
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy unv-start-diagnostico
-        continue-on-error: true
-        run: supabase functions deploy unv-start-diagnostico --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy finance-contratar
-        continue-on-error: true
-        run: supabase functions deploy finance-contratar --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy black-agenda
-        continue-on-error: true
-        run: supabase functions deploy black-agenda --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy whatsapp-vigia-conexao
-        continue-on-error: true
-        run: supabase functions deploy whatsapp-vigia-conexao --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy grupo-relatorio-vendas
-        continue-on-error: true
-        run: supabase functions deploy grupo-relatorio-vendas --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy meta-dezembro-respostas
-        continue-on-error: true
-        run: supabase functions deploy meta-dezembro-respostas --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          LISTA: ${{ steps.alvo.outputs.lista }}
+        run: |
+          set -uo pipefail
+          API="https://api.supabase.com/v1/projects/$PROJECT_REF/functions"
+          if [ -z "$LISTA" ]; then
+            echo "Nenhuma função alterada neste push." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::O segredo SUPABASE_ACCESS_TOKEN não está configurado."
+            exit 1
+          fi
+          ler() { curl -sS -o "$2" -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/$1" || echo 000; }
 
-      - name: Deploy agente-unv
-        continue-on-error: true
-        run: supabase functions deploy agente-unv --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ok=(); falhas=()
+          for f in $LISTA; do
+            echo "::group::$f"
+            if ! echo "$f" | grep -qE '^[A-Za-z0-9][A-Za-z0-9_-]*$'; then
+              falhas+=("$f: nome inválido"); echo "::endgroup::"; continue
+            fi
+            entrada=""
+            for e in index.ts index.tsx index.js; do
+              [ -f "supabase/functions/$f/$e" ] && entrada="$e" && break
+            done
+            if [ -z "$entrada" ]; then
+              falhas+=("$f: não existe em supabase/functions"); echo "::endgroup::"; continue
+            fi
 
-      - name: Deploy meta-ads-callback
-        continue-on-error: true
-        run: supabase functions deploy meta-ads-callback --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+            http=$(ler "$f" /tmp/antes.json)
+            args=()
+            if [ "$http" = "200" ]; then
+              antes=$(jq -r '.version' /tmp/antes.json)
+              jwt=$(jq -r '.verify_jwt' /tmp/antes.json)
+              # Mantém o que está no ar: trocar isso derruba webhook (se passar a exigir token) ou abre função interna.
+              if [ "$jwt" = "true" ]; then args+=(--no-verify-jwt=false); else args+=(--no-verify-jwt); fi
+            elif [ "$http" = "404" ]; then
+              antes="nova"; jwt="config"   # função nova: vale o supabase/config.toml
+            else
+              falhas+=("$f: não consegui ler a versão no ar (HTTP $http)"); echo "::endgroup::"; continue
+            fi
 
-      - name: Deploy meta-ads-sync
-        continue-on-error: true
-        run: supabase functions deploy meta-ads-sync --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+            # Sem mapa próprio, usa o geral. É ele que resolve "@supabase/supabase-js".
+            if [ ! -f "supabase/functions/$f/deno.json" ] && [ ! -f "supabase/functions/$f/deno.jsonc" ] && [ ! -f "supabase/functions/$f/import_map.json" ]; then
+              args+=(--import-map supabase/functions/deno.json)
+            fi
 
-      - name: Deploy instagram-post
-        continue-on-error: true
-        run: supabase functions deploy instagram-post --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+            if supabase functions deploy "$f" --project-ref "$PROJECT_REF" "${args[@]}"; then
+              http=$(ler "$f" /tmp/depois.json)
+              if [ "$http" != "200" ]; then
+                falhas+=("$f: o comando passou, mas a função não aparece no projeto (HTTP $http)"); echo "::endgroup::"; continue
+              fi
+              depois=$(jq -r '.version' /tmp/depois.json)
+              jwt2=$(jq -r '.verify_jwt' /tmp/depois.json)
+              if [ "$jwt" != "config" ] && [ "$jwt2" != "$jwt" ]; then
+                falhas+=("$f: publicada (v$antes → v$depois), mas a exigência de token mudou de $jwt pra $jwt2. Corrigir no painel do Supabase.")
+              elif [ "$depois" = "$antes" ]; then
+                ok+=("$f: v$depois, sem mudança no código")
+              else
+                ok+=("$f: v$antes → v$depois")
+              fi
+            else
+              falhas+=("$f: erro ao publicar (veja o log deste passo)")
+            fi
+            echo "::endgroup::"
+          done
 
-      - name: Deploy system-api
-        run: supabase functions deploy system-api --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          {
+            echo "## Edge functions do Nexus"
+            if [ ${#ok[@]} -gt 0 ]; then
+              echo "### Publicadas"
+              printf -- '- %s\n' "${ok[@]}"
+            fi
+            if [ ${#falhas[@]} -gt 0 ]; then
+              echo "### NÃO publicadas"
+              printf -- '- %s\n' "${falhas[@]}"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Deploy financial-api
-        continue-on-error: true
-        run: supabase functions deploy financial-api --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy nsm-api
-        continue-on-error: true
-        run: supabase functions deploy nsm-api --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy database-backup
-        continue-on-error: true
-        run: supabase functions deploy database-backup --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy database-restore
-        continue-on-error: true
-        run: supabase functions deploy database-restore --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy create-job-opening
-        continue-on-error: true
-        run: supabase functions deploy create-job-opening --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy automation-engine
-        continue-on-error: true
-        run: supabase functions deploy automation-engine --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy evolution-api
-        continue-on-error: true
-        run: supabase functions deploy evolution-api --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt --import-map supabase/functions/deno.json
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy evolution-webhook
-        continue-on-error: true
-        run: supabase functions deploy evolution-webhook --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy asaas-subscription
-        continue-on-error: true
-        run: supabase functions deploy asaas-subscription --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy asaas-webhook
-        continue-on-error: true
-        run: supabase functions deploy asaas-webhook --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt --import-map supabase/functions/deno.json
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      # UNV IA Academy: checkout público (Asaas) e tutor IA (autenticado)
-      - name: Deploy ia-academy-checkout
-        continue-on-error: true
-        run: supabase functions deploy ia-academy-checkout --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy academy-tutor
-        continue-on-error: true
-        run: supabase functions deploy academy-tutor --project-ref xrncvhzxjmddqluxoosu
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy generate-invoices
-        continue-on-error: true
-        run: supabase functions deploy generate-invoices --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-
-      - name: Deploy billing-notifications
-        continue-on-error: true
-        run: supabase functions deploy billing-notifications --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy survey-sender
-        continue-on-error: true
-        run: supabase functions deploy survey-sender --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy nps-public
-        continue-on-error: true
-        run: supabase functions deploy nps-public --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy csat-public
-        continue-on-error: true
-        run: supabase functions deploy csat-public --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy onboarding-ai-chat
-        continue-on-error: true
-        run: supabase functions deploy onboarding-ai-chat --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      # ── Assinatura Eletrônica ──────────────────────────────────────────────
-      - name: Deploy create-envelope
-        continue-on-error: true
-        run: supabase functions deploy create-envelope --project-ref xrncvhzxjmddqluxoosu
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy send-envelope
-        continue-on-error: true
-        run: supabase functions deploy send-envelope --project-ref xrncvhzxjmddqluxoosu
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy get-signing-page
-        continue-on-error: true
-        run: supabase functions deploy get-signing-page --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy submit-signature
-        continue-on-error: true
-        run: supabase functions deploy submit-signature --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy finalize-envelope
-        continue-on-error: true
-        run: supabase functions deploy finalize-envelope --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - name: Deploy generate-pdf-tasks
-        continue-on-error: true
-        run: supabase functions deploy generate-pdf-tasks --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      - name: Deploy profile-candidate-analyze
-        continue-on-error: true
-        run: supabase functions deploy profile-candidate-analyze --project-ref xrncvhzxjmddqluxoosu --no-verify-jwt
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          if [ ${#falhas[@]} -gt 0 ]; then
+            for x in "${falhas[@]}"; do echo "::error::$x"; done
+            exit 1
+          fi
