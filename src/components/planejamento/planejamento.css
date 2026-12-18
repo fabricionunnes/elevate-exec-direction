@@ -142,4 +142,7 @@
 .pc .pl-mf-topo > div > span.pos { color: var(--good); }
 .pc .pl-mf-topo > div > span.neg { color: var(--bad); }
 .pc .pl-mf-topo small { display: block; font-size: 11px; color: var(--ink2); margin-top: 5px; }
+.pc .pl-mf-topo small b { display: inline; font-size: inherit; text-transform: none; letter-spacing: 0; margin: 0; color: inherit; }
+.pc .pl-mf-topo small b.pos { color: var(--good); }
+.pc .pl-mf-topo small b.neg { color: var(--bad); }
 @media (max-width: 820px) { .pc .pl-mf-topo { grid-template-columns: 1fr; } }
