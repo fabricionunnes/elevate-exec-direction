@@ -390,6 +390,8 @@ export default function PlanejamentoPage() {
                 Despesa é conta a pagar baixada, pela data da baixa. White-label fica de fora dos dois.
                 É o mesmo regime de caixa do Painel de Controle; a receita aqui soma também os recebíveis avulsos,
                 que o card "Recebido" do painel não conta, igual ao DRE gerencial.
+                Vendas novas são as fechadas no CRM, pelo produto do lead e pela data da venda: ingresso, permuta e
+                renovação não contam, e venda desfeita no CRM sai daqui.
                 Linha marcada como "só no plano" não tem conta equivalente no sistema e fica sem realizado.
               </div>
             </Panel>
