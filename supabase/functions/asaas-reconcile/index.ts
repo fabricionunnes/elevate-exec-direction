@@ -97,6 +97,7 @@ const ROTULO = {
   PAYMENT_RECEIVED: "Recebimento Asaas sem título",
   PIX_TRANSACTION_DEBIT_REFUND: "Estorno de Pix",
   BILL_PAYMENT: "Pagamento de conta pelo Asaas",
+  TRANSFER: "Pix enviado sem conta a pagar",
   BILL_PAYMENT_CANCELLED: "Pagamento de conta cancelado",
   PAYMENT_REFUND: "Estorno de cobrança",
   PAYMENT_CHARGEBACK: "Chargeback",
@@ -402,7 +403,7 @@ Deno.serve(async (req)=>{
     const { data: pendentes } = await supabase.from("financial_statement_entries").select("*").eq("provider", "asaas").eq("status", "pending").order("entry_date", {
       ascending: false
     }).limit(500);
-    let autoMatched = 0, needsReview = 0, feeCount = 0, transferCount = 0, invoiceCount = 0, semTitulo = 0, cartaoCount = 0, ligadosBaixaManual = 0;
+    let autoMatched = 0, needsReview = 0, feeCount = 0, transferCount = 0, invoiceCount = 0, semTitulo = 0, cartaoCount = 0, ligadosBaixaManual = 0, pixSemConta = 0;
     const cobrancasSobrando = []; // fatura baixada por outra cobrança: a original segue aberta no Asaas
     const correcoes = [];       // pagamentos manuais ajustados pro valor real do Pix
     const ambiguos = [];        // Pix com mais de um pagamento manual candidato: lançado avulso, avisa
@@ -529,6 +530,13 @@ Deno.serve(async (req)=>{
             ambiguos.push({ favorecido: achado.favorecido, valor_cents: Math.abs(e.amount_cents), candidatos: achado.candidatos });
           }
         }
+        // Pix ENVIADO a terceiro (restaurante, posto, prestador) que ninguém lançou
+        // na mão não é movimento interno: é pagamento. Segue pra regra 2d, que
+        // casa com conta a pagar em aberto ou deixa na fila de Contas a Pagar.
+        const pixEnviado = String(e.entry_type) === "TRANSFER" && tipo === "debit";
+        if (!manual && !corr && pixEnviado) {
+          pixSemConta++;
+        } else {
         if (!manual && !corr) {
           await lancarNoRazao(supabase, e, tipo, `Transferência Asaas: ${e.description || e.entry_type}`, "statement_entry", e.id, dryRun);
         }
@@ -549,6 +557,7 @@ Deno.serve(async (req)=>{
           ledger_posted: true
         };
         transferCount++;
+        }
       }
       // 2b) crédito com paymentId: casa direto pelo id do Asaas
       if (!patch && e.kind === "credit" && e.provider_payment_id) {
@@ -939,6 +948,7 @@ Deno.serve(async (req)=>{
       needs_review: needsReview,
       taxas: feeCount,
       transferencias: transferCount,
+      pix_sem_conta: pixSemConta,
       cartao: cartaoCount,
       ligados_baixa_manual: ligadosBaixaManual,
       cobrancas_sobrando: cobrancasSobrando,
