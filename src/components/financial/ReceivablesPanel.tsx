@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, isAfter, isBefore, startOfDay, endOfDay } from "date-fns";
 import { PeriodNavigator, getDateRangeForPeriod } from "./PeriodNavigator";
+import { ExtratoSemContaBlock } from "./ExtratoSemConta";
 import { ptBR } from "date-fns/locale";
 import {
   Plus,
@@ -759,6 +760,9 @@ export function ReceivablesPanel() {
           </Dialog>
         </div>
       </div>
+
+      {/* Entradas do extrato do banco que ainda não têm conta a receber */}
+      <ExtratoSemContaBlock kind="credit" onChanged={loadData} />
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-3">
