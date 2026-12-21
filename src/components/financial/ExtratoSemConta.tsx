@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { AlertTriangle, ChevronDown, ChevronUp, Link2, Loader2, Plus } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, ChevronDown, ChevronUp, Link2, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 // Movimento do extrato do banco que entrou ou saiu sem conta a pagar/receber.
@@ -14,11 +14,11 @@ import { toast } from "sonner";
 // conta que já existe ou lançando uma nova (que depois se edita na lista).
 export interface EntradaExtrato {
   id: string; entry_date: string; amount_cents: number; kind: string; entry_type: string | null;
-  description: string | null; status: string; match_reason: string | null;
+  description: string | null; status: string; match_reason: string | null; bank_id: string | null;
 }
 interface Candidato { id: string; kind: "receivable" | "payable" | "invoice"; description: string | null; amount: number; due_date: string | null; party: string | null }
 
-const COLS = "id, entry_date, amount_cents, kind, entry_type, description, status, match_reason";
+const COLS = "id, entry_date, amount_cents, kind, entry_type, description, status, match_reason, bank_id";
 const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const brlN = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dt = (d: string) => d.split("-").reverse().join("/");
@@ -49,7 +49,7 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
   entry: EntradaExtrato | null; onClose: () => void; onDone: () => void;
 }) {
   const credito = entry?.kind === "credit";
-  const [modo, setModo] = useState<"vincular" | "lancar">("vincular");
+  const [modo, setModo] = useState<"vincular" | "lancar" | "transferir">("vincular");
   const [carregando, setCarregando] = useState(false);
   const [cands, setCands] = useState<Candidato[]>([]);
   const [busca, setBusca] = useState("");
@@ -58,16 +58,19 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
   const [categorias, setCategorias] = useState<{ id: string; name: string; type: string }[]>([]);
   const [novo, setNovo] = useState({ companyId: "", nome: "", descricao: "", categoriaId: "" });
   const [salvando, setSalvando] = useState(false);
+  // Transferência entre contas da própria empresa: não é despesa nem receita
+  const [bancos, setBancos] = useState<{ id: string; name: string }[]>([]);
+  const [outraConta, setOutraConta] = useState("");
 
   useEffect(() => {
     if (!entry) return;
     let vivo = true;
     const isCredit = entry.kind === "credit";
     const valor = Math.abs(entry.amount_cents) / 100;
-    setBusca(""); setCands([]); setCarregando(true);
+    setBusca(""); setCands([]); setCarregando(true); setOutraConta("");
     setNovo({ companyId: "", nome: nomeDoExtrato(entry.description), descricao: "", categoriaId: "" });
     (async () => {
-      const [emp, forn, cat, titulos, faturas] = await Promise.all([
+      const [emp, forn, cat, titulos, faturas, bancosRes] = await Promise.all([
         (supabase as any).from("onboarding_companies").select("id, name").order("name").limit(2000),
         (supabase as any).from("financial_suppliers").select("id, name").eq("is_active", true).order("name").limit(2000),
         (supabase as any).from("financial_categories").select("id, name, type").eq("is_active", true).order("name"),
@@ -82,8 +85,10 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
               .select("id, company_id, description, amount_cents, due_date, status, custom_receiver_name")
               .in("status", ["pending", "overdue"]).order("due_date", { ascending: true }).limit(600)
           : Promise.resolve({ data: [] }),
+        (supabase as any).from("financial_banks").select("id, name").eq("is_active", true).order("name"),
       ]);
       if (!vivo) return;
+      setBancos((((bancosRes as any).data as any[]) || []).map((b) => ({ id: b.id as string, name: b.name as string })));
       const listaEmp = ((emp.data as any[]) || []).map((c) => ({ value: c.id as string, label: c.name as string }));
       const listaForn = ((forn.data as any[]) || []).map((f) => ({ value: f.name as string, label: f.name as string }));
       setEmpresas(listaEmp); setFornecedores(listaForn); setCategorias((cat.data as any[]) || []);
@@ -163,11 +168,28 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
     onDone();
   };
 
+  const contaDoExtrato = bancos.find((b) => b.id === entry?.bank_id)?.name || "a conta do extrato";
+  const outrasContas = bancos.filter((b) => b.id !== entry?.bank_id).map((b) => ({ value: b.id, label: b.name }));
+
+  const transferir = async () => {
+    if (!entry) return;
+    if (!outraConta) { toast.error("Escolha a outra conta"); return; }
+    setSalvando(true);
+    const { error } = await (supabase as any).rpc("statement_entry_transfer", { p_entry_id: entry.id, p_other_bank_id: outraConta });
+    setSalvando(false);
+    if (error) { toast.error(error.message || "Não consegui registrar a transferência"); return; }
+    const nomeOutra = bancos.find((b) => b.id === outraConta)?.name || "a outra conta";
+    toast.success(credito
+      ? `Transferência registrada: saiu de ${nomeOutra} e entrou em ${contaDoExtrato}.`
+      : `Transferência registrada: saiu de ${contaDoExtrato} e entrou em ${nomeOutra}.`, { duration: 8000 });
+    onDone();
+  };
+
   const fornecedorCadastrado = fornecedores.some((f) => f.value === novo.nome);
 
   return (
     <Dialog open={!!entry} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>
             {credito ? "Entrada" : "Saída"} de {entry ? brl(Math.abs(entry.amount_cents)) : ""} em {entry ? dt(entry.entry_date) : ""}
@@ -178,7 +200,7 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
           O dinheiro já {credito ? "entrou" : "saiu"} e o saldo do banco não muda. Aqui você só diz o que ele é.
         </p>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <button type="button" onClick={() => setModo("vincular")}
             className={`rounded-md border p-2.5 text-left text-sm transition ${modo === "vincular" ? "border-primary bg-primary/5 font-medium" : "hover:border-primary/50"}`}>
             <span className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Vincular a uma conta que já existe</span>
@@ -186,6 +208,10 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
           <button type="button" onClick={() => setModo("lancar")}
             className={`rounded-md border p-2.5 text-left text-sm transition ${modo === "lancar" ? "border-primary bg-primary/5 font-medium" : "hover:border-primary/50"}`}>
             <span className="flex items-center gap-1.5"><Plus className="h-3.5 w-3.5" /> Lançar como conta nova</span>
+          </button>
+          <button type="button" onClick={() => setModo("transferir")}
+            className={`rounded-md border p-2.5 text-left text-sm transition ${modo === "transferir" ? "border-primary bg-primary/5 font-medium" : "hover:border-primary/50"}`}>
+            <span className="flex items-center gap-1.5"><ArrowLeftRight className="h-3.5 w-3.5" /> Transferência entre contas minhas</span>
           </button>
         </div>
 
@@ -215,8 +241,29 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
               ))}
             </div>
           </>
+        ) : modo === "transferir" ? (
+          <div className="space-y-2 [&>*]:min-w-0 [&_button]:max-w-full">
+            <p className="text-sm">
+              {credito
+                ? <>O dinheiro entrou em <strong>{contaDoExtrato}</strong>. De qual conta sua ele saiu?</>
+                : <>O dinheiro saiu de <strong>{contaDoExtrato}</strong>. Em qual conta sua ele entrou?</>}
+            </p>
+            <SearchableSelect value={outraConta || "none"} onValueChange={(v) => setOutraConta(v === "none" ? "" : v)}
+              options={outrasContas} allowNone noneLabel="Escolher a conta" placeholder="Conta" emptyMessage="Nenhuma conta com esse nome" />
+            <p className="text-xs text-muted-foreground">
+              Não vira despesa nem receita: o valor {credito ? "sai da" : "entra na"} conta escolhida e os dois saldos ficam certos.
+              Se a conta não está na lista, cadastre em Bancos. Se foi retirada pra conta pessoal, use "Lançar como conta nova".
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Button variant="ghost" size="sm" onClick={onClose}>Cancelar</Button>
+              <Button size="sm" onClick={transferir} disabled={salvando || !outraConta} className="gap-1.5">
+                {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Registrar transferência
+              </Button>
+            </div>
+          </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2 [&>*]:min-w-0 [&_button]:max-w-full">
             {credito ? (
               <>
                 <SearchableSelect value={novo.companyId || "none"} onValueChange={(v) => setNovo((n) => ({ ...n, companyId: v === "none" ? "" : v }))}
@@ -239,7 +286,7 @@ export function ClassificarExtratoDialog({ entry, onClose, onDone }: {
             <SearchableSelect value={novo.categoriaId || "none"} onValueChange={(v) => setNovo((n) => ({ ...n, categoriaId: v === "none" ? "" : v }))}
               options={categorias.filter((c) => c.type === (credito ? "income" : "expense")).map((c) => ({ value: c.id, label: c.name }))}
               allowNone noneLabel="Sem categoria" placeholder="Categoria" emptyMessage="Nenhuma categoria" />
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
               <Button variant="ghost" size="sm" onClick={onClose}>Cancelar</Button>
               <Button size="sm" onClick={lancar} disabled={salvando} className="gap-1.5">
                 {salvando && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
