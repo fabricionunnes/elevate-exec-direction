@@ -65,6 +65,7 @@ import {
 } from "lucide-react";
 import { PayableEditDialog, abrirAnexoPagar } from "./PayableActionDialogs";
 import { EditPaymentsDialog } from "./EditPaymentsDialog";
+import { ExtratoSemContaBlock } from "./ExtratoSemConta";
 import { DistributeAdjustmentDialog } from "./DistributeAdjustmentDialog";
 import {
   DropdownMenu,
@@ -877,6 +878,9 @@ export function PayablesPanel() {
           </Dialog>
         </div>
       </div>
+
+      {/* Saídas do extrato do banco que ainda não têm conta a pagar */}
+      <ExtratoSemContaBlock kind="debit" onChanged={loadData} />
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-3">

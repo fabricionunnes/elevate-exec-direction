@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { format, startOfMonth, endOfMonth } from "date-fns";
+import { ClassificarExtratoDialog, buscarEntradasDoExtrato, type EntradaExtrato } from "./ExtratoSemConta";
 import { ptBR } from "date-fns/locale";
 import {
   Loader2,
@@ -27,6 +28,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Trash2,
+  Link2,
   ArrowUpCircle,
   ArrowDownCircle,
 } from "lucide-react";
@@ -97,6 +99,10 @@ export function BankTransactionsDialog({ bank, open, onOpenChange, formatCurrenc
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<BankTransaction | null>(null);
+  // Lançamentos "Extrato Asaas" que ainda não têm conta a pagar/receber: dá pra
+  // vincular ou lançar daqui mesmo, sem ir até a tela de Conciliação.
+  const [semConta, setSemConta] = useState<Map<string, EntradaExtrato>>(new Map());
+  const [classificando, setClassificando] = useState<EntradaExtrato | null>(null);
 
   useEffect(() => {
     if (bank) setSaldoCents(Number(bank.current_balance_cents || 0));
@@ -125,6 +131,10 @@ export function BankTransactionsDialog({ bank, open, onOpenChange, formatCurrenc
 
       if (error) throw error;
       setTransactions((data || []) as BankTransaction[]);
+      const idsExtrato = ((data || []) as BankTransaction[])
+        .filter((t) => t.reference_type === "statement_entry" && t.reference_id).map((t) => t.reference_id as string);
+      const pendentes = idsExtrato.length ? await buscarEntradasDoExtrato(idsExtrato) : [];
+      setSemConta(new Map(pendentes.map((e) => [e.id, e])));
     } catch (err) {
       console.error("Error loading bank transactions:", err);
     } finally {
@@ -369,6 +379,17 @@ export function BankTransactionsDialog({ bank, open, onOpenChange, formatCurrenc
                         <TableCell className="text-sm font-medium">{t.company_name || "-"}</TableCell>
                         <TableCell className="text-sm">
                           {origem(t.reference_type)}
+                          {t.reference_type === "statement_entry" && t.reference_id && semConta.has(t.reference_id) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-1 h-7 gap-1 px-2 text-xs"
+                              title={`Vincular a uma conta ${t.type === "debit" ? "a pagar" : "a receber"} ou lançar uma nova`}
+                              onClick={() => setClassificando(semConta.get(t.reference_id as string) || null)}
+                            >
+                              <Link2 className="h-3 w-3" /> Vincular ou lançar
+                            </Button>
+                          )}
                         </TableCell>
                         <TableCell className={`text-right text-sm font-medium whitespace-nowrap ${t.type === "credit" ? "text-emerald-600" : "text-destructive"}`}>
                           {t.type === "credit" ? "+" : "-"}{formatCurrencyCents(t.amount_cents)}
@@ -422,6 +443,9 @@ export function BankTransactionsDialog({ bank, open, onOpenChange, formatCurrenc
         </div>
       </DialogContent>
     </Dialog>
+
+    <ClassificarExtratoDialog entry={classificando} onClose={() => setClassificando(null)}
+      onDone={() => { setClassificando(null); loadTransactions(); onChanged?.(); }} />
 
     <AlertDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
       <AlertDialogContent>
