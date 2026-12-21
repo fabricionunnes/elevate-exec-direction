@@ -78,6 +78,19 @@ begin
   _r := _r || jsonb_build_object('etapas', (
     select jsonb_agg(jsonb_build_object('etapa', s.name, 'n', (select count(*) from crm_leads l where l.stage_id = s.id)) order by s.sort_order)
       from crm_stages s where s.pipeline_id = _pipe));
+  -- Instagram: coletado a cada minuto por live_ig_coletar (migração 20261130230000)
+  _r := _r || jsonb_build_object('instagram', (
+    select jsonb_build_object(
+      'ao_vivo', e.ao_vivo, 'inicio', to_char(e.inicio at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI'),
+      'minutos_no_ar', case when e.ao_vivo and e.inicio is not null then floor(extract(epoch from now() - e.inicio) / 60) end,
+      'comentarios', coalesce(e.comentarios, 0), 'erro', e.erro,
+      'coletado', to_char(e.atualizado_em at time zone 'America/Sao_Paulo', 'HH24:MI'),
+      'comentarios_total', (select count(*) from live_ig_comentarios),
+      'ultimos', coalesce((select jsonb_agg(x) from (
+          select jsonb_build_object('usuario', c.username, 'texto', c.texto,
+                 'hora', to_char(c.criado_em at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI')) x
+            from live_ig_comentarios c order by c.criado_em desc limit 12) t), '[]'::jsonb))
+    from live_ig_estado e where e.id = 1));
   _r := _r || jsonb_build_object('atualizado_em', to_char(now() at time zone 'America/Sao_Paulo', 'DD/MM HH24:MI'));
   return _r;
 end $$;
