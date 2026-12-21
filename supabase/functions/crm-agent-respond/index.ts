@@ -1134,7 +1134,7 @@ function buildTools(agent, hasLead) {
   if (agent.scheduling_enabled && (agent.scheduling_staff_ids || []).length > 0) {
     tools.push({
       name: "consultar_horarios",
-      description: `Consulta horários LIVRES na agenda do closer para uma data. Só horários entre ${agent.schedule_hour_start}h e ${agent.schedule_hour_end}h são oferecidos. Use antes de propor horário.`,
+      description: `Consulta horários LIVRES na agenda do closer para uma data. Só horários entre ${agent.schedule_hour_start}h e ${agent.schedule_hour_end}h são oferecidos (em dia de agenda estendida do CALENDÁRIO, vale a faixa daquele dia). Use antes de propor horário.`,
       input_schema: {
         type: "object",
         properties: {
@@ -1741,14 +1741,62 @@ function somaDias(ymd, n) {
   return new Date(new Date(`${ymd}T12:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
 }
 function ddmm(ymd) { return `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`; }
-function diaPermitido(agent, ymd) {
+// ── EXCEÇÕES DE AGENDA POR DATA (Fabrício, 21/12/2026) ───────────────────────────────────────
+// "Liberar pós-evento": nos 2 dias depois de cada evento o closer atende sexta e até a noite.
+// A tabela crm_agenda_excecoes (staff_id, dia, hora_inicio, hora_fim) libera SÓ aquele dia pra
+// aquele closer; fora dela vale a regra normal do agente (dias da semana e faixa de horário).
+let EXC_AGENDA = { em: 0, porStaff: new Map(), porUser: new Map() };
+async function carregarExcecoesAgenda(supabase) {
+  if (Date.now() - EXC_AGENDA.em < 5 * 60000) return;
+  try {
+    const { data, error } = await supabase.from("crm_agenda_excecoes").select("staff_id, dia, hora_inicio, hora_fim").gte("dia", hojeYmdBR()).limit(500);
+    if (error) return;
+    const rows = data || [];
+    const porStaff = new Map(), porUser = new Map();
+    if (rows.length) {
+      const ids = [...new Set(rows.map((r) => r.staff_id))];
+      const { data: st } = await supabase.from("onboarding_staff").select("id, user_id").in("id", ids);
+      const userDe = new Map((st || []).map((x) => [x.id, x.user_id]));
+      for (const r of rows) {
+        const j = { hs: Number(r.hora_inicio), he: Number(r.hora_fim) };
+        const dia = String(r.dia).slice(0, 10);
+        porStaff.set(`${r.staff_id}|${dia}`, j);
+        const u = userDe.get(r.staff_id);
+        if (u) porUser.set(`${u}|${dia}`, j);
+      }
+    }
+    EXC_AGENDA = { em: Date.now(), porStaff, porUser };
+  } catch (_e) { /* sem exceção carregada, vale a regra normal do agente */ }
+}
+function excecaoDoAgente(agent, ymd) {
+  let out = null;
+  for (const id of (agent?.scheduling_staff_ids || []).slice(0, 3)) {
+    const j = EXC_AGENDA.porStaff.get(`${id}|${ymd}`);
+    if (j) out = out ? { hs: Math.min(out.hs, j.hs), he: Math.max(out.he, j.he) } : j;
+  }
+  return out;
+}
+function diaNormal(agent, ymd) {
   return diasDeReuniao(agent).includes(dowDeYmd(ymd)) && !feriadoBR(ymd);
+}
+/** Janela de horário do dia. Com staffUserId, vale só a exceção DAQUELE closer (rodízio). */
+function janelaDoDia(agent, ymd, staffUserId) {
+  const hs = agent?.schedule_hour_start ?? 8, he = agent?.schedule_hour_end ?? 19;
+  const j = staffUserId ? EXC_AGENDA.porUser.get(`${staffUserId}|${ymd}`) : excecaoDoAgente(agent, ymd);
+  const normal = diaNormal(agent, ymd);
+  if (j) return normal ? { hs: Math.min(hs, j.hs), he: Math.max(he, j.he) } : { hs: j.hs, he: j.he };
+  // dia liberado só pela exceção de OUTRO closer: este não atende
+  if (!normal && excecaoDoAgente(agent, ymd)) return { hs: 0, he: 0 };
+  return { hs, he };
+}
+function diaPermitido(agent, ymd) {
+  return diaNormal(agent, ymd) || !!excecaoDoAgente(agent, ymd);
 }
 /** Próximos N dias com agenda a partir de hoje (hoje entra se ainda der tempo na janela). */
 function proximosDiasAgenda(agent, n) {
   const hoje = hojeYmdBR();
   const horaAgora = new Date(Date.now() - 3 * 3600000).getUTCHours();
-  const he = agent?.schedule_hour_end ?? 19;
+  const he = janelaDoDia(agent, hoje).he;
   const out = [];
   for (let i = 0; i <= 21 && out.length < n; i++) {
     const d = somaDias(hoje, i);
@@ -1763,10 +1811,16 @@ function calendarioPrompt(agent) {
   const dias = diasDeReuniao(agent).map((x) => DIAS_PT[x]).join(", ");
   const hs = agent?.schedule_hour_start ?? 8, he = agent?.schedule_hour_end ?? 19;
   const prox = proximosDiasAgenda(agent, 3);
+  const estendidos = [];
+  for (let i = 0; i <= 21; i++) {
+    const d = somaDias(hoje, i), j = excecaoDoAgente(agent, d);
+    if (j) estendidos.push(`${DIAS_PT[dowDeYmd(d)]} ${ddmm(d)} (das ${janelaDoDia(agent, d).hs}h às ${janelaDoDia(agent, d).he}h)`);
+  }
   const rot = (d) => `${DIAS_PT[dowDeYmd(d)]} ${ddmm(d)}` + (feriadoBR(d) ? " (FERIADO, sem agenda)" : (!diaPermitido(agent, d) ? " (sem agenda)" : ""));
   const linhas = [
     `\n\nCALENDÁRIO (use estas datas, não calcule de cabeça): hoje é ${rot(hoje)}. Amanhã é ${rot(amanha)}.`,
     `Reunião só de ${dias}, das ${hs}h às ${he}h, nunca em feriado.`,
+    estendidos.length ? `EXCEÇÃO, agenda estendida: nestes dias pode oferecer normalmente, mesmo fora da regra acima, sempre depois de consultar_horarios: ${estendidos.join("; ")}.` : "",
     prox.length ? `Próximos dias com agenda, NESTA ORDEM: ${prox.map(rot).join("; ")}.` : "",
     `REGRAS: (a) ${diaPermitido(agent, hoje) ? "hoje tem agenda, mas só ofereça horário depois de consultar_horarios" : "HOJE NÃO TEM AGENDA: nunca diga \"pode ser hoje\""}; (b) ao propor um dia, comece SEMPRE pelo primeiro da lista acima e só passe pro seguinte se o lead recusar ou se consultar_horarios não tiver horário; (c) nunca escreva "amanhã" quando amanhã não tem agenda, diga o dia da semana e a data; (d) nunca afirme que uma reunião "já está marcada" ou "já está na agenda" sem que agendar_reuniao tenha confirmado nesta conversa; (e) se o lead pedir um dia sem agenda (fim de semana, feriado, hoje fora da janela), diga que não atende nesse dia e proponha o primeiro dia da lista.`,
   ];
@@ -1790,7 +1844,7 @@ async function horariosLivresDoDia(agent, staffUserId, ymd) {
     });
     const fb = await r.json();
     if (!r.ok || fb.error || !Array.isArray(fb.availableSlots)) return null;
-    const hs = agent.schedule_hour_start ?? 8, he = agent.schedule_hour_end ?? 19;
+    const { hs, he } = janelaDoDia(agent, ymd, staffUserId);
     return fb.availableSlots.filter((sl) => { const h = parseInt(sl.split(":")[0], 10); return h >= hs && h < he; });
   } catch { return null; }
 }
@@ -1918,8 +1972,8 @@ async function runTool(supabase, agent, leadId, name, input, ctx) {
           results.push(`${staff.name}: agenda indisponível (${fb.error || resp.status})`);
           continue;
         }
-        // Filtra à janela do agente
-        const hs = agent.schedule_hour_start ?? 8, he = agent.schedule_hour_end ?? 19;
+        // Filtra à janela do agente (ou à do dia, se for dia de agenda estendida deste closer)
+        const { hs, he } = janelaDoDia(agent, date, staff.user_id);
         const slots = (fb.availableSlots || []).filter((s)=>{
           const h = parseInt(s.split(":")[0], 10);
           return h >= hs && h < he;
@@ -2031,7 +2085,7 @@ async function runTool(supabase, agent, leadId, name, input, ctx) {
         if (rec) return rec;
       }
       const hour = parseInt(m[2], 10);
-      const hs = agent.schedule_hour_start ?? 8, he = agent.schedule_hour_end ?? 19;
+      const { hs, he } = janelaDoDia(agent, m[1]);
       if (hour < hs || hour >= he) return `Erro: fora da janela permitida (${hs}h às ${he}h). Ofereça outro horário.`;
       const dur = agent.meeting_duration_minutes || 60;
       // RODÍZIO: com mais de um closer, vale quem está livre no horário que o lead pediu;
@@ -3338,6 +3392,7 @@ Deno.serve(async (req)=>{
     headers: cors
   });
   const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
+  await carregarExcecoesAgenda(supabase);
   try {
     const body0 = await req.json();
     const { channel, conversation_id, dry_run } = body0;
