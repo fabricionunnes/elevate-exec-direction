@@ -3,8 +3,8 @@
 // as telas de resultado, análise e operação dentro de um elemento. Não usa React por dentro: as
 // telas são HTML e SVG montados à mão, com clique tratado por delegação no elemento raiz. Todo
 // texto que vem do banco (nomes de pessoa, de indicador e da empresa) é escapado em prepararDados.
-const CSS = `.k2{--bg:#F3F5F8;--card:#FFFFFF;--card2:#F8FAFC;--ink:#0B1F33;--mut:#5C6B7A;--line:#E3E8EE;--navy:#082B48;--acc:#F40505;--serie:#0B4F85;--serie2:#9FB3C6;--good:#0B8A5A;--warn:#A9680A;--bad:#D32B1E;--goodbg:#E5F5EE;--warnbg:#FBF1DC;--badbg:#FCE9E7;--side:#082B48;--sideink:#C9D6E2;--sideact:#FFFFFF;--shadow:0 1px 2px rgba(8,43,72,.06),0 4px 16px rgba(8,43,72,.05)}
-.k2[data-tema=dark]{--bg:#0B1118;--card:#131B24;--card2:#182230;--ink:#EAF0F6;--mut:#93A1B0;--line:#243140;--navy:#EAF0F6;--serie:#5AA9E6;--serie2:#4A5B6C;--good:#4FD28A;--warn:#F2B544;--bad:#FF6B6B;--goodbg:#12301F;--warnbg:#35290F;--badbg:#3A1A18;--side:#0A141E;--sideink:#93A1B0;--shadow:none}
+const CSS = `.k2{--bg:#F3F5F8;--card:#FFFFFF;--card2:#F8FAFC;--ink:#0B1F33;--mut:#5C6B7A;--line:#E3E8EE;--navy:#082B48;--acc:#F40505;--serie:#0B4F85;--serie2:#9FB3C6;--pre:#7A8794;--good:#0B8A5A;--warn:#A9680A;--bad:#D32B1E;--goodbg:#E5F5EE;--warnbg:#FBF1DC;--badbg:#FCE9E7;--side:#082B48;--sideink:#C9D6E2;--sideact:#FFFFFF;--shadow:0 1px 2px rgba(8,43,72,.06),0 4px 16px rgba(8,43,72,.05)}
+.k2[data-tema=dark]{--bg:#0B1118;--card:#131B24;--card2:#182230;--ink:#EAF0F6;--mut:#93A1B0;--line:#243140;--navy:#EAF0F6;--serie:#5AA9E6;--serie2:#4A5B6C;--pre:#8794A1;--good:#4FD28A;--warn:#F2B544;--bad:#FF6B6B;--goodbg:#12301F;--warnbg:#35290F;--badbg:#3A1A18;--side:#0A141E;--sideink:#93A1B0;--shadow:none}
 .k2 .num{font-variant-numeric:tabular-nums}
 .k2 .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--line);margin-bottom:18px}
 .k2 .top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px}
@@ -87,6 +87,7 @@ const CSS = `.k2{--bg:#F3F5F8;--card:#FFFFFF;--card2:#F8FAFC;--ink:#0B1F33;--mut
 .k2 .tip b{font-weight:700}
 .k2 .crumb{font-size:12.5px;color:var(--mut);margin-bottom:12px}
 .k2 .crumb a{color:var(--serie);cursor:pointer;text-decoration:none;font-weight:600}
+.k2 .antes{box-sizing:border-box;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
 .k2 .note{background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:14px 16px;color:var(--mut);font-size:12.5px}
 .k2 ul.cob{margin:0;padding-left:18px}
 .k2 ul.cob li{margin:6px 0}
@@ -347,7 +348,8 @@ export function prepararDados(b: any, o: any = {}): any {
   const recente = (k) => { const d = dias[k.k] || {}; for (const x in d) if (x.slice(0, 7) >= (mesesNav[mesesNav.length - 2] || mesAtual) && d[x] > 0) return 1; return 0 };
   const nota = (k) => ((metasMes[k.k] || {})[mesAtual] ? 2 : 0) + recente(k) + (k.t === "R$" ? 0.5 : 0);
   const main = mains.length ? [...mains].sort((x, y) => nota(y) - nota(x))[0].k : null;
-  return { empresa: escH(b.empresa || ""), hoje, mesMin, mesNav: mesesNav[1] || mesesNav[0], kpis, mains: mains.map((k) => k.k), main, vend, dias, sp, mesesTot, metasMes, util, filtrado, recorte: escH(o.rotulo || ""), soUm: !!o.pessoa };
+  const hist = filtrado ? [] : (b.historico || []).map((h) => ({ m: String(h.month_year || "").slice(0, 7), v: +h.revenue || 0, n: h.sales_count == null ? null : +h.sales_count, pre: !!h.is_pre_unv, meta: h.target_revenue == null ? null : +h.target_revenue })).filter((h) => /^\d{4}-\d{2}$/.test(h.m)).sort((x, y) => (x.m < y.m ? -1 : 1));
+  return { hist, temHist: (b.historico || []).length > 0, empresa: escH(b.empresa || ""), hoje, mesMin, mesNav: mesesNav[1] || mesesNav[0], kpis, mains: mains.map((k) => k.k), main, vend, dias, sp, mesesTot, metasMes, util, filtrado, recorte: escH(o.rotulo || ""), soUm: !!o.pessoa };
 }
 
 /** Monta o painel dentro de `root`. opts: { inicial:{tela,mes,main}, onTela(tela,info), onLancar() } */
@@ -465,7 +467,7 @@ const alHtml=a=>a.length?a.map(x=>`<div class="al ${x.v!=null||x.go?'clk':''}" $
 function showTip(e,h){tip.innerHTML=tx(h);tip.style.display='block';const r=root.getBoundingClientRect(),w=tip.offsetWidth;let x=e.clientX-r.left+14;if(e.clientX+14+w>innerWidth-8)x=e.clientX-r.left-w-14;tip.style.left=Math.max(0,x)+'px';tip.style.top=(e.clientY-r.top-10)+'px'}
 const hideTip=()=>tip.style.display='none';
 function eixoY(max){const p=Math.pow(10,Math.floor(Math.log10(max||1))),n=max/p,st=(n<=2?.5:n<=5?1:2)*p,o=[];for(let v=0;v<=max*1.001;v+=st)o.push(v);return o}
-function chart(el,{labels,bars,lines=[],ref,fmt=fR,h=240,tipf,mark}){
+function chart(el,{labels,bars,lines=[],ref,fmt=fR,h=240,tipf,mark,cor,div}){
   if(!el)return;if(!labels.length){el.innerHTML='<div class="note">Nenhum dia útil nem lançamento neste período.</div>';return}
   const W=el.clientWidth||600,L=58,R=14,T=12,B=26,iw=W-L-R,ih=h-T-B,n=labels.length;
   let max=Math.max(1,...(bars||[]).map(b=>b||0),...lines.flatMap(l=>l.v.filter(x=>x!=null)),ref?ref.v:0)*1.08;
@@ -473,8 +475,9 @@ function chart(el,{labels,bars,lines=[],ref,fmt=fR,h=240,tipf,mark}){
   const y=v=>T+ih-(v/max)*ih,bw=iw/n,x=i=>L+bw*i+bw/2,g=css('--line'),mu=css('--mut'),se=css('--serie');
   let s=`<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}">`;
   ys.forEach(v=>s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${g}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${mu}">${fmt(v).replace('R$ ','')}</text>`);
-  const passo=Math.ceil(n/14);labels.forEach((l,i)=>{if(i%passo===0)s+=`<text x="${x(i)}" y="${h-7}" text-anchor="middle" font-size="11" fill="${mu}">${l}</text>`});
-  if(bars)bars.forEach((v,i)=>{if(v==null)return;const w=Math.max(3,Math.min(n<=12?44:26,bw*(n<=12?.5:1)-2)),hh=Math.max(0,y(0)-y(v)),r=Math.min(4,hh);s+=`<path d="M${x(i)-w/2},${y(0)}v${-(hh-r)}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}v${hh-r}z" fill="${mark&&mark(i)?css('--serie2'):se}"/>`});
+  const passo=Math.max(Math.ceil(n/14),Math.ceil(n*(Math.max(...labels.map(l=>String(l).length))*6.5+6)/iw));labels.forEach((l,i)=>{if(i%passo===0)s+=`<text x="${x(i)}" y="${h-7}" text-anchor="middle" font-size="11" fill="${mu}">${l}</text>`});
+  if(bars)bars.forEach((v,i)=>{if(v==null)return;const w=Math.max(3,Math.min(n<=12?44:26,bw*(n<=12?.5:1)-2)),hh=Math.max(0,y(0)-y(v)),r=Math.min(4,hh);s+=`<path d="M${x(i)-w/2},${y(0)}v${-(hh-r)}q0,${-r} ${r},${-r}h${w-2*r}q${r},0 ${r},${r}v${hh-r}z" fill="${cor?cor(i):mark&&mark(i)?css('--serie2'):se}"/>`});
+  if(div&&div.i>0&&div.i<n){const dx=L+bw*div.i;s+=`<line x1="${dx}" x2="${dx}" y1="${T}" y2="${T+ih}" stroke="${css('--ink')}" stroke-width="1.5" stroke-dasharray="4 4"/><text x="${dx>L+iw*.6?dx-6:dx+6}" y="${T+11}" text-anchor="${dx>L+iw*.6?'end':'start'}" font-size="11" font-weight="600" fill="${css('--ink')}">${div.t}</text>`}
   if(ref)s+=`<line x1="${L}" x2="${W-R}" y1="${y(ref.v)}" y2="${y(ref.v)}" stroke="${css('--ink')}" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-R}" y="${y(ref.v)-6}" text-anchor="end" font-size="11" font-weight="600" fill="${css('--ink')}">${ref.t}</text>`;
   lines.forEach(l=>{let d='';l.v.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+x(i)+','+y(v)});s+=`<path d="${d}" fill="none" stroke="${l.c}" stroke-width="2" ${l.dash?'stroke-dasharray="6 5"':''} stroke-linejoin="round"/>`;
     if(l.end){let li=l.v.length-1;while(li>0&&l.v[li]==null)li--;s+=`<circle cx="${x(li)}" cy="${y(l.v[li])}" r="4" fill="${l.c}" stroke="${css('--card')}" stroke-width="2"/>`}});
@@ -636,8 +639,37 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
   <div class="c"><h3>${sn} por dia</h3><p class="d">Dia a dia no \u2060mês selecionado.</p><div id="g2"></div></div></div>`,
     () => gDia($("#g2"), m, null, sel)] };
 
+  // Histórico de vendas mensal cadastrado (company_sales_history): meses de antes e de depois da UNV.
+  // Mês sem linha no histórico usa o total lançado do indicador principal, quando ele é em R$.
+  const histBloco = (f, ma) => {
+    if (D.filtrado) return D.temHist ? ['<div class="c"><h3>Antes e depois da UNV</h3><p class="d">O histórico de vendas de antes da UNV é da empresa inteira. Tire o filtro pra ver.</p></div>', null] : ["", null];
+    const H = D.hist || []; if (!H.length) return ["", null];
+    const mapa = {}; H.forEach((h) => (mapa[h.m] = { m: h.m, v: h.v, n: h.n, pre: h.pre, meta: h.meta, lanc: false }));
+    const prim = H.filter((h) => !h.pre)[0], ultPre = H.filter((h) => h.pre).slice(-1)[0];
+    if (mon(MAIN)) Object.keys(f).forEach((m) => { if (!mapa[m] && m <= ma && (!ultPre || m > ultPre.m)) mapa[m] = { m, v: f[m], n: null, pre: false, meta: (D.metasMes[MAIN] || {})[m] || null, lanc: true } });
+    const L = Object.values(mapa).sort((x: any, y: any) => (x.m < y.m ? -1 : 1)) as any[];
+    const pre = L.filter((x) => x.pre), pos = L.filter((x) => !x.pre), posF = pos.filter((x) => x.m < ma), med = (a) => (a.length ? a.reduce((t, x) => t + x.v, 0) / a.length : null);
+    const mPre = med(pre), mPos = med(posF), var_ = mPre && mPos != null ? ((mPos - mPre) / mPre) * 100 : null, melhor = L.length ? L.reduce((a, x) => (x.v > a.v ? x : a), L[0]) : null;
+    const curto = (m) => MES[+m.slice(5) - 1].slice(0, 3) + "/" + m.slice(2, 4), longo = (m) => MES[+m.slice(5) - 1] + " de " + m.slice(0, 4);
+    const fase = (x) => (x.pre ? "Antes da UNV" : x.m === ma ? "Depois da UNV, em andamento" : "Depois da UNV");
+    const ticket = (x) => (x.n ? fMoney(x.v / x.n) : "–");
+    const html = `<div class="c"><h3>Antes e depois da UNV</h3><p class="d">Vendas mês a mês, com o histórico de antes da entrada na UNV.${pos.some((x) => x.lanc) ? " Depois da entrada, mês sem histórico cadastrado usa o total lançado de " + nm() + "." : ""}</p>
+   <div class="four" style="margin-bottom:14px">
+    <div class="antes"><span class="lbl">Média mensal antes</span><div class="big num" style="font-size:24px">${mPre != null ? fMoney(mPre) : "–"}</div><span class="sm">${pre.length ? pre.length + (pre.length === 1 ? " mês" : " meses") + ", de " + curto(pre[0].m) + " a " + curto(pre[pre.length - 1].m) : "sem mês cadastrado"}</span></div>
+    <div class="antes"><span class="lbl">Média mensal depois</span><div class="big num" style="font-size:24px">${mPos != null ? fMoney(mPos) : "–"}</div><span class="sm">${posF.length ? posF.length + (posF.length === 1 ? " mês fechado" : " meses fechados") : "ainda sem mês fechado depois da entrada"}</span></div>
+    <div class="antes"><span class="lbl">Depois contra antes</span><div class="big num" style="font-size:24px">${var_ != null ? (var_ > 0 ? "+" : "") + Math.round(var_) + "%" : "–"}</div><span class="sm">${var_ != null ? delta(var_) + " na média mensal" : "precisa de um mês fechado em cada fase"}</span></div>
+    <div class="antes"><span class="lbl">Melhor mês do histórico</span><div class="big num" style="font-size:24px">${melhor ? fMoney(melhor.v) : "–"}</div><span class="sm">${melhor ? longo(melhor.m) + ", " + (melhor.pre ? "antes" : "depois") + " da UNV" : ""}</span></div></div>
+   <div class="leg"><span><i class="sq" style="background:var(--pre)"></i>Antes da UNV</span><span><i class="sq" style="background:var(--serie)"></i>Depois da UNV</span>${pos.some((x) => x.m === ma) ? '<span><i class="sq" style="background:var(--serie);opacity:.45"></i>Mês em andamento</span>' : ""}${mPre != null ? '<span><i style="border-color:var(--pre);border-top-style:dashed"></i>Média de antes</span>' : ""}</div><div id="gh"></div>
+   <div style="overflow:auto;margin-top:12px;max-height:372px"><table class="num"><thead><tr><th>Mês</th><th>Fase</th><th>Vendas (R$)</th><th>Contra a média de antes</th><th>Nº de vendas</th><th>Ticket médio</th></tr></thead><tbody>${[...L].reverse().map((x) => `<tr><td style="font-weight:600">${longo(x.m)}</td><td><span class="pill neu">${fase(x)}</span></td><td>${"R$ " + x.v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td>${mPre && x.m !== ma ? delta(((x.v - mPre) / mPre) * 100) : "–"}</td><td>${x.n != null ? fN(x.n) : "–"}</td><td>${ticket(x)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    const draw = () => { const se = css("--serie"), cp = css("--pre"), iDiv = pre.length && pos.length && pre[pre.length - 1].m < pos[0].m ? pre.length : 0; // só marca a entrada quando as fases não se misturam no tempo
+      chart($("#gh"), { labels: L.map((x) => curto(x.m)), bars: L.map((x) => x.v), fmt: fMoney, h: 280, cor: (i) => (L[i].pre ? cp : L[i].m === ma ? se + "73" : se), div: iDiv ? { i: iDiv, t: "Entrada na UNV" } : null,
+        lines: mPre != null ? [{ v: L.map(() => mPre), c: cp, dash: 1 }] : [],
+        tipf: (i) => `<b>${longo(L[i].m)}</b><br>${fase(L[i])}<br>Vendas: R$ ${L[i].v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${L[i].n != null ? "<br>Nº de vendas: " + fN(L[i].n) + "<br>Ticket médio: " + ticket(L[i]) : ""}${mPre && L[i].m !== ma ? "<br>Contra a média de antes: " + (L[i].v >= mPre ? "+" : "") + Math.round(((L[i].v - mPre) / mPre) * 100) + "%" : ""}` }) };
+    return [html, draw] };
+
   T.evol = () => { const f = D.mesesTot[MAIN] || {}, MM = D.metasMes[MAIN] || {}, ma = D.hoje.slice(0, 7), ms = Object.keys(f).filter((x) => x <= ma).sort(), n = P.vendas ? D.mesesTot[P.vendas] || {} : null, c = calc(ma, null);
-    if (!ms.length) return ['<div class="note">Ainda não há lançamentos pra montar a evolução.</div>', null];
+    const [hH, hD] = histBloco(f, ma);
+    if (!ms.length) return [hH ? `<div class="grid"><div class="note">Ainda não há lançamentos pra montar a evolução do indicador.</div>${hH}</div>` : '<div class="note">Ainda não há lançamentos pra montar a evolução.</div>', hD];
     const fech = ms.filter((x) => x < ma), melhor = fech.length ? fech.reduce((a, x) => (f[x] > f[a] ? x : a), fech[0]) : null, u3 = fech.slice(-3), a3 = fech.slice(-6, -3), s = (a) => a.reduce((t, x) => t + f[x], 0);
     const bate = fech.filter((x) => MM[x] && f[x] >= MM[x]).length, comMeta = fech.filter((x) => MM[x]).length;
     const lb = ms.map((x) => MES[+x.slice(5) - 1].slice(0, 3) + "/" + x.slice(2, 4));
@@ -647,8 +679,8 @@ T.time=()=>{const m=S.mes,t=time(m),tot=t.reduce((a,x)=>a+x.real,0),cm=t.filter(
    <div class="c"><span class="lbl">Média mensal</span><div class="big num" style="font-size:26px">${fech.length ? fR(s(fech) / fech.length) : "–"}</div><span class="sm">${fech.length} ${fech.length === 1 ? "mês fechado" : "meses fechados"}</span></div>
    <div class="c"><span class="lbl">Meses com meta batida</span><div class="big num" style="font-size:26px">${bate}<small> de ${comMeta}</small></div><span class="sm">entre os meses com meta cadastrada</span></div></div>
   <div class="c"><h3>${nm()} mês a mês</h3><p class="d">Barra clara é o mês em andamento. A linha é a meta de cada mês.</p><div class="leg"><span><i class="sq" style="background:var(--serie)"></i>${nm()}</span><span><i class="sq" style="background:var(--serie2)"></i>Mês em andamento</span><span><i style="border-color:var(--ink)"></i>Meta do mês</span></div><div id="g1"></div></div>
-  ${n ? `<div class="two" style="grid-template-columns:1fr 1fr"><div class="c"><h3>${kp(P.vendas).n} por mês</h3><p class="d">Quantidade no mês.</p><div id="g3"></div></div><div class="c"><h3>Ticket médio por mês</h3><p class="d">${nm()} dividido por ${kp(P.vendas).n.toLowerCase()}.</p><div id="g4"></div></div></div>` : ""}</div>`,
-    () => { const cur = (i) => ms[i] === ma;
+  ${n ? `<div class="two" style="grid-template-columns:1fr 1fr"><div class="c"><h3>${kp(P.vendas).n} por mês</h3><p class="d">Quantidade no mês.</p><div id="g3"></div></div><div class="c"><h3>Ticket médio por mês</h3><p class="d">${nm()} dividido por ${kp(P.vendas).n.toLowerCase()}.</p><div id="g4"></div></div></div>` : ""}${hH}</div>`,
+    () => { const cur = (i) => ms[i] === ma; if (hD) hD();
       chart($("#g1"), { labels: lb, bars: ms.map((x) => f[x]), lines: [{ v: ms.map((x) => MM[x] ?? null), c: css("--ink"), end: 0 }], h: 270, mark: cur, tipf: (i) => `<b>${mesLbl(ms[i])}</b>${cur(i) ? " (em andamento)" : ""}<br>${nm()}: ${fRf(f[ms[i]])}${MM[ms[i]] ? `<br>Meta: ${fRf(MM[ms[i]])}<br>Atingiu ${fP((f[ms[i]] / MM[ms[i]]) * 100)}` : ""}${cur(i) && c.pass.length ? `<br>Projeção: ${fRf(c.proj)}` : ""}` });
       if (n) { chart($("#g3"), { labels: lb, bars: ms.map((x) => n[x] || 0), fmt: fN, h: 200, mark: cur, tipf: (i) => `<b>${mesLbl(ms[i])}</b><br>${fN(n[ms[i]] || 0)}` });
         chart($("#g4"), { labels: lb, bars: ms.map((x) => (n[x] ? f[x] / n[x] : 0)), fmt: fMoney, h: 200, mark: cur, tipf: (i) => `<b>${mesLbl(ms[i])}</b><br>Ticket médio: ${fMoney(n[ms[i]] ? f[ms[i]] / n[ms[i]] : 0)}` }) } }] };
