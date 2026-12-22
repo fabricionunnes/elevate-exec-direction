@@ -68,8 +68,14 @@ function KPIsV2Tela({ companyId, projectId, isStaff, acessoTotal, podeEndomarket
     const n = ++pedido.current;
     setCarregando(true);
     setErro(null);
-    const { data, error } = await (supabase as any).rpc("kpis2_dados", { p_company: companyId, p_meses: 6 });
+    // o histórico mensal de vendas (antes e depois da UNV) vem do cadastro que o painel clássico já usa
+    const [{ data, error }, hist] = await Promise.all([
+      (supabase as any).rpc("kpis2_dados", { p_company: companyId, p_meses: 6 }),
+      (supabase as any).from("company_sales_history").select("month_year, revenue, sales_count, is_pre_unv, target_revenue").eq("company_id", companyId).order("month_year", { ascending: true }),
+    ]);
     if (n !== pedido.current) return;
+    if (hist?.error) console.error("[kpis2] histórico", hist.error);
+    if (data && typeof data === "object") (data as any).historico = hist?.data || [];
     if (error || !data) {
       console.error("[kpis2] carregar", error);
       setErro("Não consegui carregar os indicadores desta empresa.");
