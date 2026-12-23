@@ -44,7 +44,7 @@ export function FechamentoAlpha({ d, x, projectId, onSalvo, irPara }: {
   return (
     <>
       <div className="al-aviso">
-        Todo mês você confere os números e fecha o mês aqui, até o dia 10 do mês seguinte. Mês fechado no prazo mantém o seu painel e o diagnóstico em dia.
+        Todo mês você confere os números e fecha o mês aqui, até o dia 10 do mês seguinte. Mês fechado no prazo conta na Saúde do sistema e é a sua confirmação de que os números do mês estão certos.
         Neste ano: <b>{noPrazo} fechados no prazo</b>{pend.length ? <> e <b>{pend.length} aguardando fechamento</b></> : null}.
       </div>
       <div className="al-fech">
@@ -99,7 +99,7 @@ export function FechamentoAlpha({ d, x, projectId, onSalvo, irPara }: {
           1. Confira se todas as vendas e despesas do mês estão no sistema (aba Lançamentos).<br />
           2. Classifique o que estiver sem categoria, para o DRE mostrar onde o dinheiro foi.<br />
           3. Olhe o DRE e o fluxo de caixa do mês. Se o número não bate com o banco, corrija antes de fechar.<br />
-          4. Clique em Fechar o mês. O sistema registra a data, e o mês passa a valer no diagnóstico e na participação de lucro.
+          4. Clique em Fechar o mês. O sistema registra a data e se o fechamento foi no prazo, e isso conta na Saúde do sistema. Se precisar corrigir algo depois, use Reabrir.
         </div>
       </Panel>
     </>
