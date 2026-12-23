@@ -231,3 +231,5 @@ project_id = "czmyjgdixwhpfasfugkm"
     verify_jwt = false
   [functions.trilobit-erp-sync]
     verify_jwt = false
+  [functions.asaas-negativacoes]
+    verify_jwt = false
