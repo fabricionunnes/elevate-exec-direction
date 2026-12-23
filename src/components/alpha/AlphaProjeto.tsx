@@ -97,6 +97,26 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
   };
 
   const [ano, setAno] = useState(new Date().getFullYear());
+  // empresa cujo ano de abertura já foi decidido: o painel só carrega depois disso
+  const [anoDecididoPara, setAnoDecididoPara] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const atualAno = new Date().getFullYear();
+      let abrir = atualAno;
+      try {
+        // quem entrou no fim do ano só tem plano no ano seguinte: abre direto nele, em vez de mostrar tudo zerado
+        const { data } = await (supabase as any).from("alpha_plano_meses").select("ano")
+          .eq("project_id", pid).in("ano", [atualAno, atualAno + 1]).gt("receita", 0);
+        const comPlano = new Set((data ?? []).map((x: { ano: number }) => x.ano));
+        if (!comPlano.has(atualAno) && comPlano.has(atualAno + 1)) abrir = atualAno + 1;
+      } catch { /* sem resposta, fica no ano atual */ }
+      if (!vivo) return;
+      setAno(abrir);
+      setAnoDecididoPara(pid);
+    })();
+    return () => { vivo = false; };
+  }, [pid]);
   const [aba, setAba] = useState<Aba>(() => {
     const q = new URLSearchParams(window.location.hash.split("?")[1] || "").get("alpha");
     return (ABAS.some((a) => a.k === q) ? q : "painel") as Aba;
@@ -151,7 +171,7 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
     setCarregando(false);
   }, [pid, ano, projectId]);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { if (anoDecididoPara === pid) carregar(); }, [carregar, anoDecididoPara, pid]);
 
   const resumo = useMemo(() => (dados ? resumir(dados, anterior) : null), [dados, anterior]);
   const anos = [ano - 1, ano, ano + 1].filter((a) => a >= 2024);
