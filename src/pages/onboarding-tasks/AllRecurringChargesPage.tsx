@@ -72,6 +72,7 @@ import { ReceivableEditDialog } from "@/components/financial/ReceivableEditDialo
 import { CFOFilterBar, type CFOFilters } from "@/components/financial/CFOFilterBar";
 import { BillingRulesPanel } from "@/components/financial/BillingRulesPanel";
 import { BillingAgentPanel } from "@/components/financial/BillingAgentPanel";
+import { NegativacoesPanel } from "@/components/financial/NegativacoesPanel";
 import { SuppliersPanel } from "@/components/financial/SuppliersPanel";
 import { WhatsAppInstancePanel } from "@/components/financial/WhatsAppInstancePanel";
 import { FinancialInboxPanel } from "@/components/financial/FinancialInboxPanel";
@@ -178,6 +179,8 @@ const NAV_ITEMS = [
   { key: "balanco", label: "Balanço Patrimonial", icon: Scale, permKey: FINANCIAL_PERMISSION_KEYS.fin_balanco },
   { key: "relatorio-executivo", label: "Relatório Executivo", icon: FileCheck, permKey: FINANCIAL_PERMISSION_KEYS.fin_relatorio_executivo },
   { key: "planejamento", label: "Planejamento", icon: Target, permKey: FINANCIAL_PERMISSION_KEYS.fin_dre },
+  // 23/12/2026, Fabrício: listar no Financeiro todos que estão em negativação no Asaas
+  { key: "negativados", label: "Negativados (Serasa)", icon: ShieldAlert, permKey: FINANCIAL_PERMISSION_KEYS.fin_overdue },
   { key: "negativacao", label: "Régua Negativação", icon: ShieldAlert, permKey: FINANCIAL_PERMISSION_KEYS.fin_overdue },
   { key: "banks", label: "Bancos", icon: Landmark, permKey: FINANCIAL_PERMISSION_KEYS.fin_banks },
   { key: "separator-cfo-ai", label: "── CFO IA ──", icon: Brain, permKey: FINANCIAL_PERMISSION_KEYS.fin_cfo_ai, isSeparator: true },
@@ -2851,6 +2854,9 @@ export default function AllRecurringChargesPage() {
           )}
           {activeTab === "agente-cobranca" && (
             <BillingAgentPanel />
+          )}
+          {activeTab === "negativados" && hasPerm(FINANCIAL_PERMISSION_KEYS.fin_overdue) && (
+            <NegativacoesPanel />
           )}
           {activeTab === "suppliers" && (
             <SuppliersPanel />
