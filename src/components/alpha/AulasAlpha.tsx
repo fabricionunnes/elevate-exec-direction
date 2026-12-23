@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AULAS, type Aula } from "./aulas";
 
 const CHAVE = "alpha-aulas-vistas";
+// Vídeos das aulas (23/12/2026): narrados, gravados com uma empresa fictícia. Ficam no depósito público academy-videos.
+const VIDEOS = "https://xrncvhzxjmddqluxoosu.supabase.co/storage/v1/object/public/academy-videos/alpha-aulas";
+const VERSAO_VIDEO = "1";
 
 function lerVistas(): string[] {
   try { return JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch { return []; }
@@ -19,7 +22,6 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
   const aula: Aula = AULAS[idx] ?? AULAS[0];
   const feita = vistas.includes(aula.k);
   const pct = Math.round((vistas.filter((v) => AULAS.some((a) => a.k === v)).length / AULAS.length) * 100);
-  const totalMin = AULAS.reduce((s, a) => s + a.minutos, 0);
 
   const abrir = (k: string) => { setAberta(k); window.scrollTo(0, 0); };
   const alternarFeita = () => setVistas((v) => (feita ? v.filter((x) => x !== aula.k) : [...v, aula.k]));
@@ -31,7 +33,7 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
   return (
     <div className="al-aulas">
       <div className="al-aviso">
-        {AULAS.length} aulas, uma para cada tela do painel, cerca de {totalMin} minutos no total. Comece por “Como o painel funciona” e siga a ordem: cada aula termina com um botão que leva direto à tela para você praticar.
+        {AULAS.length} aulas em vídeo, uma para cada tela do painel. Assista na ordem, começando por “Como o painel funciona”. Embaixo de cada vídeo fica o passo a passo por escrito e um botão que leva direto à tela para você praticar.
       </div>
 
       <div className="al-aulas-grid">
@@ -50,7 +52,7 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
                 return (
                   <button type="button" key={a.k} className={`al-nav al-aula-item ${aberta === a.k ? "on" : ""}`} aria-current={aberta === a.k ? "true" : undefined} onClick={() => abrir(a.k)}>
                     <span className={`al-aula-n ${ok ? "ok" : ""}`}>{ok ? "✓" : n}</span>
-                    <span>{a.titulo}<small>{a.minutos} min</small></span>
+                    <span>{a.titulo}<small>vídeo · {a.minutos} min</small></span>
                   </button>
                 );
               })}
@@ -64,6 +66,18 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
             <h2>{aula.titulo}</h2>
             <p>{aula.resumo}</p>
           </div>
+
+          <video
+            key={aula.k}
+            className="al-aula-video"
+            controls
+            playsInline
+            preload="metadata"
+            poster={`${VIDEOS}/capa-${aula.k}.jpg?v=${VERSAO_VIDEO}`}
+            src={`${VIDEOS}/aula-${aula.k}.mp4?v=${VERSAO_VIDEO}`}
+            onEnded={() => { if (!vistas.includes(aula.k)) setVistas((v) => [...v, aula.k]); }}
+            style={{ width: "100%", aspectRatio: "16 / 9", background: "#0A0A0A", border: "1px solid var(--line)", borderRadius: 8 }}
+          />
 
           <section>
             <h3>Passo a passo</h3>
