@@ -653,6 +653,48 @@ async function despacharPdfsPendentes(
   return out;
 }
 
+// PDF que não chegou (23/12/2026): passou do horário combinado e a empresa ainda não mandou o PDF do dia,
+// o Marcelo pede no grupo de gestão. Uma vez por dia, de segunda a sábado, fora de feriado. Sai só da
+// instância configurada (não cai pro número do Fabrício se ela estiver desconectada: tenta na rodada seguinte).
+function textoCobrancaPdf(): string {
+  const sauda = { manhã: "Bom dia", tarde: "Boa tarde", noite: "Boa noite" }[brDayPeriod()];
+  return `${sauda}, pessoal. O PDF de vendas ainda não chegou aqui no grupo hoje. Conseguem mandar? Assim que chegar, sai a análise e o ranking.`;
+}
+async function cobrarPdfsAtrasados(
+  supabase: SupabaseClient,
+  companies: { id: string; name: string }[],
+  cfgDe: (id: string) => { enabled: boolean; instance: string | null },
+  gestaoGroups: Map<string, { jid: string; name: string }>,
+  dateBR: string,
+): Promise<any[]> {
+  const out: any[] = [];
+  if (brDow() === 0) return out;
+  const { data: cfgs, error } = await supabase.from("pdf_vendas_configs")
+    .select("company_id, cobrar_as, cobrar_instancia, cobrado_em").eq("enabled", true).not("cobrar_as", "is", null);
+  if (error) { console.error("pdf_vendas_configs", error.message); return out; }
+  for (const k of (cfgs || []) as any[]) {
+    if (k.cobrado_em === dateBR || !dueAgora(String(k.cobrar_as))) continue;
+    const c = companies.find((x) => x.id === k.company_id);
+    const group = gestaoGroups.get(k.company_id);
+    if (!c || !group || !cfgDe(k.company_id).enabled) continue;
+    const { data: chegou } = await supabase.from("pdf_vendas_recebidos").select("id")
+      .eq("company_id", k.company_id).gte("recebido_em", `${dateBR}T00:00:00-03:00`).limit(1);
+    if (chegou?.length) continue;
+    const instancia = String(k.cobrar_instancia || "marceloalmeida");
+    const { data: inst } = await supabase.from("whatsapp_instances").select("instance_name")
+      .eq("instance_name", instancia).eq("status", "connected").maybeSingle();
+    if (!inst) { out.push({ company: c.name, skipped: `instância ${instancia} desconectada` }); continue; }
+    // trava: só uma rodada cobra no dia
+    const { data: claim } = await supabase.from("pdf_vendas_configs").update({ cobrado_em: dateBR })
+      .eq("company_id", k.company_id).or(`cobrado_em.is.null,cobrado_em.lt.${dateBR}`).select("company_id");
+    if (!claim?.length) continue;
+    const ok = await sendWhatsApp(supabase, group.jid, textoCobrancaPdf(), instancia);
+    if (!ok) await supabase.from("pdf_vendas_configs").update({ cobrado_em: k.cobrado_em || null }).eq("company_id", k.company_id);
+    out.push({ company: c.name, cobrado: ok });
+  }
+  return out;
+}
+
 // Cliente com menos de 15 dias de UNV não recebe o resumo nem a cobrança de indicadores (Fabrício, 08/12/2026:
 // "só pode ser iniciada quando a empresa fizer 15 dias com a gente, antes disso não faz sentido"; a Brasil Importex
 // foi cobrada no primeiro dia). Conta do início do contrato; sem ele, do cadastro da empresa.
@@ -750,7 +792,9 @@ Deno.serve(async (req) => {
       const s = cfg.get(c.id) || defCfg();
       const r = await processCompany(supabase, c, { morning: true, live: false, dry: true, instance: s.instance, group: gestaoGroups.get(c.id) || { jid: "", name: "" }, refDay, fontePdf: true });
       const ranking = await rankingPdfTexto(supabase, c.id, refDay);
-      return json({ ok: true, mode: "apos_pdf", company: c.name, grupo: gestaoGroups.get(c.id)?.name || null, dia: refDay, analise: r.preview || null, ranking });
+      const { data: kc } = await supabase.from("pdf_vendas_configs").select("cobrar_as, cobrar_instancia, cobrado_em").eq("company_id", c.id).maybeSingle();
+      const cobranca = (kc as any)?.cobrar_as ? { horario: (kc as any).cobrar_as, instancia: (kc as any).cobrar_instancia, ultima: (kc as any).cobrado_em, texto: textoCobrancaPdf() } : null;
+      return json({ ok: true, mode: "apos_pdf", company: c.name, grupo: gestaoGroups.get(c.id)?.name || null, dia: refDay, analise: r.preview || null, ranking, cobranca });
     }
 
     // ── APÓS A PLANILHA: chamado pela kpi-planilha-diaria quando o quadro do dia chega no grupo ──
@@ -787,6 +831,9 @@ Deno.serve(async (req) => {
       const pdfs = await despacharPdfsPendentes(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups)
         .catch((e) => { console.error("despacharPdfsPendentes", String(e)); return []; });
       if (holiday) return json({ ok: true, mode: "scheduled", skipped: "feriado nacional", dateBR, pdfs });
+      // PDF que não chegou até o horário combinado: o Marcelo pede no grupo
+      const cobrancas = await cobrarPdfsAtrasados(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups, dateBR)
+        .catch((e) => { console.error("cobrarPdfsAtrasados", String(e)); return []; });
       const slot = brNowSlot();
       const dow = brDow();
       const { data: sentRows } = await supabase.from("company_resumo_sent").select("company_id").eq("sent_date", dateBR);
@@ -815,7 +862,7 @@ Deno.serve(async (req) => {
         else await supabase.from("company_resumo_sent").delete().eq("company_id", c.id).eq("sent_date", dateBR);
         results.push({ company: c.name, sendTime: s.sendTime, ...r });
       }
-      return json({ ok: true, mode: "scheduled", slot, dow, sent, results, pdfs });
+      return json({ ok: true, mode: "scheduled", slot, dow, sent, results, pdfs, cobrancas });
     }
 
     // ── MODOS MANUAIS (live / morning / companyId / dry) ──
