@@ -1,0 +1,108 @@
+// Menu Aulas do Mastermind Alpha (23/12/2026): uma aula por tela do painel, com passo a passo,
+// o que é cada detalhe e os cuidados. O progresso (aulas concluídas) fica salvo no navegador.
+import { useEffect, useMemo, useState } from "react";
+import { AULAS, type Aula } from "./aulas";
+
+const CHAVE = "alpha-aulas-vistas";
+
+function lerVistas(): string[] {
+  try { return JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch { return []; }
+}
+
+export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
+  const [aberta, setAberta] = useState<string>(AULAS[0].k);
+  const [vistas, setVistas] = useState<string[]>(lerVistas);
+  useEffect(() => { try { localStorage.setItem(CHAVE, JSON.stringify(vistas)); } catch { /* sem armazenamento local */ } }, [vistas]);
+
+  const grupos = useMemo(() => Array.from(new Set(AULAS.map((a) => a.grupo))), []);
+  const idx = AULAS.findIndex((a) => a.k === aberta);
+  const aula: Aula = AULAS[idx] ?? AULAS[0];
+  const feita = vistas.includes(aula.k);
+  const pct = Math.round((vistas.filter((v) => AULAS.some((a) => a.k === v)).length / AULAS.length) * 100);
+  const totalMin = AULAS.reduce((s, a) => s + a.minutos, 0);
+
+  const abrir = (k: string) => { setAberta(k); window.scrollTo(0, 0); };
+  const alternarFeita = () => setVistas((v) => (feita ? v.filter((x) => x !== aula.k) : [...v, aula.k]));
+  const concluirEProxima = () => {
+    if (!feita) setVistas((v) => [...v, aula.k]);
+    if (idx < AULAS.length - 1) abrir(AULAS[idx + 1].k);
+  };
+
+  return (
+    <div className="al-aulas">
+      <div className="al-aviso">
+        {AULAS.length} aulas, uma para cada tela do painel, cerca de {totalMin} minutos no total. Comece por “Como o painel funciona” e siga a ordem: cada aula termina com um botão que leva direto à tela para você praticar.
+      </div>
+
+      <div className="al-aulas-grid">
+        <aside className="al-aulas-lista" aria-label="Lista de aulas">
+          <div className="al-aulas-prog">
+            <div className="lbl">Seu progresso</div>
+            <strong>{pct}%</strong>
+            <div className="al-prog"><i className={pct >= 100 ? "g" : ""} style={{ width: `${pct}%` }} /></div>
+          </div>
+          {grupos.map((g) => (
+            <div key={g} className="al-side-g">
+              <div className="lbl">{g}</div>
+              {AULAS.filter((a) => a.grupo === g).map((a) => {
+                const n = AULAS.indexOf(a) + 1;
+                const ok = vistas.includes(a.k);
+                return (
+                  <button type="button" key={a.k} className={`al-nav al-aula-item ${aberta === a.k ? "on" : ""}`} aria-current={aberta === a.k ? "true" : undefined} onClick={() => abrir(a.k)}>
+                    <span className={`al-aula-n ${ok ? "ok" : ""}`}>{ok ? "✓" : n}</span>
+                    <span>{a.titulo}<small>{a.minutos} min</small></span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
+
+        <article className="p al-aula-cont">
+          <div className="al-aula-cab">
+            <span className="lbl">Aula {idx + 1} de {AULAS.length} · {aula.grupo} · {aula.minutos} min</span>
+            <h2>{aula.titulo}</h2>
+            <p>{aula.resumo}</p>
+          </div>
+
+          <section>
+            <h3>Passo a passo</h3>
+            <ol className="al-aula-passos">
+              {aula.passos.map((p) => <li key={p}>{p}</li>)}
+            </ol>
+          </section>
+
+          <section>
+            <h3>O que é cada detalhe da tela</h3>
+            <dl className="al-aula-det">
+              {aula.detalhes.map((d) => (
+                <div key={d.rotulo}>
+                  <dt>{d.rotulo}</dt>
+                  <dd>{d.texto}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {aula.cuidados && aula.cuidados.length > 0 && (
+            <section>
+              <h3>Cuidados</h3>
+              <ul className="al-aula-cuid">
+                {aula.cuidados.map((c) => <li key={c}>{c}</li>)}
+              </ul>
+            </section>
+          )}
+
+          {aula.dica && <div className="al-aviso al-aula-dica"><b>Dica: </b>{aula.dica}</div>}
+
+          <div className="al-aula-acoes">
+            {aula.tela && <button type="button" className="al-btn pri" onClick={() => irPara(aula.tela!)}>Abrir esta tela para praticar</button>}
+            <button type="button" className="al-btn" onClick={alternarFeita}>{feita ? "Marcar como não vista" : "Marcar como vista"}</button>
+            {idx > 0 && <button type="button" className="al-btn" onClick={() => abrir(AULAS[idx - 1].k)}>Aula anterior</button>}
+            {idx < AULAS.length - 1 && <button type="button" className="al-btn" onClick={concluirEProxima}>Concluir e ir para a próxima</button>}
+          </div>
+        </article>
+      </div>
+    </div>
+  );
+}

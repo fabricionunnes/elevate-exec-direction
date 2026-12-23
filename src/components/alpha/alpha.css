@@ -141,3 +141,34 @@ button.al-check { cursor: pointer; }
 .pc .al-main .k6 .p.main .val, .pc .al-main .k6 .val { font-size: clamp(20px, 2vw, 28px); }
 @media (max-width: 980px) { .pc .al-main .k6 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .pc .al-main .k6 { grid-template-columns: 1fr; } }
+/* Aulas do painel (23/12/2026) */
+.pc .al-aulas { display: grid; gap: 12px; }
+.pc .al-aulas-grid { display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: start; }
+.pc .al-aulas-lista { display: grid; gap: 12px; position: sticky; top: 12px; }
+.pc .al-aulas-prog { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
+.pc .al-aulas-prog strong { font-size: 20px; color: var(--gold); }
+.pc .al-aula-item { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; line-height: 1.35; }
+.pc .al-aula-item small { display: block; color: var(--mute); font-weight: 500; font-size: 10.5px; margin-top: 1px; }
+.pc .al-aula-n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 10.5px; color: var(--ink2); }
+.pc .al-aula-n.ok { background: var(--gold); border-color: var(--gold); color: #0E0E0E; font-weight: 800; }
+.pc .al-aula-cont { display: grid; gap: 18px; padding: 20px 22px; }
+.pc .al-aula-cab .lbl { color: var(--gold); }
+.pc .al-aula-cab h2 { font-size: 22px; font-weight: 800; color: var(--ink); margin: 6px 0 8px; }
+.pc .al-aula-cab p { color: var(--ink2); font-size: 13.5px; line-height: 1.55; }
+.pc .al-aula-cont h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin-bottom: 10px; }
+.pc .al-aula-passos { counter-reset: passo; display: grid; gap: 8px; list-style: none; padding: 0; }
+.pc .al-aula-passos li { counter-increment: passo; display: grid; grid-template-columns: 26px 1fr; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.pc .al-aula-passos li::before { content: counter(passo); width: 24px; height: 24px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--gold); color: var(--gold); display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+.pc .al-aula-det { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pc .al-aula-det > div { display: grid; grid-template-columns: 210px 1fr; gap: 14px; background: var(--panel); padding: 10px 14px; }
+.pc .al-aula-det dt { font-weight: 700; font-size: 12.5px; color: var(--ink); }
+.pc .al-aula-det dd { font-size: 12.5px; line-height: 1.55; color: var(--ink2); margin: 0; }
+.pc .al-aula-cuid { display: grid; gap: 6px; padding-left: 18px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pc .al-aula-cuid li::marker { color: var(--warn); }
+.pc .al-aula-dica b { color: var(--gold); }
+.pc .al-aula-acoes { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 900px) {
+  .pc .al-aulas-grid { grid-template-columns: 1fr; }
+  .pc .al-aulas-lista { position: static; }
+  .pc .al-aula-det > div { grid-template-columns: 1fr; gap: 4px; }
+}
