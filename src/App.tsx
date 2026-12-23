@@ -26,6 +26,7 @@ const PageLoader = () => (
 // ── Lazy page imports ──────────────────────────────────────────────
 const LeadRequestDecisionPage = lazy(() => import("./pages/LeadRequestDecisionPage"));
 const HowItWorksPage = lazy(() => import("./pages/HowItWorksPage"));
+const AulaAlphaPublicaPage = lazy(() => import("./pages/AulaAlphaPublicaPage"));
 const ProductsPage = lazy(() => import("./pages/ProductsPage"));
 const SalesAccelerationPage = lazy(() => import("./pages/SalesAccelerationPage"));
 const GrowthRoomPage = lazy(() => import("./pages/GrowthRoomPage"));
@@ -432,6 +433,7 @@ const AppShell = () => {
             <Route path="/pedido-lead" element={<LeadRequestDecisionPage />} />
             <Route path="/onboarding-tasks/reset-password" element={<ResetPasswordPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
+            <Route path="/alpha/aula/:k" element={<AulaAlphaPublicaPage />} />
             <Route path="/products" element={<ProductsPage />} />
             <Route path="/sales-acceleration" element={<SalesAccelerationPage />} />
             <Route path="/core" element={<Navigate to="/" replace />} />
