@@ -11,11 +11,16 @@ function mapAsaasStatus(paymentStatus: string): string {
     case "CONFIRMED":
     case "RECEIVED":
     case "RECEIVED_IN_CASH":
+    // 23/12/2026: cobrança negativada no Serasa e paga por lá chega como DUNNING_RECEIVED. Sem isto a parcela
+    // nunca recebia baixa (a situação desconhecida batia na regra de status da tabela e era descartada).
+    case "DUNNING_RECEIVED":
       return "paid";
     case "PENDING":
     case "AWAITING_RISK_ANALYSIS":
       return "pending";
     case "OVERDUE":
+    // negativação pedida: a cobrança continua em aberto e vencida
+    case "DUNNING_REQUESTED":
       return "overdue";
     case "REFUNDED":
     case "REFUND_REQUESTED":
