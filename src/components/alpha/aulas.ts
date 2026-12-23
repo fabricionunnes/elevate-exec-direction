@@ -17,7 +17,7 @@ export type Aula = {
 
 export const AULAS: Aula[] = [
   {
-    k: "comece", tela: null, grupo: "Comece por aqui", titulo: "Como o painel funciona e por onde começar", minutos: 4,
+    k: "comece", tela: null, grupo: "Comece por aqui", titulo: "Como o painel funciona e por onde começar", minutos: 2,
     resumo: "O painel do Alpha mostra uma coisa só: se o seu ano está virando lucro no bolso. Tudo nele sai de dois lugares: o plano que você monta e os lançamentos do seu financeiro.",
     passos: [
       "Em Lançamentos, ligue a integração do seu financeiro ou lance as vendas e despesas, e ligue cada categoria ao grupo certo do DRE.",
@@ -38,7 +38,7 @@ export const AULAS: Aula[] = [
     dica: "O painel só é confiável com o sistema em dia. Se a Saúde do sistema não está verde, comece por ela.",
   },
   {
-    k: "painel", tela: "painel", grupo: "Resultado", titulo: "Painel de controle: o placar do seu ano", minutos: 5,
+    k: "painel", tela: "painel", grupo: "Resultado", titulo: "Painel de controle: o placar do seu ano", minutos: 2,
     resumo: "É a primeira tela que você abre. Mostra o lucro realizado contra o planejado e leva você direto para onde precisa agir. Nada é digitado aqui.",
     passos: [
       "Leia a faixa do semáforo no topo: ela diz se você está no plano e o que fazer.",
@@ -66,7 +66,7 @@ export const AULAS: Aula[] = [
     dica: "Quase todo cartão é clicável. Use o painel como mapa: viu o problema, clique e vá resolver.",
   },
   {
-    k: "diagnostico", tela: "diagnostico", grupo: "Resultado", titulo: "Diagnóstico e plano de ação: de alerta para ação", minutos: 5,
+    k: "diagnostico", tela: "diagnostico", grupo: "Resultado", titulo: "Diagnóstico e plano de ação: de alerta para ação", minutos: 2,
     resumo: "O sistema lê os seus números, mostra onde o lucro está escapando e transforma cada alerta em uma ação com dono, prazo e impacto no lucro.",
     passos: [
       "Leia os quatro cartões do topo: ponto de equilíbrio, margem de contribuição, fôlego de caixa e projeção do ano.",
@@ -89,7 +89,7 @@ export const AULAS: Aula[] = [
     cuidados: ["Sem planejamento ou sem lançamentos nos meses terminados, o diagnóstico só avisa o que falta.", "“Excluir” uma ação pede confirmação e não volta."],
   },
   {
-    k: "dre", tela: "dre", grupo: "Resultado", titulo: "DRE: quanto a empresa lucrou de verdade", minutos: 4,
+    k: "dre", tela: "dre", grupo: "Resultado", titulo: "DRE: quanto a empresa lucrou de verdade", minutos: 1,
     resumo: "O DRE mostra, mês a mês, do faturamento até o lucro líquido, pela data de competência, com o plano do ano ao lado. É só leitura: os números vêm dos lançamentos.",
     passos: [
       "Leia de cima para baixo: faturamento, impostos, custo variável, despesas fixas, financeiro e lucro.",
@@ -109,7 +109,7 @@ export const AULAS: Aula[] = [
     cuidados: ["Despesa sem grupo do DRE entra como despesa fixa em “Sem categoria”. Isso distorce a sua análise."],
   },
   {
-    k: "dfc", tela: "dfc", grupo: "Resultado", titulo: "Fluxo de caixa: o dinheiro que entrou e saiu", minutos: 3,
+    k: "dfc", tela: "dfc", grupo: "Resultado", titulo: "Fluxo de caixa: o dinheiro que entrou e saiu", minutos: 1,
     resumo: "O fluxo de caixa mostra o que entrou e saiu de verdade, pela data do pagamento. Lucro e caixa são coisas diferentes: uma venda a prazo entra no DRE no mês da venda e no caixa no mês em que é paga.",
     passos: [
       "Confira se o gráfico começa no saldo certo. Se aparecer “informe o saldo de 1º de janeiro no Planejamento”, preencha esse campo no Planejamento.",
@@ -125,7 +125,7 @@ export const AULAS: Aula[] = [
     cuidados: ["Conta que ainda não foi baixada como paga não entra no caixa. Dê baixa em Lançamentos, em “Contas em aberto”."],
   },
   {
-    k: "planejamento", tela: "planejamento", grupo: "Plano do ano", titulo: "Planejamento: montando o seu ano", minutos: 6,
+    k: "planejamento", tela: "planejamento", grupo: "Plano do ano", titulo: "Planejamento: montando o seu ano", minutos: 2,
     resumo: "É a primeira tela a preencher no ano. Aqui você monta o faturamento com crescimento, o orçamento de despesas, o lucro e a regra de distribuição. Metas, semáforo, diagnóstico, simulador e participação dependem dela.",
     passos: [
       "Confira o “Faturamento do ano anterior”. Ele vem preenchido se o ano anterior está no sistema.",
@@ -150,7 +150,7 @@ export const AULAS: Aula[] = [
     ],
   },
   {
-    k: "metas", tela: "metas", grupo: "Plano do ano", titulo: "Metas: do plano para o dia a dia", minutos: 4,
+    k: "metas", tela: "metas", grupo: "Plano do ano", titulo: "Metas: do plano para o dia a dia", minutos: 1,
     resumo: "As metas da empresa vêm do Planejamento. As metas de produto, vendedor e indicador você cadastra aqui, mês a mês.",
     passos: [
       "Escolha o mês no campo “Mês”.",
@@ -172,7 +172,7 @@ export const AULAS: Aula[] = [
     dica: "Algumas tarefas dos encontros são conferidas pelo nome da meta: uma meta com IA, CAC ou ticket no nome conta sozinha.",
   },
   {
-    k: "simulador", tela: "simulador", grupo: "Plano do ano", titulo: "Simulador de lucro: teste antes de decidir", minutos: 4,
+    k: "simulador", tela: "simulador", grupo: "Plano do ano", titulo: "Simulador de lucro: teste antes de decidir", minutos: 1,
     resumo: "Mexa em preço, volume, custo variável e despesa fixa e veja na hora o efeito no lucro do mês e do ano. Nada do que você mexe altera os seus números reais.",
     passos: [
       "Confira a base no aviso do topo: a média dos últimos meses terminados.",
@@ -193,7 +193,7 @@ export const AULAS: Aula[] = [
     cuidados: ["O simulador precisa de pelo menos um mês terminado com lançamentos.", "É para comparar caminhos, não uma previsão exata."],
   },
   {
-    k: "participacao", tela: "participacao", grupo: "Seu dinheiro", titulo: "Participação de lucro: o seu dinheiro, com regra", minutos: 5,
+    k: "participacao", tela: "participacao", grupo: "Seu dinheiro", titulo: "Participação de lucro: o seu dinheiro, com regra", minutos: 1,
     resumo: "A cada trimestre, o lucro é dividido em três partes: reserva de caixa, reinvestimento e a participação do dono. O sistema sugere os valores; você aprova e marca como paga.",
     passos: [
       "Confira a regra do ano no aviso do topo: reserva alvo e % de reinvestimento, que vêm do Planejamento.",
@@ -214,7 +214,7 @@ export const AULAS: Aula[] = [
     ],
   },
   {
-    k: "encontros", tela: "cronograma", grupo: "A mesa", titulo: "Encontros do ano e a página do encontro", minutos: 5,
+    k: "encontros", tela: "cronograma", grupo: "A mesa", titulo: "Encontros do ano e a página do encontro", minutos: 2,
     resumo: "Os 12 encontros do ano, cada um com a aula do mês, os números que abrem a mesa, as tarefas no sistema, a presença, os compromissos e a ata.",
     passos: [
       "Em Encontros do ano, clique no mês para abrir o encontro.",
@@ -237,7 +237,7 @@ export const AULAS: Aula[] = [
     cuidados: ["A ata é o único campo da página que só grava ao clicar em “Salvar ata”.", "Compromisso não tem botão de excluir: escreva com cuidado."],
   },
   {
-    k: "mesa", tela: "mesa", grupo: "A mesa", titulo: "Membros e indicações: a sua cadeira na mesa", minutos: 4,
+    k: "mesa", tela: "mesa", grupo: "A mesa", titulo: "Membros e indicações: a sua cadeira na mesa", minutos: 1,
     resumo: "Aqui você monta a sua ficha, faz o um a um do mês, pede indicações e vê quem está na mesa. Dos outros membros aparecem só a empresa, o segmento, a apresentação e o cliente ideal.",
     passos: [
       "Em “A sua cadeira”, preencha “Seu segmento”, “O que a sua empresa faz, em uma frase” e “Seu cliente ideal”, e clique em “Salvar a minha ficha”.",
@@ -254,7 +254,7 @@ export const AULAS: Aula[] = [
     ],
   },
   {
-    k: "negocios", tela: "negocios", grupo: "A mesa", titulo: "Negócios da mesa: o placar do networking", minutos: 3,
+    k: "negocios", tela: "negocios", grupo: "A mesa", titulo: "Negócios da mesa: o placar do networking", minutos: 1,
     resumo: "Registre tudo o que você vendeu, comprou, indicou ou fechou de parceria com outros membros. É assim que a mesa sabe quanto gerou de negócio.",
     passos: [
       "Em “Registrar um negócio”, escolha o “Tipo”.",
@@ -271,7 +271,7 @@ export const AULAS: Aula[] = [
     cuidados: ["“Com quem” é obrigatório.", "Estes números são digitados por você: não vêm do financeiro."],
   },
   {
-    k: "lancamentos", tela: "lancamentos", grupo: "Dados", titulo: "Lançamentos: de onde vêm os números", minutos: 6,
+    k: "lancamentos", tela: "lancamentos", grupo: "Dados", titulo: "Lançamentos: de onde vêm os números", minutos: 2,
     resumo: "Tudo o que o painel mostra sai daqui. Os lançamentos chegam pela integração com o seu ERP ou financeiro, ou você lança à mão. Aqui também se liga cada categoria ao grupo certo do DRE e se dá baixa nas contas.",
     passos: [
       "Em “De onde vêm os números”, confira a data do último lançamento e a origem.",
@@ -294,7 +294,7 @@ export const AULAS: Aula[] = [
     ],
   },
   {
-    k: "fechamento", tela: "fechamento", grupo: "Dados", titulo: "Fechamento do mês: até o dia 10", minutos: 3,
+    k: "fechamento", tela: "fechamento", grupo: "Dados", titulo: "Fechamento do mês: até o dia 10", minutos: 1,
     resumo: "Todo mês você confere os números e fecha o mês até o dia 10 do mês seguinte. É a prova de que o sistema está alimentado e conta na Saúde do sistema.",
     passos: [
       "Abra o cartão do mês que terminou.",
