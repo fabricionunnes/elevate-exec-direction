@@ -1,6 +1,15 @@
 // Aulas do painel do Mastermind Alpha (23/12/2026): uma aula por tela, com o passo a passo e o que é cada detalhe.
 // Os rótulos citados aqui são os que aparecem na tela. Ao mudar uma tela, atualize a aula dela.
 
+// Vídeos das aulas: narrados, gravados com uma empresa fictícia, no depósito público academy-videos.
+// Ao trocar um vídeo (upload com o mesmo nome), aumente VERSAO_VIDEO para furar o cache.
+export const VIDEOS_AULAS = "https://xrncvhzxjmddqluxoosu.supabase.co/storage/v1/object/public/academy-videos/alpha-aulas";
+export const VERSAO_VIDEO = "2";
+export const videoDaAula = (k: string) => `${VIDEOS_AULAS}/aula-${k}.mp4?v=${VERSAO_VIDEO}`;
+export const capaDaAula = (k: string) => `${VIDEOS_AULAS}/capa-${k}.jpg?v=${VERSAO_VIDEO}`;
+// Link de cada aula para mandar ao cliente (pede login antes de abrir).
+export const linkDaAula = (k: string) => `${window.location.origin}/#/alpha/aula/${k}`;
+
 export type Detalhe = { rotulo: string; texto: string };
 export type Aula = {
   k: string;

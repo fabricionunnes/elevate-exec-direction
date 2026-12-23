@@ -1,12 +1,10 @@
 // Menu Aulas do Mastermind Alpha (23/12/2026): uma aula por tela do painel, com passo a passo,
 // o que é cada detalhe e os cuidados. O progresso (aulas concluídas) fica salvo no navegador.
 import { useEffect, useMemo, useState } from "react";
-import { AULAS, type Aula } from "./aulas";
+import { toast } from "sonner";
+import { AULAS, capaDaAula, linkDaAula, videoDaAula, type Aula } from "./aulas";
 
 const CHAVE = "alpha-aulas-vistas";
-// Vídeos das aulas (23/12/2026): narrados, gravados com uma empresa fictícia. Ficam no depósito público academy-videos.
-const VIDEOS = "https://xrncvhzxjmddqluxoosu.supabase.co/storage/v1/object/public/academy-videos/alpha-aulas";
-const VERSAO_VIDEO = "1";
 
 function lerVistas(): string[] {
   try { return JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch { return []; }
@@ -24,6 +22,11 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
   const pct = Math.round((vistas.filter((v) => AULAS.some((a) => a.k === v)).length / AULAS.length) * 100);
 
   const abrir = (k: string) => { setAberta(k); window.scrollTo(0, 0); };
+  const copiarLink = async () => {
+    const url = linkDaAula(aula.k);
+    try { await navigator.clipboard.writeText(url); toast.success("Link da aula copiado"); }
+    catch { window.prompt("Copie o link da aula:", url); }
+  };
   const alternarFeita = () => setVistas((v) => (feita ? v.filter((x) => x !== aula.k) : [...v, aula.k]));
   const concluirEProxima = () => {
     if (!feita) setVistas((v) => [...v, aula.k]);
@@ -73,8 +76,8 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
             controls
             playsInline
             preload="metadata"
-            poster={`${VIDEOS}/capa-${aula.k}.jpg?v=${VERSAO_VIDEO}`}
-            src={`${VIDEOS}/aula-${aula.k}.mp4?v=${VERSAO_VIDEO}`}
+            poster={capaDaAula(aula.k)}
+            src={videoDaAula(aula.k)}
             onEnded={() => { if (!vistas.includes(aula.k)) setVistas((v) => [...v, aula.k]); }}
             style={{ width: "100%", aspectRatio: "16 / 9", background: "#0A0A0A", border: "1px solid var(--line)", borderRadius: 8 }}
           />
@@ -111,6 +114,7 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
 
           <div className="al-aula-acoes">
             {aula.tela && <button type="button" className="al-btn pri" onClick={() => irPara(aula.tela!)}>Abrir esta tela para praticar</button>}
+            <button type="button" className="al-btn" onClick={copiarLink}>Copiar link da aula</button>
             <button type="button" className="al-btn" onClick={alternarFeita}>{feita ? "Marcar como não vista" : "Marcar como vista"}</button>
             {idx > 0 && <button type="button" className="al-btn" onClick={() => abrir(AULAS[idx - 1].k)}>Aula anterior</button>}
             {idx < AULAS.length - 1 && <button type="button" className="al-btn" onClick={concluirEProxima}>Concluir e ir para a próxima</button>}
