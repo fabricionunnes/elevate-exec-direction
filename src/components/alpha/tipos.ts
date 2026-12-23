@@ -68,7 +68,7 @@ export function ultimoMesFechado(ano: number, hoje = new Date()): number {
 export const planoDoMes = (d: DadosAlpha, mes: number): PlanoMes | null => d.plano_meses.find((p) => p.mes === mes) ?? null;
 export const soma = (xs: number[]) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
 
-export type Semaforo = "verde" | "amarelo" | "vermelho" | "sem_plano" | "sem_dados";
+export type Semaforo = "verde" | "amarelo" | "vermelho" | "sem_plano" | "plano_pronto" | "sem_dados";
 export function semaforo(real: number, plano: number, temPlano: boolean, temDados: boolean): Semaforo {
   if (!temPlano || plano === 0) return "sem_plano";
   if (!temDados) return "sem_dados";
@@ -82,6 +82,7 @@ export const SEMAFORO_TXT: Record<Semaforo, { titulo: string; acao: string; cls:
   amarelo: { titulo: "Atenção", acao: "Entre 85% e 99% do planejado. Montar plano de ação no próximo encontro online, com prazo e responsável.", cls: "a" },
   vermelho: { titulo: "Fora do plano", acao: "Abaixo de 85% do planejado. Hot seat obrigatório no presencial, revisão de despesas e conselho extra com o Fabrício.", cls: "r" },
   sem_plano: { titulo: "Sem planejamento", acao: "O ano ainda não foi planejado no sistema. Monte o plano na aba Planejamento.", cls: "n" },
+  plano_pronto: { titulo: "Plano pronto", acao: "O ano já está planejado. A comparação com o realizado começa quando o primeiro mês do plano fechar. Até lá, lance as vendas e as despesas.", cls: "n" },
   sem_dados: { titulo: "Sem lançamentos", acao: "Ainda não há vendas e despesas nos meses fechados. Conecte o sistema da empresa ou lance na aba Lançamentos.", cls: "n" },
 };
 
@@ -118,7 +119,8 @@ export function resumir(d: DadosAlpha, anterior: DadosAlpha | null): Resumo {
     projecaoLucroAno: lucroAcum + soma(restantes.map(lucroPlano)),
     projecaoReceitaAno: receitaAcum + soma(restantes.map((p) => p.receita)),
     caixaAtual,
-    status: semaforo(lucroAcum, lucroPlanoAcum, temPlano, temDados),
+    // plano feito, mas nenhum mês planejado fechou ainda (ano futuro, janeiro ou mês de entrada)
+    status: temPlano && receitaPlanoAcum === 0 ? "plano_pronto" : semaforo(lucroAcum, lucroPlanoAcum, temPlano, temDados),
   };
 }
 
