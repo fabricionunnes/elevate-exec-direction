@@ -125,7 +125,7 @@ export function Barras({ serie, mes, fn, fmt, sub, onMes, permiteNegativo }: {
         const neg = permiteNegativo && v != null && v < 0;
         return (
           <button type="button" key={m.mes} className={`bc ${m.mes === mes ? "on" : ""}`} data-tip={t} aria-label={t} onClick={() => onMes(m.mes)}>
-            <i className={neg ? "neg" : ""} style={{ height: `${v ? (Math.abs(v) / mx) * 100 : 0}%` }} />
+            <span className="bt"><i className={neg ? "neg" : ""} style={{ height: `${v ? (Math.abs(v) / mx) * 100 : 0}%` }} /></span>
             <small>{mesCurto(m.mes)}<b>{v == null ? "-" : fmt(v)}</b>{sub ? sub(m) : null}</small>
           </button>
         );
@@ -147,7 +147,8 @@ export function BarrasItens({ itens, fmt, onItem, ativo, denso }: {
         return (
           <button type="button" key={i.k} className={`bc ${i.k === ativo ? "on" : ""}`} data-tip={t} aria-label={t} disabled={!onItem || i.v == null}
             style={i.v == null ? { cursor: "default" } : undefined} onClick={() => onItem?.(i.k)}>
-            <i className={i.v != null && i.v < 0 ? "neg" : ""} style={{ height: `${i.v ? (Math.abs(i.v) / mx) * 100 : 0}%` }} />
+            {/* a barra mede a altura da área acima do rótulo, não do botão inteiro: assim nenhuma é cortada no teto */}
+            <span className="bt"><i className={i.v != null && i.v < 0 ? "neg" : ""} style={{ height: `${i.v ? (Math.abs(i.v) / mx) * 100 : 0}%` }} /></span>
             <small>{i.rot}{!denso && <b>{i.v == null ? "-" : fmt(i.v)}</b>}{i.sub}</small>
           </button>
         );
@@ -168,9 +169,9 @@ export function BarrasPilha({ itens, fmt, onItem, ativo }: { itens: ItemPilha[];
         const tip = i.tip ?? `${i.rot}: ${i.partes ? fmt(t) : "sem dados"}`;
         return (
           <button type="button" key={i.k} className={`bc pilha ${i.k === ativo ? "on" : ""}`} data-tip={tip} aria-label={tip} onClick={() => onItem?.(i.k)}>
-            <span className="pl" style={{ height: `${(t / mx) * 100}%` }}>
+            <span className="bt"><span className="pl" style={{ height: `${(t / mx) * 100}%` }}>
               {(i.partes ?? []).filter((p) => p.v > 0).map((p) => <i key={p.nome} style={{ flex: p.v, background: p.cor }} />)}
-            </span>
+            </span></span>
             <small>{i.rot}<b>{i.partes ? fmt(t) : "-"}</b>{i.sub}</small>
           </button>
         );
