@@ -20,6 +20,7 @@ interface Negativacao {
   tipo: string;
   pedido_em: string | null;
   valor: number;
+  valor_liquido: number | null;
   taxa: number | null;
   motivo_negada: string | null;
   cobranca: { id: string | null; vencimento?: string | null; valor?: number | null; situacao?: string | null; link?: string | null; descricao?: string | null };
@@ -138,7 +139,7 @@ export function NegativacoesPanel() {
         <Card><CardContent className="p-4">
           <p className="text-sm text-muted-foreground">Total em aberto</p>
           <p className="text-2xl font-semibold">{brl(soma(abertas))}</p>
-          <p className="text-sm text-muted-foreground">{abertas.length} {abertas.length === 1 ? "cliente" : "registros"}</p>
+          <p className="text-sm text-muted-foreground">{abertas.length} {abertas.length === 1 ? "registro" : "registros"}</p>
         </CardContent></Card>
       </div>
 
@@ -187,10 +188,18 @@ export function NegativacoesPanel() {
                         {i.empresa?.nome && i.empresa.nome !== i.cliente?.nome && (
                           <p className="text-xs text-muted-foreground">No Nexus: {i.empresa.nome}</p>
                         )}
-                        {!i.empresa && <p className="text-xs text-muted-foreground">Sem parcela ligada no Nexus</p>}
+                        {i.empresa && i.empresa.status && i.empresa.status !== "active" && (
+                          <p className="text-xs text-muted-foreground">Cadastro inativo no Nexus</p>
+                        )}
+                        {!i.empresa && <p className="text-xs text-muted-foreground">Sem cadastro no Nexus com esse documento</p>}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">{i.tipo}</TableCell>
-                      <TableCell className="whitespace-nowrap text-right">{brl(i.valor)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        <p>{brl(i.valor)}</p>
+                        {i.valor_liquido != null && i.valor_liquido !== i.valor && (
+                          <p className="text-xs text-muted-foreground">Líquido {brl(i.valor_liquido)}</p>
+                        )}
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">{dataBr(i.cobranca?.vencimento)}</TableCell>
                       <TableCell className="whitespace-nowrap">{dataBr(i.pedido_em)}</TableCell>
                       <TableCell>
