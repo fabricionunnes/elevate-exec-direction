@@ -155,6 +155,10 @@ button.al-check { cursor: pointer; }
 .pc .al-aula-cab .lbl { color: var(--gold); }
 .pc .al-aula-cab h2 { font-size: 22px; font-weight: 800; color: var(--ink); margin: 6px 0 8px; }
 .pc .al-aula-cab p { color: var(--ink2); font-size: 13.5px; line-height: 1.55; }
+.pc .al-aula-link { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 6px; }
+.pc .al-aula-link span { font-size: 12px; color: var(--mute); }
+.pc .al-aula-link input { width: 100%; min-width: 0; }
+@media (max-width: 700px) { .pc .al-aula-link { grid-template-columns: 1fr; } }
 .pc .al-aula-cont h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin-bottom: 10px; }
 .pc .al-aula-passos { counter-reset: passo; display: grid; gap: 8px; list-style: none; padding: 0; }
 .pc .al-aula-passos li { counter-increment: passo; display: grid; grid-template-columns: 26px 1fr; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--ink); }

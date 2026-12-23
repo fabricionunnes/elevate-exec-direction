@@ -68,6 +68,11 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
             <span className="lbl">Aula {idx + 1} de {AULAS.length} · {aula.grupo} · {aula.minutos} min</span>
             <h2>{aula.titulo}</h2>
             <p>{aula.resumo}</p>
+            <div className="al-aula-link">
+              <span>Link desta aula para mandar ao cliente</span>
+              <input className="al-in" readOnly value={linkDaAula(aula.k)} onFocus={(e) => e.currentTarget.select()} aria-label="Link desta aula" />
+              <button type="button" className="al-btn pri" onClick={copiarLink}>Copiar link</button>
+            </div>
           </div>
 
           <video
@@ -114,7 +119,6 @@ export function AulasAlpha({ irPara }: { irPara: (k: string) => void }) {
 
           <div className="al-aula-acoes">
             {aula.tela && <button type="button" className="al-btn pri" onClick={() => irPara(aula.tela!)}>Abrir esta tela para praticar</button>}
-            <button type="button" className="al-btn" onClick={copiarLink}>Copiar link da aula</button>
             <button type="button" className="al-btn" onClick={alternarFeita}>{feita ? "Marcar como não vista" : "Marcar como vista"}</button>
             {idx > 0 && <button type="button" className="al-btn" onClick={() => abrir(AULAS[idx - 1].k)}>Aula anterior</button>}
             {idx < AULAS.length - 1 && <button type="button" className="al-btn" onClick={concluirEProxima}>Concluir e ir para a próxima</button>}
