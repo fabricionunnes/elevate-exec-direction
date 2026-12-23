@@ -40,6 +40,7 @@ import { CFOInsightsPanel } from "@/components/financial/CFOInsightsPanel";
 import { IntegrationsPanel } from "@/components/financial/IntegrationsPanel";
 import { BillingRulesPanel } from "@/components/financial/BillingRulesPanel";
 import { BillingAgentPanel } from "@/components/financial/BillingAgentPanel";
+import { NegativacoesPanel } from "@/components/financial/NegativacoesPanel";
 import { SuppliersPanel } from "@/components/financial/SuppliersPanel";
 import { WhatsAppInstancePanel } from "@/components/financial/WhatsAppInstancePanel";
 import { FinancialInboxPanel } from "@/components/financial/FinancialInboxPanel";
@@ -64,6 +65,7 @@ const TAB_PERMISSION_MAP: Record<string, string | null> = {
   integrations: null, // always visible
   "billing-rules": "fin_billing_rules",
   "agente-cobranca": "fin_billing_rules",
+  negativacao: null, // quem tem acesso ao financeiro vê (a função confere de novo)
   suppliers: null, // always visible
   inbox: "fin_inbox",
   "whatsapp-instance": "fin_whatsapp_instance",
@@ -87,6 +89,7 @@ const ALL_TABS = [
   { id: "integrations", label: "Integrações", icon: Link2 },
   { id: "billing-rules", label: "Régua de Cobranças", icon: Bell },
   { id: "agente-cobranca", label: "Agente de Cobrança", icon: Bot },
+  { id: "negativacao", label: "Negativação", icon: ShieldAlert },
   { id: "suppliers", label: "Fornecedores", icon: Truck },
   { id: "inbox", label: "Atendimentos", icon: Headphones },
   { id: "whatsapp-instance", label: "Instância", icon: MessageSquare },
@@ -264,6 +267,9 @@ export default function FinancialModulePage() {
           </TabsContent>
           <TabsContent value="agente-cobranca" className="mt-0">
             <BillingAgentPanel />
+          </TabsContent>
+          <TabsContent value="negativacao" className="mt-0">
+            <NegativacoesPanel />
           </TabsContent>
           <TabsContent value="suppliers" className="mt-0">
             <SuppliersPanel />
