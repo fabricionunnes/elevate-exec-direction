@@ -50,9 +50,11 @@ Deno.serve(async (req) => {
     let isManual = false;
     let pixAutoSimular = false;
     let soPixAuto = false;
+    let soAtraso = false;
     try {
       const body = await req.json();
       isManual = body?.manual === true;
+      soAtraso = body?.so_atraso === true;
       pixAutoSimular = body?.pix_auto_simular === true;
       soPixAuto = body?.so_pix_automatico === true || pixAutoSimular;
     } catch {
@@ -109,13 +111,35 @@ Deno.serve(async (req) => {
     // vencimento, pra o cliente não receber duas cobranças no mesmo dia.
     const { data: agentCfg } = await supabase
       .from("billing_agent_config")
-      .select("enabled, dry_run, instance_id")
+      .select("enabled, dry_run, instance_id, ia_fora_desde")
       .eq("id", true)
       .maybeSingle();
-    const agenteCobra = !!(agentCfg?.enabled && !agentCfg?.dry_run && agentCfg?.instance_id);
+    const agenteLigado = !!(agentCfg?.enabled && !agentCfg?.dry_run && agentCfg?.instance_id);
+    // IA do agente fora do ar (23/12/2026, Fabrício: "se não tem crédito tem que valer a automação"): sem
+    // crédito de IA o agente não cobra ninguém (a Vex Pay ficou 2 dias sem cobrança automática). Enquanto o
+    // agente marcar ia_fora_desde, a régua volta a mandar as mensagens de atraso no lugar dele.
+    const iaFora = !!agentCfg?.ia_fora_desde;
+    const reguaNoLugarDoAgente = agenteLigado && iaFora;
+    const agenteCobra = agenteLigado && !iaFora;
     diagnostics.agente_cobranca_ativo = agenteCobra;
+    diagnostics.ia_do_agente_fora_desde = agentCfg?.ia_fora_desde || null;
 
     let rules = (allRules || []).filter((r: any) => !(agenteCobra && r.trigger_type === "after"));
+    // so_atraso: chamada do agente na hora em que ele percebe a IA fora. Roda só as regras de atraso, sem
+    // esperar o horário, uma por dia de atraso (a de horário mais cedo). O que já saiu hoje não repete.
+    if (soAtraso) {
+      if (!reguaNoLugarDoAgente) {
+        return new Response(JSON.stringify({ sent: 0, message: "so_atraso só vale com a IA do agente fora do ar", diagnostics }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const porDia = new Map<number, any>();
+      for (const r of rules.filter((x: any) => x.trigger_type === "after")) {
+        const atual = porDia.get(r.days_offset);
+        if (!atual || (r.send_hour ?? 8) < (atual.send_hour ?? 8)) porDia.set(r.days_offset, r);
+      }
+      rules = [...porDia.values()];
+      isManual = true;
+    }
     const TIME_TOLERANCE_MINUTES = 5;
 
     if (!isManual && rules.length > 0) {
@@ -365,6 +389,25 @@ Deno.serve(async (req) => {
     const sendQueue: any[] = [];
     const skippedReasons: string[] = [];
 
+    // Régua no lugar do agente: respeita o que o agente respeitaria. Não cobra quem está no jurídico, quem a
+    // direção mandou não cobrar, quem está pausado nem quem tem promessa de pagamento em dia.
+    const naoCobrarAtraso = new Map<string, string>();
+    if (reguaNoLugarDoAgente) {
+      const idsEmp = [...new Set(invoices.map((i: any) => i.company_id).filter(Boolean))];
+      if (idsEmp.length) {
+        const [{ data: jur }, { data: casos }] = await Promise.all([
+          supabase.from("juridico_clientes").select("company_id, source").eq("is_active", true).in("company_id", idsEmp),
+          supabase.from("billing_agent_cases").select("company_id, status, paused_until, promise_date").in("company_id", idsEmp),
+        ]);
+        for (const j of (jur || []) as any[]) if (j.source !== "excluded") naoCobrarAtraso.set(j.company_id, "no jurídico");
+        for (const c of (casos || []) as any[]) {
+          if (c.status === "pausado") naoCobrarAtraso.set(c.company_id, "não cobrar, por decisão da direção");
+          else if (c.paused_until && new Date(c.paused_until).getTime() > Date.now()) naoCobrarAtraso.set(c.company_id, "cobrança pausada");
+          else if (c.status === "promessa" && c.promise_date && c.promise_date >= todayStr) naoCobrarAtraso.set(c.company_id, "promessa de pagamento em dia");
+        }
+      }
+    }
+
     // Pix Automático (auto_debit, mensalidade do UNV Sales, 17/10/2026): antes e no dia do
     // vencimento o cliente recebe só o lembrete de que vai debitar, sem link e sem a oferta de
     // desconto pra pagar hoje, e no máximo um por dia (várias regras caem no mesmo dia).
@@ -392,6 +435,10 @@ Deno.serve(async (req) => {
 
         if (sentKeys.has(key)) {
           skippedReasons.push(`[${invoice.id}] já enviado hoje`);
+          continue;
+        }
+        if (rule.trigger_type === "after" && naoCobrarAtraso.has(invoice.company_id)) {
+          skippedReasons.push(`[${invoice.company_id}] ${naoCobrarAtraso.get(invoice.company_id)}`);
           continue;
         }
 
