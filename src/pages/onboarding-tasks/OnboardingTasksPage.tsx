@@ -1964,13 +1964,14 @@ const OnboardingTasksPage = () => {
       { titulo: "Configurações do CRM", caminho: "/crm/settings", grupo: "CRM", palavras: "funis etapas origens" },
     ] : []),
     ...(canAccessFinancial ? [
-      ["overview", "Financeiro (visão geral)", "dre dfc caixa"], ["receivables", "Contas a Receber", "faturas recebimentos"], ["payables", "Contas a Pagar", "despesas fornecedores"],
-      ["clients", "Clientes & Contratos (Financeiro)", ""], ["banks", "Bancos & Saldos", "saldo conta"], ["billing", "Cobranças", "boleto pix"],
-      ["reports", "Relatórios financeiros", "dre dfc"], ["planning", "Planejamento financeiro", "orçamento"], ["cfo", "IA CFO", ""],
-      ["integrations", "Integrações financeiras", "asaas conta azul nibo"], ["billing-rules", "Régua de Cobranças", ""], ["suppliers", "Fornecedores", ""],
-      ["inbox", "Atendimentos do Financeiro", "whatsapp cobrança"], ["bank-statement", "Extrato Bancário", ""], ["reconciliation", "Conciliação", "conciliar extrato"],
-      ["general-statement", "Extrato Geral", ""], ["nfse", "NFS-e (Financeiro)", "nota fiscal"],
-    ].map(([tab, titulo, palavras]) => ({ titulo, caminho: `/onboarding-tasks/financeiro?tab=${tab}`, grupo: "Financeiro", palavras }))
+      ["dashboard", "Financeiro (visão geral)", "dashboard caixa resumo"], ["recurring", "Contas a Receber", "faturas recebimentos mensalidades"], ["overdue", "Atrasados", "inadimplência vencidos"],
+      ["payables", "Contas a Pagar", "despesas fornecedores"], ["clients", "Clientes & Contratos (Financeiro)", ""], ["banks", "Bancos & Saldos", "saldo conta"],
+      ["billing", "Cobranças", "boleto pix"], ["dre", "DRE", "relatórios financeiros resultado"], ["dfc", "DFC", "fluxo de caixa"],
+      ["planejamento", "Planejamento financeiro", "orçamento"], ["cfo-ai", "IA CFO", ""], ["integrations", "Integrações financeiras", "asaas conta azul nibo"],
+      ["billing-rules", "Régua de Cobranças", ""], ["agente-cobranca", "Agente de Cobrança", "cobrança ia"], ["negativados", "Negativados (Serasa)", "negativação serasa"],
+      ["suppliers", "Fornecedores", ""], ["inbox", "Atendimentos do Financeiro", "whatsapp cobrança"], ["bank-statement", "Extrato Bancário", ""],
+      ["reconciliation", "Conciliação", "conciliar extrato"], ["general-statement", "Extrato Geral", ""], ["nfse", "NFS-e (Financeiro)", "nota fiscal"],
+    ].map(([tab, titulo, palavras]) => ({ titulo, caminho: `/onboarding-tasks/financeiro/recorrencias?tab=${tab}`, grupo: "Financeiro", palavras }))
       .concat([{ titulo: "Recorrências", caminho: "/onboarding-tasks/financeiro/recorrencias", grupo: "Financeiro", palavras: "mensalidades assinaturas" }]) : []),
     ...(isAdmin ? [{ titulo: "Monitor de Parcelas", caminho: "/onboarding-tasks/financeiro/monitor-parcelas", grupo: "Financeiro" },
                    { titulo: "Jurídico", caminho: "/onboarding-tasks/juridico", grupo: "Financeiro", palavras: "inadimplência cobrança judicial" },

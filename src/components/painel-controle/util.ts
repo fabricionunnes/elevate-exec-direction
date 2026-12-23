@@ -15,7 +15,7 @@ export const LINK = {
   empresa: (id: string) => `/onboarding-tasks/companies/${id}`,
   lead: (id: string) => `/crm/leads/${id}`,
   conversa: (id: string) => `/crm/inbox?conversation=${id}`,
-  financeiro: "/onboarding-tasks/financeiro",
+  financeiro: "/onboarding-tasks/financeiro/recorrencias",
   recorrencias: "/onboarding-tasks/financeiro/recorrencias",
   empresas: "/onboarding-tasks/companies",
   tarefas: "/onboarding-tasks",

@@ -40,7 +40,7 @@ import {
   XCircle, CalendarIcon, Landmark, Plus, Trash2, Edit2, LayoutDashboard,
   ArrowDownCircle, FolderTree, FileText, ArrowRightLeft, BarChart3,
   TrendingUp, TrendingDown, Target, Wallet, Copy, Send, Menu, Brain, CalendarDays, Bell, Truck, MessageSquare, ChevronDown, ChevronRight, Headphones, Split,
-  ArrowUpDown, ArrowUp, ArrowDown, FileCheck, Link2, DollarSign, Scale, Eye, Paperclip, Layers, RotateCcw,
+  ArrowUpDown, ArrowUp, ArrowDown, FileCheck, Link2, DollarSign, Scale, Eye, Paperclip, Layers, RotateCcw, Users, CreditCard, ScrollText,
 } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
@@ -74,6 +74,11 @@ import { BillingRulesPanel } from "@/components/financial/BillingRulesPanel";
 import { BillingAgentPanel } from "@/components/financial/BillingAgentPanel";
 import { NegativacoesPanel } from "@/components/financial/NegativacoesPanel";
 import { SuppliersPanel } from "@/components/financial/SuppliersPanel";
+// 23/12/2026: vindas do módulo antigo de abas, que foi aposentado (FinancialModulePage virou redirecionamento)
+import { ClientsContractsPanel } from "@/components/financial/ClientsContractsPanel";
+import { BillingPaymentsPanel } from "@/components/financial/BillingPaymentsPanel";
+import { GeneralStatementPanel } from "@/components/financial/GeneralStatementPanel";
+import { IntegrationsPanel } from "@/components/financial/IntegrationsPanel";
 import { WhatsAppInstancePanel } from "@/components/financial/WhatsAppInstancePanel";
 import { FinancialInboxPanel } from "@/components/financial/FinancialInboxPanel";
 import { BankStatementFullPanel } from "@/components/financial/BankStatementFullPanel";
@@ -172,6 +177,7 @@ const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard, permKey: FINANCIAL_PERMISSION_KEYS.fin_dashboard, children: DASHBOARD_CHILDREN },
   { key: "recurring", label: "Contas a Receber", icon: ArrowDownCircle, permKey: FINANCIAL_PERMISSION_KEYS.fin_receivables_view },
   { key: "overdue", label: "Atrasados", icon: AlertTriangle, permKey: FINANCIAL_PERMISSION_KEYS.fin_overdue },
+  { key: "clients", label: "Clientes & Contratos", icon: Users, permKey: null },
   { key: "payables", label: "Contas a Pagar", icon: ArrowUpCircle, permKey: FINANCIAL_PERMISSION_KEYS.fin_payables_view },
   { key: "categories", label: "Categorias", icon: FolderTree, permKey: FINANCIAL_PERMISSION_KEYS.fin_categories },
   { key: "dre", label: "DRE", icon: FileText, permKey: FINANCIAL_PERMISSION_KEYS.fin_dre },
@@ -186,6 +192,7 @@ const NAV_ITEMS = [
   { key: "separator-cfo-ai", label: "── CFO IA ──", icon: Brain, permKey: FINANCIAL_PERMISSION_KEYS.fin_cfo_ai, isSeparator: true },
   { key: "cfo-ai", label: "CFO IA", icon: Brain, permKey: FINANCIAL_PERMISSION_KEYS.fin_cfo_ai },
   { key: "separator-billing-rules", label: "── OPERACIONAL ──", icon: Bell, permKey: FINANCIAL_PERMISSION_KEYS.fin_billing_rules, isSeparator: true },
+  { key: "billing", label: "Cobranças", icon: CreditCard, permKey: null },
   { key: "billing-rules", label: "Régua de Cobranças", icon: Bell, permKey: FINANCIAL_PERMISSION_KEYS.fin_billing_rules },
   // 03/11/2026, Fabrício: "queria que tivesse um menu só pra ele, tipo financeiro > agente de cobrança, pra não ficar misturado"
   { key: "agente-cobranca", label: "Agente de Cobrança", icon: Bot, permKey: FINANCIAL_PERMISSION_KEYS.fin_billing_rules },
@@ -194,6 +201,7 @@ const NAV_ITEMS = [
   { key: "whatsapp-instance", label: "Instância", icon: MessageSquare, permKey: FINANCIAL_PERMISSION_KEYS.fin_whatsapp_instance },
   { key: "integrations", label: "Integrações", icon: Link2, permKey: null },
   { key: "bank-statement", label: "Extrato Bancário", icon: FileText, permKey: FINANCIAL_PERMISSION_KEYS.fin_bank_statement },
+  { key: "general-statement", label: "Extrato Geral", icon: ScrollText, permKey: null },
   { key: "reconciliation", label: "Conciliação", icon: Link2, permKey: FINANCIAL_PERMISSION_KEYS.fin_bank_statement },
   { key: "nfse", label: "NFS-e", icon: FileCheck, permKey: FINANCIAL_PERMISSION_KEYS.fin_nfse },
 ] as const;
@@ -245,6 +253,12 @@ export default function AllRecurringChargesPage() {
   const [searchParams] = useSearchParams();
   // ?tab=... abre a seção direto (o aviso da conciliação no WhatsApp usa isso)
   const [activeTab, setActiveTab] = useState(() => searchParams.get("tab") || "dashboard");
+  const abaDaUrlPermitida = (pedida: string | null): string | null => {
+    if (!pedida) return null;
+    const todas = [...NAV_ITEMS, ...DASHBOARD_CHILDREN] as unknown as ReadonlyArray<{ key: string; permKey: string | null; isSeparator?: boolean }>;
+    const item = todas.find((i) => i.key === pedida && !i.isSeparator);
+    return item && (item.permKey == null || finPerms.hasFinancialPermission(item.permKey)) ? item.key : null;
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Visual do Painel de Controle no Financeiro inteiro (31/10/2026). A classe vai no body pra
   // alcançar também janelas e menus que abrem em portal fora desta árvore.
@@ -468,7 +482,8 @@ export default function AllRecurringChargesPage() {
         const firstPermitted = NAV_ITEMS.find(
           item => !('isSeparator' in item && item.isSeparator) && (item.permKey == null || finPerms.hasFinancialPermission(item.permKey))
         );
-        setActiveTab(firstPermitted ? firstPermitted.key : "dashboard");
+        // ?tab=... vale se a pessoa pode ver a seção (antes este efeito jogava todo link direto no Dashboard)
+        setActiveTab(abaDaUrlPermitida(searchParams.get("tab")) || (firstPermitted ? firstPermitted.key : "dashboard"));
         loadData().finally(() => setIsLoading(false));
       } else {
         setUserRole(null);
@@ -477,6 +492,15 @@ export default function AllRecurringChargesPage() {
       }
     }
   }, [finPerms.loading, finPerms.hasFinancialAccess]);
+
+  // Link com outro ?tab= aberto com a página já montada (busca Ctrl+K, atalho do Painel de Controle)
+  const tabDaUrl = searchParams.get("tab");
+  useEffect(() => {
+    if (finPerms.loading || !finPerms.hasFinancialAccess) return;
+    const aba = abaDaUrlPermitida(tabDaUrl);
+    if (aba) setActiveTab(aba);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabDaUrl]);
 
   // Show daily financial summary on first access of the day (only for users with payables permission)
   useEffect(() => {
@@ -2870,6 +2894,15 @@ export default function AllRecurringChargesPage() {
           {activeTab === "bank-statement" && (
             <BankStatementFullPanel />
           )}
+          {activeTab === "general-statement" && (
+            <GeneralStatementPanel />
+          )}
+          {activeTab === "clients" && (
+            <ClientsContractsPanel />
+          )}
+          {activeTab === "billing" && (
+            <BillingPaymentsPanel />
+          )}
           {activeTab === "reconciliation" && (
             <ReconciliationPanel />
           )}
@@ -2877,7 +2910,11 @@ export default function AllRecurringChargesPage() {
             <NfsePanel />
           )}
           {activeTab === "integrations" && (
-            <TenantIntegrationsSettings />
+            <div className="space-y-8">
+              <TenantIntegrationsSettings />
+              {/* Conta Azul: a conexão ficava só no módulo antigo */}
+              <IntegrationsPanel />
+            </div>
           )}
         </div>
       </main>
