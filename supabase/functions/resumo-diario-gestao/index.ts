@@ -9,6 +9,7 @@
 //                          (com o nome de cada empresa), pra aprovar o conteúdo.
 //   {live:true}        -> manda cada resumo pro GRUPO DE GESTÃO da empresa.
 //   {companyId, live?} -> só uma empresa (preview por padrão).
+//   {aposPdf:true, companyId, dry:true, refDay?} -> prévia da análise e do ranking que saem depois do PDF de vendas.
 //   {limit:N}          -> limita quantas empresas processa (default 8 no preview).
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
@@ -227,9 +228,21 @@ async function textoIA(prompt: string, maxTokens: number, temperature?: number):
 
 // Resumo montado só com os números, sem IA. Entra quando há lançamento e nenhuma IA respondeu: antes o
 // texto caía na cobrança de "painel em branco", acusando a empresa de não ter lançado (Mix Brasil, 19/11/2026).
+// "ontem" -> "de ontem", "no sábado" -> "de sábado", "em 20/12" -> "de 20/12"
+const refDe = (dayLabel: string) => dayLabel === "hoje" ? "de hoje" : dayLabel === "ontem" ? "de ontem" : dayLabel.replace(/^(no|na|em)\s+/, "de ");
+// Rótulo de um dia qualquer em relação a hoje (resumo que sai depois do PDF de vendas).
+function rotuloDia(refDay: string): string {
+  const hoje = brToday();
+  if (refDay === hoje) return "hoje";
+  if (refDay === daysAgo(hoje, 1)) return "ontem";
+  const dias = Math.round((Date.parse(hoje + "T12:00:00Z") - Date.parse(refDay + "T12:00:00Z")) / 86400000);
+  if (dias > 1 && dias <= 6) return ["no domingo", "na segunda", "na terça", "na quarta", "na quinta", "na sexta", "no sábado"][new Date(refDay + "T12:00:00").getDay()];
+  return `em ${refDay.slice(8, 10)}/${refDay.slice(5, 7)}`;
+}
+
 function resumoSemIA(companyName: string, metrics: any, dayLabel = "hoje"): string {
   const sauda = { manhã: "Bom dia", tarde: "Boa tarde", noite: "Boa noite" }[brDayPeriod()];
-  const ref = dayLabel === "hoje" ? "de hoje" : dayLabel === "ontem" ? "de ontem" : "de sábado";
+  const ref = refDe(dayLabel);
   const linhas = [...metrics.rows]
     .sort((a: any, b: any) => Number(b.monetario) - Number(a.monetario))
     .slice(0, 8)
@@ -459,12 +472,12 @@ async function quadroChegouSemLeitura(supabase: SupabaseClient, companyId: strin
 async function processCompany(
   supabase: SupabaseClient,
   c: { id: string; name: string },
-  opts: { morning: boolean; live: boolean; dry: boolean; instance: string | null; group: { jid: string; name: string }; flags?: boolean; planilha?: PlanilhaDia | null; planilhaMode?: boolean },
+  opts: { morning: boolean; live: boolean; dry: boolean; instance: string | null; group: { jid: string; name: string }; flags?: boolean; planilha?: PlanilhaDia | null; planilhaMode?: boolean; refDay?: string; fontePdf?: boolean },
 ): Promise<any> {
-  const { morning, live, dry, instance, group, flags, planilha, planilhaMode } = opts;
+  const { morning, live, dry, instance, group, flags, planilha, planilhaMode, refDay, fontePdf } = opts;
   const isMonday = new Date(brToday() + "T12:00:00").getDay() === 1;
-  const today = morning ? daysAgo(brToday(), isMonday ? 2 : 1) : brToday();
-  const dayLabel = morning ? (isMonday ? "no sábado" : "ontem") : "hoje";
+  const today = refDay || (morning ? daysAgo(brToday(), isMonday ? 2 : 1) : brToday());
+  const dayLabel = refDay ? rotuloDia(refDay) : morning ? (isMonday ? "no sábado" : "ontem") : "hoje";
 
   const metrics = await buildMetrics(supabase, c.id, today);
   // empresa da planilha diária: o resumo fala só do que o quadro traz (indicador em R$) e nunca cobra lançamento
@@ -473,6 +486,10 @@ async function processCompany(
   if (planilha) {
     // números do quadro que acabou de chegar no grupo (vale mesmo com o dia zerado)
     text = await generatePlanilhaSummary(c.name, planilha) || resumoPlanilhaSemIA(c.name, planilha);
+  } else if (fontePdf) {
+    // números que vieram do PDF de vendas do sistema da empresa: ninguém "lança", então não existe cobrança
+    if (!metrics || !metrics.hasToday || metrics.rows.length === 0) return { processed: true, has_data: false, ok: false, sent_to: "nenhum", skipped: "sem número no dia do PDF" };
+    text = await generateSummary(c.name, metrics, dayLabel) || resumoSemIA(c.name, metrics, dayLabel);
   } else if (!metrics || !metrics.hasToday || metrics.rows.length === 0) {
     const falhaQuadro = planilhaMode && !morning ? await quadroChegouSemLeitura(supabase, c.id) : null;
     if (falhaQuadro) {
@@ -510,6 +527,130 @@ async function processCompany(
     ok = avErr ? await sendWhatsApp(supabase, target, payload, null) : true;
   }
   return { processed: true, has_data: !!metrics?.hasToday, sent_to: live ? "grupo_gestao" : "fabricio_preview", ok };
+}
+
+// ── Depois do PDF de vendas (23/12/2026) ────────────────────────────────────────────────────────────────
+// Empresa que manda no grupo o PDF de vendas do próprio sistema: o Marcelo lê o arquivo, alimenta os
+// indicadores e grava uma linha em pdf_vendas_recebidos com a hora de envio (chegada + espera). Aqui, a
+// cada rodada do agendador, sai a análise do último dia do PDF e, em seguida, o ranking do mês.
+const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function nomeCurto(nome: string): string {
+  const limpo = String(nome || "").replace(/[´`']/g, "").split("-")[0].trim().split(/\s+/).filter(Boolean);
+  if (!limpo.length) return "Sem nome";
+  const pega = ["ana", "maria", "joao", "jose"].includes(semAcento(limpo[0])) && limpo[1] ? limpo.slice(0, 2) : limpo.slice(0, 1);
+  return pega.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+}
+async function rankingPdfTexto(supabase: SupabaseClient, companyId: string, refDay: string): Promise<string> {
+  const { data: kpis } = await supabase.from("company_kpis").select("id, kpi_type, is_main_goal")
+    .eq("company_id", companyId).eq("is_active", true).eq("kpi_type", "monetary");
+  const kpi = (kpis || []).find((k: any) => k.is_main_goal) || (kpis || [])[0];
+  if (!kpi) return "";
+  const ini = refDay.slice(0, 8) + "01";
+  const entries: any[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data, error } = await supabase.from("kpi_entries").select("id, salesperson_id, entry_date, value, unit_id")
+      .eq("company_id", companyId).eq("kpi_id", kpi.id).gte("entry_date", ini).lte("entry_date", refDay)
+      .order("id").range(de, de + 999);
+    if (error) throw new Error(error.message);
+    entries.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  if (!entries.length) return "";
+  const [{ data: people }, { data: units }] = await Promise.all([
+    supabase.from("company_salespeople").select("id, name, unit_id").eq("company_id", companyId),
+    supabase.from("company_units").select("id, name").eq("company_id", companyId),
+  ]);
+  const lojaNome = (n: string) => String(n || "").replace(/^loja\s+/i, "").trim();
+  const unitById = new Map<string, string>((units || []).map((u: any) => [u.id, lojaNome(u.name)]));
+  const unitByNome = new Map<string, string>((units || []).map((u: any) => [semAcento(lojaNome(u.name)), u.id]));
+  const pes = new Map<string, any>((people || []).map((p: any) => [p.id, p]));
+  type Linha = { nome: string; loja: string; mes: number; dia: number };
+  const porPessoa = new Map<string, Linha>();
+  const porLoja = new Map<string, number>();
+  let total = 0, totalDia = 0;
+  for (const e of entries) {
+    const v = Number(e.value || 0);
+    const p = pes.get(e.salesperson_id);
+    const bruto = String(p?.name || "").trim();
+    const balcaoDe = unitByNome.get(semAcento(bruto)); // "vendedor" que na verdade é a loja
+    const unitId = p?.unit_id || balcaoDe || e.unit_id || "";
+    const loja = unitById.get(unitId) || "Outros";
+    const balcao = !!balcaoDe || bruto.replace(/[^A-Za-zÀ-ÿ]/g, "").length <= 3;
+    const chave = e.salesperson_id || "sem";
+    if (!porPessoa.has(chave)) porPessoa.set(chave, { nome: balcao ? "Balcão" : nomeCurto(bruto), loja, mes: 0, dia: 0 });
+    const l = porPessoa.get(chave)!;
+    l.mes += v; total += v;
+    if (e.entry_date === refDay) { l.dia += v; totalDia += v; }
+    porLoja.set(loja, (porLoja.get(loja) || 0) + v);
+  }
+  const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const linha = (l: Linha, i: number, v: number) => `${i + 1}º ${l.nome} (${l.loja}): ${brl(v)}`;
+  const todos = [...porPessoa.values()];
+  const doDia = todos.filter((l) => l.dia > 0).sort((a, b) => b.dia - a.dia).slice(0, 5);
+  const doMes = todos.filter((l) => l.mes > 0).sort((a, b) => b.mes - a.mes);
+  const lojas = [...porLoja.entries()].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]);
+  const partes: string[] = [`*Ranking de vendas, ${dm(ini)} a ${dm(refDay)}*`];
+  if (doDia.length) partes.push(`*Dia ${dm(refDay)}, as 5 maiores* (total do dia: ${brl(totalDia)})\n${doDia.map((l, i) => linha(l, i, l.dia)).join("\n")}`);
+  partes.push(`*Acumulado do mês*\n${doMes.map((l, i) => linha(l, i, l.mes)).join("\n")}`);
+  if (lojas.length > 1) partes.push(`*Por loja no mês*\n${lojas.map(([n, v]) => `${n}: ${brl(v)}`).join("\n")}\nTotal: ${brl(total)}`);
+  else partes.push(`Total do mês: ${brl(total)}`);
+  return partes.join("\n\n");
+}
+
+const PDF_MAX_TENTATIVAS = 3;
+async function despacharPdfsPendentes(
+  supabase: SupabaseClient,
+  companies: { id: string; name: string }[],
+  cfgDe: (id: string) => { enabled: boolean; instance: string | null },
+  gestaoGroups: Map<string, { jid: string; name: string }>,
+): Promise<any[]> {
+  const out: any[] = [];
+  const agora = new Date().toISOString();
+  const { data: pend, error } = await supabase.from("pdf_vendas_recebidos")
+    .select("id, company_id, ultimo_dia, tentativas").eq("status", "ok").is("enviado_em", null)
+    .lte("enviar_em", agora).order("recebido_em", { ascending: true }).limit(20);
+  if (error) { console.error("pdf_vendas_recebidos", error.message); return out; }
+  for (const p of (pend || []) as any[]) {
+    // trava: só uma rodada pega a linha
+    const { data: claim } = await supabase.from("pdf_vendas_recebidos")
+      .update({ enviado_em: agora, tentativas: (p.tentativas || 0) + 1 }).eq("id", p.id).is("enviado_em", null).select("id");
+    if (!claim?.length) continue;
+    const fechar = (r: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+      supabase.from("pdf_vendas_recebidos").update({ envio_resultado: r, ...extra }).eq("id", p.id);
+    const c = companies.find((x) => x.id === p.company_id);
+    const group = gestaoGroups.get(p.company_id);
+    const s = cfgDe(p.company_id);
+    let pulo = !c ? "empresa inativa" : !s.enabled ? "resumo desligado no painel" : !group ? "sem grupo de gestão" : "";
+    if (!pulo) {
+      const { data: ja } = await supabase.from("pdf_vendas_recebidos").select("id")
+        .eq("company_id", p.company_id).eq("ultimo_dia", p.ultimo_dia).eq("analise_enviada", true).limit(1);
+      if (ja?.length) pulo = "análise desse dia já enviada";
+    }
+    if (pulo) { await fechar({ pulado: pulo }); out.push({ company: c?.name || p.company_id, skipped: pulo }); continue; }
+    try {
+      const r = await processCompany(supabase, c!, { morning: true, live: true, dry: false, instance: s.instance, group: group!, refDay: p.ultimo_dia, fontePdf: true });
+      if (!r.ok) {
+        // WhatsApp não aceitou (ou o dia veio sem número): devolve pra fila até o limite de tentativas
+        const acabou = (p.tentativas || 0) + 1 >= PDF_MAX_TENTATIVAS;
+        await fechar({ analise: false, motivo: r.skipped || "envio recusado" }, acabou ? {} : { enviado_em: null });
+        out.push({ company: c!.name, ok: false, tentativa: (p.tentativas || 0) + 1 });
+        continue;
+      }
+      await fechar({ analise: true }, { analise_enviada: true });
+      let rankOk = false;
+      const rank = await rankingPdfTexto(supabase, c!.id, p.ultimo_dia).catch((e) => { console.error("ranking pdf", String(e)); return ""; });
+      if (rank) {
+        await new Promise((res) => setTimeout(res, 4000));
+        rankOk = await sendWhatsApp(supabase, group!.jid, rank, s.instance);
+      }
+      await fechar({ analise: true, ranking: rankOk });
+      out.push({ company: c!.name, ok: true, ranking: rankOk, dia: p.ultimo_dia });
+    } catch (e) {
+      await fechar({ erro: String((e as Error).message || e).slice(0, 300) });
+      out.push({ company: c?.name, ok: false, erro: String(e).slice(0, 120) });
+    }
+  }
+  return out;
 }
 
 // Cliente com menos de 15 dias de UNV não recebe o resumo nem a cobrança de indicadores (Fabrício, 08/12/2026:
@@ -560,7 +701,7 @@ Deno.serve(async (req) => {
       .from("company_automation_settings")
       .select("company_id, enabled, variant, instance_name, send_time")
       .eq("automation_key", "resumo_diario");
-    type Cfg = { enabled: boolean; sendTime: string; instance: string | null; morning: boolean };
+    type Cfg = { enabled: boolean; sendTime: string; instance: string | null; morning: boolean; aposPdf?: boolean };
     const cfg = new Map<string, Cfg>();
     for (const r of (casRows || [])) {
       const sendTime = (r as any).send_time || ((r as any).variant === "matinal" ? "11:00" : "19:30");
@@ -569,6 +710,7 @@ Deno.serve(async (req) => {
         sendTime,
         instance: (r as any).instance_name || null,
         morning: hourNum(sendTime) < 14,
+        aposPdf: (r as any).variant === "apos_pdf",
       });
     }
     const defCfg = (): Cfg => ({ enabled: true, sendTime: "19:30", instance: null, morning: false });
@@ -589,6 +731,27 @@ Deno.serve(async (req) => {
 
     const results: any[] = [];
     let sent = 0;
+
+    // Empresas com o PDF de vendas ligado: o resumo não tem horário, sai depois que o PDF chega.
+    const { data: pdfRows } = await supabase.from("pdf_vendas_configs").select("company_id").eq("enabled", true);
+    const pdfCos = new Set((pdfRows || []).map((r: any) => r.company_id));
+    const saiDepoisDoPdf = (id: string) => pdfCos.has(id) || !!cfg.get(id)?.aposPdf;
+
+    // ── DEPOIS DO PDF: prévia (dry) da análise e do ranking de uma empresa, sem enviar ──
+    if (body.aposPdf === true) {
+      const c = (companies || [])[0];
+      if (!body.companyId || !c) return json({ ok: true, mode: "apos_pdf", skipped: "empresa não encontrada ou inativa" });
+      if (body.dry !== true) return json({ ok: false, error: "o envio sai sozinho depois do PDF; aqui só a prévia (dry)" }, 400);
+      let refDay = String(body.refDay || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(refDay)) {
+        const { data: ult } = await supabase.from("pdf_vendas_recebidos").select("ultimo_dia").eq("company_id", c.id).eq("status", "ok").order("recebido_em", { ascending: false }).limit(1);
+        refDay = (ult as any)?.[0]?.ultimo_dia || daysAgo(dateBR, 1);
+      }
+      const s = cfg.get(c.id) || defCfg();
+      const r = await processCompany(supabase, c, { morning: true, live: false, dry: true, instance: s.instance, group: gestaoGroups.get(c.id) || { jid: "", name: "" }, refDay, fontePdf: true });
+      const ranking = await rankingPdfTexto(supabase, c.id, refDay);
+      return json({ ok: true, mode: "apos_pdf", company: c.name, grupo: gestaoGroups.get(c.id)?.name || null, dia: refDay, analise: r.preview || null, ranking });
+    }
 
     // ── APÓS A PLANILHA: chamado pela kpi-planilha-diaria quando o quadro do dia chega no grupo ──
     // Envia na hora (uma vez por dia, mesmo controle do agendado). Só a chave de serviço envia;
@@ -620,7 +783,10 @@ Deno.serve(async (req) => {
 
     // ── MODO AGENDADO (cron de 30/30 min): envia quem está no horário agora ──
     if (body.scheduled === true) {
-      if (holiday) return json({ ok: true, mode: "scheduled", skipped: "feriado nacional", dateBR });
+      // PDF de vendas que chegou no grupo: análise e ranking saem aqui, inclusive em feriado (se mandaram, trabalharam)
+      const pdfs = await despacharPdfsPendentes(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups)
+        .catch((e) => { console.error("despacharPdfsPendentes", String(e)); return []; });
+      if (holiday) return json({ ok: true, mode: "scheduled", skipped: "feriado nacional", dateBR, pdfs });
       const slot = brNowSlot();
       const dow = brDow();
       const { data: sentRows } = await supabase.from("company_resumo_sent").select("company_id").eq("sent_date", dateBR);
@@ -629,6 +795,7 @@ Deno.serve(async (req) => {
       for (const c of (companies || [])) {
         const s = cfg.get(c.id) || defCfg();
         if (!s.enabled) continue;
+        if (saiDepoisDoPdf(c.id)) continue; // sem horário fixo: sai depois do PDF de vendas
         if (!dueAgora(s.sendTime)) continue;
         if (diasDeCasa(c) < CARENCIA_DIAS) { results.push({ company: c.name, skipped: carenciaMsg(c) }); continue; }
         const okDay = s.morning ? (dow >= 1 && dow <= 6) : (dow >= 1 && dow <= 5);
@@ -648,7 +815,7 @@ Deno.serve(async (req) => {
         else await supabase.from("company_resumo_sent").delete().eq("company_id", c.id).eq("sent_date", dateBR);
         results.push({ company: c.name, sendTime: s.sendTime, ...r });
       }
-      return json({ ok: true, mode: "scheduled", slot, dow, sent, results });
+      return json({ ok: true, mode: "scheduled", slot, dow, sent, results, pdfs });
     }
 
     // ── MODOS MANUAIS (live / morning / companyId / dry) ──
@@ -660,6 +827,7 @@ Deno.serve(async (req) => {
       const s = cfg.get(c.id) || defCfg();
       if (!s.enabled) { results.push({ company: c.name, skipped: "desligada no painel" }); continue; }
       if (live && diasDeCasa(c) < CARENCIA_DIAS) { results.push({ company: c.name, skipped: carenciaMsg(c) }); continue; }
+      if (live && saiDepoisDoPdf(c.id)) { results.push({ company: c.name, skipped: "sai depois do PDF de vendas" }); continue; }
       if (forceMorning !== s.morning) { results.push({ company: c.name, skipped: forceMorning ? "não é matinal" : "matinal próprio" }); continue; }
       const group = gestaoGroups.get(c.id);
       if (!group) { results.push({ company: c.name, skipped: "sem grupo de gestão" }); continue; }
