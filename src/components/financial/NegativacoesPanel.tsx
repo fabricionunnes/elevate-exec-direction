@@ -26,6 +26,7 @@ interface Negativacao {
   cobranca: { id: string | null; vencimento?: string | null; valor?: number | null; situacao?: string | null; link?: string | null; descricao?: string | null };
   cliente: { id: string; nome: string | null; documento: string | null } | null;
   empresa: { id: string; nome: string; status: string | null } | null;
+  parcela_id: string | null;
 }
 
 const ABERTAS = ["PENDING", "AWAITING_APPROVAL", "PROCESSED", "AWAITING_CANCELLATION"];
@@ -192,6 +193,9 @@ export function NegativacoesPanel() {
                           <p className="text-xs text-muted-foreground">Cadastro inativo no Nexus</p>
                         )}
                         {!i.empresa && <p className="text-xs text-muted-foreground">Sem cadastro no Nexus com esse documento</p>}
+                        {ABERTAS.includes(i.situacao) && !i.parcela_id && (
+                          <p className="text-xs font-medium text-destructive">Sem parcela no Nexus</p>
+                        )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">{i.tipo}</TableCell>
                       <TableCell className="whitespace-nowrap text-right">
