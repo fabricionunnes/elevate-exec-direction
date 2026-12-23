@@ -77,6 +77,7 @@ import { toast } from "sonner";
 import { Textarea } from "@/components/ui/textarea";
 import { useFinancialPermissions } from "@/hooks/useFinancialPermissions";
 import { sendPaymentNotification } from "@/utils/paymentNotification";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Payable {
   id: string;
@@ -280,7 +281,7 @@ export function PayablesPanel() {
         : 1;
 
       const payablesToInsert = [];
-      let currentDueDate = new Date(formData.due_date);
+      let currentDueDate = parseDateLocal(formData.due_date);
 
       for (let i = 1; i <= totalEntries; i++) {
         const refMonth = format(currentDueDate, "yyyy-MM");

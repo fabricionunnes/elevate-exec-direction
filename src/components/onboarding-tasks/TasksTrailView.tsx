@@ -12,6 +12,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { format, isBefore, startOfDay, isToday } from "date-fns";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface OnboardingTask {
   id: string;
@@ -132,12 +133,12 @@ export const TasksTrailView = ({ phases, onTaskClick, onStatusChange }: TasksTra
 
   const isTaskOverdue = (task: OnboardingTask) => {
     if (!task.due_date || task.status === "completed") return false;
-    return isBefore(startOfDay(new Date(task.due_date)), startOfDay(new Date()));
+    return isBefore(startOfDay(parseDateLocal(task.due_date)), startOfDay(new Date()));
   };
 
   const isTaskDueToday = (task: OnboardingTask) => {
     if (!task.due_date || task.status === "completed") return false;
-    return isToday(new Date(task.due_date));
+    return isToday(parseDateLocal(task.due_date));
   };
 
   return (
@@ -354,7 +355,7 @@ export const TasksTrailView = ({ phases, onTaskClick, onStatusChange }: TasksTra
                                     }
                                   `}>
                                     <Calendar className="h-3 w-3" />
-                                    {format(new Date(task.due_date), "dd/MM")}
+                                    {format(parseDateLocal(task.due_date), "dd/MM")}
                                   </span>
                                 )}
                               </div>

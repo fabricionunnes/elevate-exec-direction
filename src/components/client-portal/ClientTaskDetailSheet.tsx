@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface OnboardingTask {
   id: string;
@@ -140,7 +141,7 @@ export const ClientTaskDetailSheet = ({ task, open, onOpenChange }: ClientTaskDe
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-primary" />
                   <span className="text-sm font-medium">
-                    {format(new Date(task.due_date), "dd 'de' MMMM", { locale: ptBR })}
+                    {format(parseDateLocal(task.due_date), "dd 'de' MMMM", { locale: ptBR })}
                   </span>
                 </div>
               </div>

@@ -32,6 +32,7 @@ import {
   User,
   Filter
 } from "lucide-react";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface TaskWithDetails {
   id: string;
@@ -360,7 +361,7 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
         if (!a.due_date && !b.due_date) return 0;
         if (!a.due_date) return 1;
         if (!b.due_date) return -1;
-        return new Date(a.due_date).getTime() - new Date(b.due_date).getTime();
+        return parseDateLocal(a.due_date).getTime() - parseDateLocal(b.due_date).getTime();
       });
 
       setTasks(allFormattedTasks);
@@ -614,7 +615,7 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
                         {task.due_date && (
                           <div className={`flex items-center gap-1 ${type === "overdue" ? "text-red-500" : ""}`}>
                             <Calendar className="h-3 w-3" />
-                            <span>{format(new Date(task.due_date), "dd/MM/yyyy", { locale: ptBR })}</span>
+                            <span>{format(parseDateLocal(task.due_date), "dd/MM/yyyy", { locale: ptBR })}</span>
                           </div>
                         )}
                         {task.consultant_name && (

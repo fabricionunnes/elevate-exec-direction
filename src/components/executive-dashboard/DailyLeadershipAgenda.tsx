@@ -41,6 +41,7 @@ import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { LeadershipMeetingNotesDialog } from "./LeadershipMeetingNotesDialog";
 import { NewCompanyCard } from "./NewCompanyCard";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface ConsultantSummary {
   id: string;
@@ -362,7 +363,7 @@ export function DailyLeadershipAgenda() {
 
         const newCompaniesData: NewCompany[] = newProjects.map(p => {
           const startDate = p.onboarding_companies?.contract_start_date 
-            ? new Date(p.onboarding_companies.contract_start_date)
+            ? parseDateLocal(p.onboarding_companies.contract_start_date)
             : new Date(p.created_at);
           const daysSince = Math.floor((Date.now() - startDate.getTime()) / (1000 * 60 * 60 * 24));
           const tasks = taskCountMap.get(p.id) || { completed: 0, total: 0 };

@@ -5,7 +5,9 @@ import { ptBR } from "date-fns/locale";
  * Parse a date string (YYYY-MM-DD) into a local Date object without timezone shifts.
  * This avoids the common issue where "2026-01-22" becomes "2026-01-21" due to UTC conversion.
  */
-export function parseDateLocal(dateString: string): Date {
+export function parseDateLocal(dateString: string | null | undefined): Date {
+  // null/undefined: mesmo resultado de new Date(valor), pra trocar new Date(x.due_date) sem mudar nada além do fuso
+  if (dateString == null) return new Date(dateString as unknown as string);
   if (!dateString) return new Date();
   
   // Handle ISO datetime strings (with time component)

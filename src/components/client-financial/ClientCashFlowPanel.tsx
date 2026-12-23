@@ -33,6 +33,7 @@ import {
   Bar,
   Legend,
 } from "recharts";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   projectId: string;
@@ -142,16 +143,16 @@ export function ClientCashFlowPanel({ projectId, canEdit }: Props) {
         const weekIncome = recArr
           .filter(r => 
             (r.status === "open" || r.status === "overdue") &&
-            new Date(r.due_date) >= weekStart &&
-            new Date(r.due_date) <= weekEnd
+            parseDateLocal(r.due_date) >= weekStart &&
+            parseDateLocal(r.due_date) <= weekEnd
           )
           .reduce((sum, r) => sum + Number(r.amount), 0);
 
         const weekExpense = payArr
           .filter(p => 
             (p.status === "open" || p.status === "overdue") &&
-            new Date(p.due_date) >= weekStart &&
-            new Date(p.due_date) <= weekEnd
+            parseDateLocal(p.due_date) >= weekStart &&
+            parseDateLocal(p.due_date) <= weekEnd
           )
           .reduce((sum, p) => sum + Number(p.amount), 0);
 

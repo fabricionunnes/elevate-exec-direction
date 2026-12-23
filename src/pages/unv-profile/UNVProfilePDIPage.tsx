@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Target, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useProfileViewerScope } from "@/hooks/useProfileViewerScope";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 const STATUS_COLORS: Record<string, string> = { open: "bg-blue-500", in_progress: "bg-amber-500", completed: "bg-emerald-500", canceled: "bg-rose-500" };
 const STATUS_LABELS: Record<string, string> = { open: "Aberto", in_progress: "Em andamento", completed: "Concluído", canceled: "Cancelado" };
@@ -102,7 +103,7 @@ export default function UNVProfilePDIPage() {
                 <CardTitle className="text-base">{p.title}</CardTitle>
                 <Badge className={`${STATUS_COLORS[p.status]} text-white`}>{STATUS_LABELS[p.status]}</Badge>
               </div>
-              <p className="text-xs text-muted-foreground">{p.profile_employees?.full_name} {p.due_date && `• Até ${new Date(p.due_date).toLocaleDateString("pt-BR")}`}</p>
+              <p className="text-xs text-muted-foreground">{p.profile_employees?.full_name} {p.due_date && `• Até ${parseDateLocal(p.due_date).toLocaleDateString("pt-BR")}`}</p>
             </CardHeader>
             <CardContent>
               <p className="text-sm whitespace-pre-wrap">{p.description}</p>

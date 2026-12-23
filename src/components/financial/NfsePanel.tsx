@@ -27,6 +27,7 @@ import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface NfseRecord {
   id: string;
@@ -650,7 +651,7 @@ export function NfsePanel() {
 
   const getInvoiceStatusInfo = (invoice: CompanyInvoice) => {
     const today = new Date();
-    const dueDate = new Date(invoice.due_date);
+    const dueDate = parseDateLocal(invoice.due_date);
     if (invoice.status === "paid") return INVOICE_STATUS_MAP.paid;
     if (invoice.status === "partial") return INVOICE_STATUS_MAP.partial;
     if (dueDate < today) return INVOICE_STATUS_MAP.overdue;
@@ -773,7 +774,7 @@ export function NfsePanel() {
                                       {statusInfo.label}
                                     </Badge>
                                     <span className="text-xs text-muted-foreground">
-                                      {format(new Date(inv.due_date), "dd/MM/yy")}
+                                      {format(parseDateLocal(inv.due_date), "dd/MM/yy")}
                                     </span>
                                   </div>
                                 </SelectItem>

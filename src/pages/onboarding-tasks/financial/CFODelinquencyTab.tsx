@@ -9,6 +9,7 @@ import {
 import { differenceInDays } from "date-fns";
 
 import { type CFOFilters } from "@/components/financial/CFOFilterBar";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   invoices: any[];
@@ -31,7 +32,7 @@ export default function CFODelinquencyTab({ invoices, companies, filters, format
     const aging = { "0-30": 0, "31-60": 0, "61-90": 0, "90+": 0 };
     const agingCount = { "0-30": 0, "31-60": 0, "61-90": 0, "90+": 0 };
     overdue.forEach((inv: any) => {
-      const days = differenceInDays(now, new Date(inv.due_date));
+      const days = differenceInDays(now, parseDateLocal(inv.due_date));
       const amount = inv.amount_cents || 0;
       if (days <= 30) { aging["0-30"] += amount; agingCount["0-30"]++; }
       else if (days <= 60) { aging["31-60"] += amount; agingCount["31-60"]++; }

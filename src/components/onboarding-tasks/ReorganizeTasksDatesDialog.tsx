@@ -19,7 +19,7 @@ import { format, addDays, isBefore, startOfDay, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { toDateString, getTodayLocal } from "@/lib/dateUtils";
+import { toDateString, getTodayLocal, parseDateLocal } from "@/lib/dateUtils";
 import { cn } from "@/lib/utils";
 
 interface OnboardingTask {
@@ -74,7 +74,7 @@ export const ReorganizeTasksDatesDialog = ({
     }).sort((a, b) => {
       // Sort by current due_date first, then by sort_order
       if (a.due_date && b.due_date) {
-        return new Date(a.due_date).getTime() - new Date(b.due_date).getTime();
+        return parseDateLocal(a.due_date).getTime() - parseDateLocal(b.due_date).getTime();
       }
       if (a.due_date) return -1;
       if (b.due_date) return 1;
@@ -260,7 +260,7 @@ export const ReorganizeTasksDatesDialog = ({
                       <span className="truncate">{task.title}</span>
                       <Badge variant="outline" className="text-xs font-normal">
                         {task.due_date 
-                          ? format(new Date(task.due_date), "dd/MM", { locale: ptBR })
+                          ? format(parseDateLocal(task.due_date), "dd/MM", { locale: ptBR })
                           : "Sem data"
                         }
                       </Badge>

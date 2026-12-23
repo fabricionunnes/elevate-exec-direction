@@ -122,7 +122,7 @@ export const ClientCalendarView = ({ tasks, onTaskClick }: ClientCalendarViewPro
   // Stats for the header
   const tasksThisMonth = tasks.filter(t => {
     if (!t.due_date) return false;
-    const dueDate = new Date(t.due_date);
+    const dueDate = parseDateLocal(t.due_date);
     return isSameMonth(dueDate, currentDate);
   });
   const completedThisMonth = tasksThisMonth.filter(t => t.status === "completed").length;

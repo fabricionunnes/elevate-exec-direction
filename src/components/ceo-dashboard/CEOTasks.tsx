@@ -16,6 +16,7 @@ import { format, isToday, isPast, isFuture } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Task {
   id: string;
@@ -129,10 +130,10 @@ export function CEOTasks() {
 
   const filteredTasks = tasks.filter(task => {
     if (filter === "today") {
-      return task.due_date && isToday(new Date(task.due_date)) && task.status !== "concluida";
+      return task.due_date && isToday(parseDateLocal(task.due_date)) && task.status !== "concluida";
     }
     if (filter === "overdue") {
-      return task.due_date && isPast(new Date(task.due_date)) && !isToday(new Date(task.due_date)) && task.status !== "concluida";
+      return task.due_date && isPast(parseDateLocal(task.due_date)) && !isToday(parseDateLocal(task.due_date)) && task.status !== "concluida";
     }
     if (filter === "strategic") {
       return task.is_strategic && task.status !== "concluida";
@@ -140,8 +141,8 @@ export function CEOTasks() {
     return true;
   });
 
-  const todayTasks = tasks.filter(t => t.due_date && isToday(new Date(t.due_date)) && t.status !== "concluida");
-  const overdueTasks = tasks.filter(t => t.due_date && isPast(new Date(t.due_date)) && !isToday(new Date(t.due_date)) && t.status !== "concluida");
+  const todayTasks = tasks.filter(t => t.due_date && isToday(parseDateLocal(t.due_date)) && t.status !== "concluida");
+  const overdueTasks = tasks.filter(t => t.due_date && isPast(parseDateLocal(t.due_date)) && !isToday(parseDateLocal(t.due_date)) && t.status !== "concluida");
   const strategicTasks = tasks.filter(t => t.is_strategic && t.status !== "concluida");
 
   if (isLoading) {
@@ -308,7 +309,7 @@ export function CEOTasks() {
           ) : (
             filteredTasks.map((task) => {
               const priorityConfig = getPriorityConfig(task.priority);
-              const isOverdue = task.due_date && isPast(new Date(task.due_date)) && !isToday(new Date(task.due_date));
+              const isOverdue = task.due_date && isPast(parseDateLocal(task.due_date)) && !isToday(parseDateLocal(task.due_date));
               const isDone = task.status === "concluida";
 
               return (
@@ -345,7 +346,7 @@ export function CEOTasks() {
                           "text-xs",
                           isOverdue && !isDone ? "text-red-500 font-medium" : "text-muted-foreground"
                         )}>
-                          {format(new Date(task.due_date), "dd/MM", { locale: ptBR })}
+                          {format(parseDateLocal(task.due_date), "dd/MM", { locale: ptBR })}
                         </span>
                       )}
                     </div>

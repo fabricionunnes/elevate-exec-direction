@@ -37,6 +37,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 const CEO_EMAIL = "fabricio@universidadevendas.com.br";
 const ALLOWED_EMAILS = [CEO_EMAIL, "yasmim@universidadevendas.com.br"];
@@ -613,7 +614,7 @@ export default function EmployeeContractPage() {
       staffAddress: contract.staff_address || "",
       contractValue: contract.contract_value,
       paymentMethod: contract.payment_method,
-      startDate: contract.start_date ? new Date(contract.start_date) : new Date(),
+      startDate: contract.start_date ? parseDateLocal(contract.start_date) : new Date(),
       durationMonths: contract.duration_months || 3,
     });
 
@@ -797,7 +798,7 @@ export default function EmployeeContractPage() {
                           {c.start_date && (
                             <div className="flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
-                              Início: {format(new Date(c.start_date), "dd/MM/yyyy")}
+                              Início: {format(parseDateLocal(c.start_date), "dd/MM/yyyy")}
                             </div>
                           )}
                           <div className="text-xs">
@@ -921,7 +922,7 @@ export default function EmployeeContractPage() {
                 {selectedContract.start_date && (
                   <div>
                     <span className="text-muted-foreground">Início:</span>
-                    <p className="font-medium">{format(new Date(selectedContract.start_date), "dd/MM/yyyy")}</p>
+                    <p className="font-medium">{format(parseDateLocal(selectedContract.start_date), "dd/MM/yyyy")}</p>
                   </div>
                 )}
                 <div>

@@ -109,7 +109,7 @@ export const ClientTimelineView = ({ tasks, onTaskClick }: ClientTimelineViewPro
                         {task.due_date && (
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Calendar className="h-3 w-3" />
-                            {format(new Date(task.due_date), "dd 'de' MMMM", { locale: ptBR })}
+                            {format(parseDateLocal(task.due_date), "dd 'de' MMMM", { locale: ptBR })}
                           </div>
                         )}
                         {responsibleName && (

@@ -33,6 +33,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface PortalUser {
   id: string;
@@ -418,7 +419,7 @@ const PortalStrategiesPage = () => {
                         {(strategy.start_date || strategy.end_date) && (
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
-                            {strategy.start_date && new Date(strategy.start_date).toLocaleDateString("pt-BR")}
+                            {strategy.start_date && parseDateLocal(strategy.start_date).toLocaleDateString("pt-BR")}
                             {strategy.start_date && strategy.end_date && " → "}
                             {strategy.end_date && new Date(strategy.end_date).toLocaleDateString("pt-BR")}
                           </span>
@@ -852,7 +853,7 @@ const PortalStrategiesPage = () => {
                         <Calendar className="w-3 h-3" /> Período
                       </Label>
                       <p className="text-white">
-                        {viewingStrategy.start_date && new Date(viewingStrategy.start_date).toLocaleDateString("pt-BR")}
+                        {viewingStrategy.start_date && parseDateLocal(viewingStrategy.start_date).toLocaleDateString("pt-BR")}
                         {viewingStrategy.start_date && viewingStrategy.end_date && " → "}
                         {viewingStrategy.end_date && new Date(viewingStrategy.end_date).toLocaleDateString("pt-BR")}
                       </p>

@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Json } from "@/integrations/supabase/types";
 import { cn } from "@/lib/utils";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface StaffMember {
   id: string;
@@ -563,7 +564,7 @@ export function LeadershipMeetingNotesDialog({
                       {item.due_date && (
                         <Badge variant="outline" className="text-xs gap-1">
                           <CalendarIcon className="h-3 w-3" />
-                          {format(new Date(item.due_date), "dd/MM/yyyy")}
+                          {format(parseDateLocal(item.due_date), "dd/MM/yyyy")}
                         </Badge>
                       )}
                       <Button
@@ -784,11 +785,11 @@ export function LeadershipMeetingNotesDialog({
                                                 variant="outline" 
                                                 className={cn(
                                                   "text-xs gap-1",
-                                                  !item.done && isBefore(new Date(item.due_date), startOfDay(new Date())) && "bg-destructive/10 text-destructive border-destructive/30"
+                                                  !item.done && isBefore(parseDateLocal(item.due_date), startOfDay(new Date())) && "bg-destructive/10 text-destructive border-destructive/30"
                                                 )}
                                               >
                                                 <CalendarIcon className="h-3 w-3" />
-                                                {format(new Date(item.due_date), "dd/MM/yyyy")}
+                                                {format(parseDateLocal(item.due_date), "dd/MM/yyyy")}
                                               </Badge>
                                             )}
                                           </li>

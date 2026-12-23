@@ -24,6 +24,7 @@ import {
 import { format, isBefore, startOfDay, isToday } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface OnboardingTask {
   id: string;
@@ -102,11 +103,11 @@ export const TasksGameTrailView = ({ phases, onTaskClick, onStatusChange }: Task
 
   const isTaskOverdue = (task: OnboardingTask) => {
     if (!task.due_date || task.status === "completed") return false;
-    return isBefore(startOfDay(new Date(task.due_date)), startOfDay(new Date()));
+    return isBefore(startOfDay(parseDateLocal(task.due_date)), startOfDay(new Date()));
   };
   const isTaskDueToday = (task: OnboardingTask) => {
     if (!task.due_date || task.status === "completed") return false;
-    return isToday(new Date(task.due_date));
+    return isToday(parseDateLocal(task.due_date));
   };
 
   return (
@@ -380,7 +381,7 @@ export const TasksGameTrailView = ({ phases, onTaskClick, onStatusChange }: Task
                                   {task.due_date && (
                                     <span className={cn("flex items-center gap-1", overdue ? "font-medium text-red-600 dark:text-red-400" : dueToday && "font-medium text-amber-600")}>
                                       <Calendar className="h-3 w-3" />
-                                      {format(new Date(task.due_date), "dd/MM")}
+                                      {format(parseDateLocal(task.due_date), "dd/MM")}
                                       {overdue ? " · atrasada" : dueToday ? " · hoje" : ""}
                                     </span>
                                   )}

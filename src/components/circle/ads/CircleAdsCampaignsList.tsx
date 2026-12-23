@@ -27,6 +27,7 @@ import { ptBR } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { CircleAdsCampaignDetails } from "./CircleAdsCampaignDetails";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   profileId?: string;
@@ -237,7 +238,7 @@ export function CircleAdsCampaignsList({ profileId, onCreateCampaign }: Props) {
                   <p className="text-xs text-muted-foreground">Período</p>
                   <p className="font-medium text-xs">
                     {campaign.start_date 
-                      ? format(new Date(campaign.start_date), "dd/MM", { locale: ptBR })
+                      ? format(parseDateLocal(campaign.start_date), "dd/MM", { locale: ptBR })
                       : "-"
                     }
                     {campaign.end_date && (

@@ -36,6 +36,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 type StatusFilter = "all" | "pending" | "paid" | "failed" | "cancelled" | "refunded";
 
@@ -275,7 +276,7 @@ export function BillingPaymentsPanel() {
                         </TableCell>
                         <TableCell className="text-sm whitespace-nowrap">
                           {order.boleto_due_date
-                            ? format(new Date(order.boleto_due_date), "dd/MM/yy", { locale: ptBR })
+                            ? format(parseDateLocal(order.boleto_due_date), "dd/MM/yy", { locale: ptBR })
                             : "—"}
                         </TableCell>
                         <TableCell>
