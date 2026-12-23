@@ -367,6 +367,13 @@ export function CompanyAutomationsPanel({ companyId }: Props) {
                   )}
                   {a.defaultTime && on && (() => {
                     const t = sendTimes[a.key] || a.defaultTime;
+                    // empresa que manda o PDF de vendas no grupo: o resumo não tem horário, sai depois do arquivo
+                    if (a.key === "resumo_diario" && variants[a.key] === "apos_pdf") return (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Sai depois do PDF de vendas no grupo</Badge>
+                        <span className="text-[11px] text-muted-foreground">Análise do último dia do PDF e ranking do mês, sem horário fixo.</span>
+                      </div>
+                    );
                     return (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted-foreground">Horário (Brasília):</span>
