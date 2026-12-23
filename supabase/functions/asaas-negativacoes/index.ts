@@ -97,6 +97,14 @@ Deno.serve(async (req) => {
       const { data: inv } = await supabase.from("company_invoices")
         .select("id, company_id, pagarme_charge_id, description, due_date, status").in("pagarme_charge_id", idsPag);
       for (const i of (inv || []) as any[]) parcelaDe.set(i.pagarme_charge_id, i);
+      // parcela antiga pode estar com o código de uma cobrança refeita: aí o que bate é o link
+      const linkDe = new Map<string, string>();
+      for (const [id, p] of pagamentos) if (p?.invoiceUrl && !parcelaDe.has(id)) linkDe.set(p.invoiceUrl, id);
+      if (linkDe.size) {
+        const { data: porLink } = await supabase.from("company_invoices")
+          .select("id, company_id, pagarme_charge_id, description, due_date, status, payment_link_url").in("payment_link_url", [...linkDe.keys()]);
+        for (const i of (porLink || []) as any[]) parcelaDe.set(linkDe.get(i.payment_link_url)!, i);
+      }
     }
     const idsEmp = [...new Set([...parcelaDe.values()].map((i) => i.company_id).filter(Boolean))];
     const empresaDe = new Map<string, any>();
@@ -145,6 +153,7 @@ Deno.serve(async (req) => {
         cliente: c ? { id: c.id, nome: c.name || null, documento: c.cpfCnpj || null } : null,
         empresa: emp ? { id: emp.id, nome: emp.name, status: emp.status } : null,
         parcela_id: inv?.id || null,
+        parcela_situacao: inv?.status || null,
       };
     });
     console.log(`[asaas-negativacoes] por=${quem} itens=${itens.length}`);
