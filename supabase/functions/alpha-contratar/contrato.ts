@@ -60,6 +60,7 @@ function investimento(valor: number, dia: number): string {
     "II. A 1ª (primeira) mensalidade é paga via PIX no ato da contratação. As 11 (onze) mensalidades seguintes são debitadas por PIX Automático, autorizado pela CONTRATANTE no ato da contratação, na data de vencimento de cada mês.",
     `Vencimento: todo dia ${dia} de cada mês.`,
     "III. Em caso de atraso no pagamento, incidirão multa moratória de 2% (dois por cento) e juros de mora de 1% (um por cento) ao mês sobre o valor em atraso.",
+    "Parágrafo único: o atraso superior a 15 (quinze) dias da data de vencimento autoriza a CONTRATADA a incluir o CNPJ da CONTRATANTE e o CPF do seu representante legal que assina este contrato, que se declara devedor solidário das obrigações de pagamento aqui assumidas, nos cadastros de proteção ao crédito (SERASA, SPC e similares), após a comunicação prévia exigida por lei, bem como a levar o débito a protesto em cartório. A exclusão dos cadastros será solicitada pela CONTRATADA em até 5 (cinco) dias úteis após a quitação integral do débito.",
     "IV. Este contrato caracteriza-se como prestação de serviço com pagamento recorrente. O não uso dos serviços não isenta a CONTRATANTE do pagamento dos valores acordados.",
     "V. A rescisão poderá ser feita com aviso prévio de 30 (trinta) dias do vencimento da próxima parcela.",
   ].join("\n\n");

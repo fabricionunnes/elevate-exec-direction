@@ -135,6 +135,8 @@ export function buildInvestimentoContent(fd: InvestimentoFormData): string {
     parts.push(`Vencimento: todo dia ${dd} de cada mês.`);
   }
   parts.push(`III. Em caso de atraso no pagamento, incidirão multa moratória de 2% (dois por cento) e juros de mora de 1% (um por cento) ao mês sobre o valor em atraso.`);
+  // Alpha (23/12/2026, pedido do Fabrício): atraso acima de 15 dias autoriza negativar CNPJ e CPF do signatário e protestar.
+  if (fd.alpha) parts.push(`Parágrafo único: o atraso superior a 15 (quinze) dias da data de vencimento autoriza a CONTRATADA a incluir o CNPJ da CONTRATANTE e o CPF do seu representante legal que assina este contrato, que se declara devedor solidário das obrigações de pagamento aqui assumidas, nos cadastros de proteção ao crédito (SERASA, SPC e similares), após a comunicação prévia exigida por lei, bem como a levar o débito a protesto em cartório. A exclusão dos cadastros será solicitada pela CONTRATADA em até 5 (cinco) dias úteis após a quitação integral do débito.`);
   parts.push(`IV. Este contrato caracteriza-se como prestação de serviço com pagamento ${fd.isRecurring ? "recorrente" : fd.installments > 1 ? "parcelado" : "à vista"}. O não uso dos serviços não isenta a CONTRATANTE do pagamento dos valores acordados.`);
   parts.push(fd.paymentMethod === "card" ? RESCISAO_V_CARTAO : RESCISAO_V_PADRAO);
   if (fd.isCommissioned) {
