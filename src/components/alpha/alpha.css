@@ -51,7 +51,7 @@
   .pc .al-sem { grid-template-columns: 14px 1fr; }
 }
 @media (max-width: 560px) { .pc .al-tri, .pc .al-crono { grid-template-columns: 1fr; } }
-.pc.alpha .bc i { max-height: calc(100% - 48px); }
+
 /* página do encontro do mês */
 .pc .al-enc-top { display: grid; grid-template-columns: auto 1fr 220px; gap: 18px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 8px; padding: 16px 18px; }
 .pc .al-enc-tit h2 { font-size: 22px; font-weight: 800; margin: 4px 0 6px; }
