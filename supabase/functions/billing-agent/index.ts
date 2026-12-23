@@ -729,6 +729,43 @@ function diaBR(iso: unknown): string {
 }
 
 // ---------- cobrança proativa ----------
+// ---------- IA fora do ar: vale a régua ----------
+// 23/12/2026, Fabrício: "se não tem crédito tem que valer a automação". Anthropic e OpenAI ficaram sem crédito
+// ao mesmo tempo e o agente passou 12 dias pulando todo mundo ("não consegui ler o contexto"), enquanto a
+// régua não cobria atraso porque o agente estava ligado. Agora o agente marca ia_fora_desde na configuração:
+// com a marca, a régua (billing-notifications) volta a mandar as mensagens de atraso, e o agente deixa com
+// ela quem está dentro dos dias que a régua cobre. A cada rodada ele testa a IA; quando ela volta, tira a marca.
+async function iaResponde(cfg: any): Promise<boolean> {
+  try { await claude(cfg.model || MODELO_PADRAO, "Responda apenas: ok", [{ role: "user", content: "ok" }], undefined, 5); return true; }
+  catch { return false; }
+}
+async function marcarIA(supabase: any, cfg: any, fora: boolean) {
+  if (fora === !!cfg.ia_fora_desde) return;
+  const valor = fora ? new Date().toISOString() : null;
+  const { error } = await supabase.from("billing_agent_config").update({ ia_fora_desde: valor }).eq("id", true);
+  if (error) { console.error(`[${FN}] ia_fora_desde`, error.message); return; }
+  cfg.ia_fora_desde = valor;
+  console.log(`[${FN}] IA ${fora ? "FORA do ar: a régua assume a cobrança de atraso" : "voltou: o agente reassume"}`);
+}
+/** Até quantos dias de atraso a régua tem mensagem (maior regra de atraso ativa). */
+async function diasQueAReguaCobre(supabase: any): Promise<number> {
+  const { data } = await supabase.from("billing_notification_rules").select("days_offset").eq("is_active", true).eq("trigger_type", "after");
+  return Math.max(0, ...((data || []) as any[]).map((r) => Number(r.days_offset) || 0));
+}
+/** Manda a régua rodar agora as mensagens de atraso (ela só aceita com a marca de IA fora). */
+const CHAVE_REGUA = Deno.env.get("SUPABASE_ANON_KEY") || SERVICE_ROLE; // a régua é chamada com a chave pública, como no agendador
+async function chamarReguaDeAtraso(): Promise<string> {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/billing-notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: CHAVE_REGUA, Authorization: `Bearer ${CHAVE_REGUA}` },
+      body: JSON.stringify({ so_atraso: true }),
+    });
+    const d = await r.json().catch(() => ({}));
+    return `régua ${r.status}: ${d?.sent ?? 0} enviada(s)${d?.message ? ` (${String(d.message).slice(0, 120)})` : ""}`;
+  } catch (e) { return `régua não respondeu: ${String((e as any)?.message || e).slice(0, 120)}`; }
+}
+
 async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean; companyId?: string; limite?: number }) {
   const hoje = hojeYmdBR();
   const resumo: any = { hoje, simulando: opts.simulando, enviados: 0, pulados: [] as string[], mensagens: [] as any[] };
@@ -746,6 +783,13 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
   resumo.faturas_vencidas = vencidas.length;
   if (!vencidas.length) return resumo;
 
+  // IA marcada como fora: testa de novo a cada rodada. Voltou, tira a marca e o agente reassume.
+  const iaJaEstavaFora = !!cfg.ia_fora_desde;
+  let iaFora = iaJaEstavaFora;
+  if (iaFora && !opts.simulando && await iaResponde(cfg)) { await marcarIA(supabase, cfg, false); iaFora = false; }
+  const reguaCobreAte = await diasQueAReguaCobre(supabase);
+  resumo.ia_fora = iaFora;
+
   const porEmpresa = new Map<string, any[]>();
   for (const f of vencidas) porEmpresa.set(f.company_id, [...(porEmpresa.get(f.company_id) || []), f]);
   const ids = [...porEmpresa.keys()];
@@ -762,6 +806,18 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
   const casoDe = new Map((casos || []).map((c: any) => [c.company_id, c]));
   // Só envio real conta como cobrança do dia: simulação não bloqueia nem a cobrança nem outra simulação.
   const cobradoHoje = new Set((jaHoje || []).filter((m: any) => m.status === "sent").map((m: any) => m.company_id));
+  // A régua também cobra atraso quando a IA está fora: quem ela já cobrou hoje o agente não cobra de novo.
+  const cobradoPelaRegua = new Set<string>();
+  {
+    const { data: logs } = await supabase.from("billing_notification_logs").select("company_id, rule_id")
+      .eq("status", "sent").gte("sent_at", inicioDoDiaBR(hoje)).in("company_id", ids);
+    const regras = [...new Set(((logs || []) as any[]).map((l) => l.rule_id).filter(Boolean))];
+    if (regras.length) {
+      const { data: rs } = await supabase.from("billing_notification_rules").select("id").eq("trigger_type", "after").in("id", regras);
+      const deAtraso = new Set(((rs || []) as any[]).map((r) => r.id));
+      for (const l of (logs || []) as any[]) if (deAtraso.has(l.rule_id)) cobradoPelaRegua.add(l.company_id);
+    }
+  }
 
   // Mais atrasados primeiro.
   ids.sort((x, y) => String(porEmpresa.get(x)![0].due_date).localeCompare(String(porEmpresa.get(y)![0].due_date)));
@@ -776,6 +832,7 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
 
     if (noJuridico.has(companyId)) { pular(nome, "no jurídico"); continue; }
     if (cobradoHoje.has(companyId)) { pular(nome, "já cobrado hoje"); continue; }
+    if (cobradoPelaRegua.has(companyId)) { pular(nome, "já cobrado hoje pela régua"); continue; }
     // REGRA (Fabrício, 13/11/2026: "se tiver parcela em aberto pode cobrar, só não cobra se não tiver"; 17/11/2026:
     // "hoje ninguém que está devendo recebeu mensagem de cobrança... todo dia tenho que vir aqui pedir pra mandar").
     // Caso que saiu do automático (cliente reclamou, falou em cancelar, outra pessoa respondeu) fica parado só no
@@ -848,18 +905,23 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
 
     // Contexto: lê as conversas antigas antes da primeira cobrança e renova de tempos em tempos.
     const contextoVelho = !caso?.context_at || Date.now() - new Date(caso.context_at).getTime() > CONTEXTO_VALE_DIAS * 86400000;
-    if (contextoVelho) {
+    if (contextoVelho && !iaFora) {
       try {
         const ctxLido = await lerContexto(supabase, cfg, empresa, faturas);
         caso = { ...(caso || {}), context_summary: ctxLido.resumo, context_flag: ctxLido.especial, context_at: new Date().toISOString() };
         if (!opts.simulando) await salvarCaso(supabase, companyId, { phone: fone, context_summary: ctxLido.resumo, context_flag: ctxLido.especial, context_at: caso.context_at });
         caso._motivo_especial = ctxLido.motivo;
       } catch (e) {
-        // Sem conseguir ler o contexto, não cobra: prefiro atrasar um dia a cobrar errado.
-        pular(nome, `não consegui ler o contexto (${String((e as any)?.message || e).slice(0, 80)})`);
-        continue;
+        // IA fora do ar (sem crédito, fora do ar): antes pulava e ninguém era cobrado. Agora marca a IA como fora
+        // e segue: dentro dos dias da régua, a régua cobra; fora deles, o agente usa o contexto que já tinha.
+        console.error(`[${FN}] contexto de ${nome}:`, String((e as any)?.message || e).slice(0, 200));
+        // confere se é a IA mesmo que está fora; se ela responde, o erro foi outro e vale a regra antiga
+        if (await iaResponde(cfg)) { pular(nome, `não consegui ler o contexto (${String((e as any)?.message || e).slice(0, 80)})`); continue; }
+        iaFora = true;
+        if (!opts.simulando) await marcarIA(supabase, cfg, true);
       }
     }
+    if (iaFora && diasAtraso <= reguaCobreAte) { pular(nome, "IA fora do ar: a régua cobra hoje"); continue; }
     // Combinado fora do padrão e a direção ainda não disse como seguir. Antes o agente segurava a cobrança e
     // ficava esperando resposta (pedidos 10, 11 e 12 ficaram sem resposta e ninguém foi cobrado). Agora avisa
     // a direção uma vez e cobra no mesmo dia, respeitando o combinado que leu. Se a direção responder
@@ -891,13 +953,28 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
 
     let texto = "";
     let origem = "ia";
-    try {
-      texto = humanizar(textoDe(await claude(cfg.model || MODELO_PADRAO, system, msgs)));
-    } catch (e) {
-      console.error(`[${FN}] IA falhou em ${nome}:`, String((e as any)?.message || e));
+    if (!iaFora) {
+      try {
+        texto = humanizar(textoDe(await claude(cfg.model || MODELO_PADRAO, system, msgs)));
+      } catch (e) {
+        console.error(`[${FN}] IA falhou em ${nome}:`, String((e as any)?.message || e));
+        if (!(await iaResponde(cfg))) {
+          iaFora = true;
+          if (!opts.simulando) await marcarIA(supabase, cfg, true);
+          if (diasAtraso <= reguaCobreAte) { pular(nome, "IA fora do ar: a régua cobra hoje"); continue; }
+        }
+      }
     }
     if (!texto || !valoresOk(texto, valoresPermitidos(faturas, hoje))) {
-      if (caso?.context_flag || caso?.manual_note || caso?.owner_instruction) { pular(nome, "IA não gerou mensagem segura e o cliente tem combinado fora do padrão"); continue; }
+      if (caso?.context_flag || caso?.manual_note || caso?.owner_instruction) {
+        pular(nome, "IA não gerou mensagem segura e o cliente tem combinado fora do padrão");
+        // sem IA e com combinado: ninguém cobra sozinho. A direção fica sabendo, uma vez por dia por empresa.
+        if (iaFora && !opts.simulando && !(await jaAvisouHoje(supabase, companyId, "ia_fora_combinado", hoje))) {
+          await registrar(supabase, { company_id: companyId, direction: "outbound", kind: "ia_fora_combinado", status: "skipped", invoice_ids: faturas.map((f) => f.id), content: "IA fora do ar e cliente com combinado fora do padrão: não cobrei." });
+          await avisarDono(supabase, cfg, `Cobrança: a IA do agente está fora do ar e ${nome} tem combinado fora do padrão, então não cobrei hoje (${brl(faturas.reduce((s2, f) => s2 + f.amount_cents, 0))}, ${diasAtraso} dias de atraso). A régua só cobre até ${reguaCobreAte} dias. Cobrança manual ou crédito na IA.`, { company_id: companyId }, false);
+        }
+        continue;
+      }
       texto = textoFixo(empresa, faturas, faixa, cfg, hoje);
       origem = "texto_fixo";
     }
@@ -934,6 +1011,9 @@ async function rodarCobranca(supabase: any, cfg: any, opts: { simulando: boolean
       if (/desconectada|não encontrada/.test(String(sent.error))) { resumo.parado = sent.error; break; }
     }
   }
+  // A IA caiu nesta rodada: a régua do dia já passou do horário, então roda agora as mensagens de atraso.
+  if (iaFora && !iaJaEstavaFora && !opts.simulando) resumo.regua = await chamarReguaDeAtraso();
+  resumo.ia_fora = iaFora;
   return resumo;
 }
 
