@@ -17,6 +17,10 @@ const fim8 = (v: unknown) => dig(v).slice(-8);
 const ddmm = (iso: string) => { const d = new Date(new Date(iso).getTime() - 3 * 3600000).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)}`; };
 const hojeBR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const EVENTO_RE = /evento|mans[ãa]o|palestra|imers/i; // ganho de evento não tem contrato
+// ...menos quando o ganho no funil de evento é a venda do Mastermind (etapa "Mastermind fechado" do funil
+// Mini-eventos). Fabrício, 23/12/2026: os contratos da GX, Agrominas e Vex Pay, "todos do mastermind alpha",
+// não tinham ido pro projeto porque o funil inteiro ficava de fora.
+const VENDA_EM_EVENTO_RE = /mastermind|alpha/i;
 const INSTANCIA = "fabricionunnes";
 
 async function autorizado(sb: any, req: Request) {
@@ -40,13 +44,13 @@ async function zap(sb: any, numero: string, texto: string) {
 
 /** Leads ganhos (fora funil de evento) nos últimos `dias`, ou um lead específico. */
 async function leadsGanhos(sb: any, dias: number, leadId?: string) {
-  let q = sb.from("crm_leads").select("id, name, company, phone, email, document, closed_at, closer_staff_id, owner_staff_id, stage:crm_stages!inner(final_type), pipeline:crm_pipelines(name)")
+  let q = sb.from("crm_leads").select("id, name, company, phone, email, document, closed_at, closer_staff_id, owner_staff_id, stage:crm_stages!inner(final_type, name), pipeline:crm_pipelines(name)")
     .eq("stage.final_type", "won");
   if (leadId) q = q.eq("id", leadId);
   else q = q.gte("closed_at", new Date(Date.now() - dias * 86400000).toISOString());
   const { data, error } = await q.limit(500);
   if (error) throw new Error("leads: " + error.message);
-  return ((data || []) as any[]).filter((l) => !EVENTO_RE.test(String(l.pipeline?.name || "")));
+  return ((data || []) as any[]).filter((l) => !EVENTO_RE.test(String(l.pipeline?.name || "")) || VENDA_EM_EVENTO_RE.test(String(l.stage?.name || "")));
 }
 
 /** Empresa e projeto do lead: projeto com crm_lead_id; senão empresa por CNPJ, e-mail ou telefone (uma só). */
