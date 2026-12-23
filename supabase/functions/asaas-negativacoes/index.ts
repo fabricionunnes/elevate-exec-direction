@@ -58,6 +58,11 @@ const SITUACAO: Record<string, string> = {
   DENIED: "Negada",
   CANCELLED: "Cancelada",
 };
+const soNumeros = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+const comPontuacao = (d: string) =>
+  d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`
+    : d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : d;
+const simples = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const TIPO: Record<string, string> = { CREDIT_BUREAU: "Negativação via Serasa" };
 
 Deno.serve(async (req) => {
@@ -99,12 +104,31 @@ Deno.serve(async (req) => {
       const { data: emp } = await supabase.from("onboarding_companies").select("id, name, status").in("id", idsEmp);
       for (const e of (emp || []) as any[]) empresaDe.set(e.id, e);
     }
+    // Cobrança lançada direto no Asaas não tem parcela no Nexus: aí a empresa é achada pelo documento do cliente.
+    // O cadastro guarda o CNPJ ora só com números, ora com pontuação, então procura as duas formas.
+    const docs = [...new Set([...clientes.values()].map((c) => soNumeros(c?.cpfCnpj)).filter((x) => x.length === 11 || x.length === 14))];
+    const empresasPorDoc = new Map<string, any[]>();
+    if (docs.length) {
+      const formas = [...new Set(docs.flatMap((x) => [x, comPontuacao(x)]))];
+      const { data: emp } = await supabase.from("onboarding_companies").select("id, name, status, cnpj").in("cnpj", formas).limit(200);
+      for (const e of (emp || []) as any[]) {
+        const k = soNumeros(e.cnpj);
+        empresasPorDoc.set(k, [...(empresasPorDoc.get(k) || []), e]);
+      }
+    }
+    const empresaPeloDocumento = (c: any) => {
+      const lista = empresasPorDoc.get(soNumeros(c?.cpfCnpj)) || [];
+      if (lista.length <= 1) return lista[0] || null;
+      // mais de um cadastro com o mesmo documento: fica o ativo, depois o de nome igual ao do Asaas
+      const nome = simples(c?.name);
+      return lista.find((e) => e.status === "active") || lista.find((e) => simples(e.name) === nome) || lista[0];
+    };
 
     const itens = lista.map((d) => {
       const p = pagamentos.get(d.payment) || null;
       const c = p ? clientes.get(p.customer) || null : null;
       const inv = parcelaDe.get(d.payment) || null;
-      const emp = inv ? empresaDe.get(inv.company_id) || null : null;
+      const emp = (inv ? empresaDe.get(inv.company_id) || null : null) || (c ? empresaPeloDocumento(c) : null);
       return {
         id: d.id,
         numero: d.dunningNumber ?? null,
@@ -113,10 +137,11 @@ Deno.serve(async (req) => {
         tipo: TIPO[d.type] || d.type,
         pedido_em: d.requestDate || null,
         valor: Number(d.value ?? p?.value ?? 0),
+        valor_liquido: d.netValue ?? null,
         taxa: d.feeValue ?? null,
         motivo_negada: d.denialReason || null,
         pode_cancelar: d.canBeCancelled ?? null,
-        cobranca: p ? { id: p.id, vencimento: p.originalDueDate || p.dueDate || null, valor: p.value ?? null, situacao: p.status || null, link: p.invoiceUrl || null, descricao: p.description || null } : { id: d.payment || null },
+        cobranca: p ? { id: p.id, vencimento: p.dueDate || p.originalDueDate || null, valor: p.value ?? null, situacao: p.status || null, link: p.invoiceUrl || null, descricao: p.description || null } : { id: d.payment || null },
         cliente: c ? { id: c.id, nome: c.name || null, documento: c.cpfCnpj || null } : null,
         empresa: emp ? { id: emp.id, nome: emp.name, status: emp.status } : null,
         parcela_id: inv?.id || null,
