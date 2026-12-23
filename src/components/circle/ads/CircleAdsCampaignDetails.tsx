@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { CircleAdsAdSetForm } from "./CircleAdsAdSetForm";
 import { CircleAdsAdForm } from "./CircleAdsAdForm";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   campaignId: string;
@@ -211,7 +212,7 @@ export function CircleAdsCampaignDetails({ campaignId, onClose }: Props) {
             <p className="text-muted-foreground text-xs">Início</p>
             <p className="font-medium">
               {campaign?.start_date 
-                ? format(new Date(campaign.start_date), "dd/MM/yyyy", { locale: ptBR })
+                ? format(parseDateLocal(campaign.start_date), "dd/MM/yyyy", { locale: ptBR })
                 : "Não definido"
               }
             </p>

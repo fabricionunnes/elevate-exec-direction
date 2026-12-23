@@ -18,6 +18,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { CohortMatrix } from '@/components/retention/CohortMatrix';
 import { RetentionBySegmentChart } from '@/components/retention/RetentionBySegmentChart';
 import { ConsultantRetentionRanking } from '@/components/retention/ConsultantRetentionRanking';
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Segment {
   value: string;
@@ -159,7 +160,7 @@ export default function CohortRetentionPage() {
       let avgLifetime = 0;
       if (completedProjects.length > 0) {
         const totalMonths = completedProjects.reduce((acc: number, p: any) => {
-          const start = new Date(p.start_date);
+          const start = parseDateLocal(p.start_date);
           const end = new Date(p.end_date);
           const months = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24 * 30);
           return acc + months;

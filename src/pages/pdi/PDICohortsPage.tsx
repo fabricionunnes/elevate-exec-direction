@@ -37,6 +37,7 @@ import { useStaffPermissions } from "@/hooks/useStaffPermissions";
 import { getPublicBaseUrl } from "@/lib/publicDomain";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Cohort {
   id: string;
@@ -290,7 +291,7 @@ export default function PDICohortsPage() {
                         {cohort.start_date && (
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {format(new Date(cohort.start_date), "dd/MM/yyyy", { locale: ptBR })}
+                            {format(parseDateLocal(cohort.start_date), "dd/MM/yyyy", { locale: ptBR })}
                             {cohort.end_date && ` — ${format(new Date(cohort.end_date), "dd/MM/yyyy", { locale: ptBR })}`}
                           </span>
                         )}

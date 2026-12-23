@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface GamificationConfigTabProps {
   companyId: string;
@@ -770,7 +771,7 @@ export const GamificationConfigTab = ({ companyId, projectId, isAdmin }: Gamific
                       <TableRow key={season.id}>
                         <TableCell className="font-medium">{season.name}</TableCell>
                         <TableCell>
-                          {format(new Date(season.start_date), "dd/MM/yyyy", { locale: ptBR })} -{" "}
+                          {format(parseDateLocal(season.start_date), "dd/MM/yyyy", { locale: ptBR })} -{" "}
                           {format(new Date(season.end_date), "dd/MM/yyyy", { locale: ptBR })}
                         </TableCell>
                         <TableCell>{getStatusBadge(season.status, season.is_current)}</TableCell>

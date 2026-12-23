@@ -35,6 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface FinancialContract {
   id: string;
@@ -494,7 +495,7 @@ export function ClientsContractsPanel() {
                     <TableCell>{getBillingCycleLabel(contract.billing_cycle)}</TableCell>
                     <TableCell>Dia {contract.payment_day || "-"}</TableCell>
                     <TableCell>
-                      {format(new Date(contract.start_date), "dd/MM/yyyy")}
+                      {format(parseDateLocal(contract.start_date), "dd/MM/yyyy")}
                     </TableCell>
                     <TableCell>
                       <Badge 

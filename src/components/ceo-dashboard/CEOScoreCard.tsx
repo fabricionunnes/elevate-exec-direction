@@ -23,6 +23,7 @@ import {
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Legend } from "recharts";
 import { format, subDays, startOfWeek, endOfWeek, differenceInDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface CEOScore {
   id: string;
@@ -146,7 +147,7 @@ export const CEOScoreCard = () => {
       const completedTasks = tasks.filter(t => t.status === 'completed');
       const onTimeTasks = completedTasks.filter(t => {
         if (!t.due_date) return true;
-        return new Date(t.updated_at) <= new Date(t.due_date);
+        return new Date(t.updated_at) <= parseDateLocal(t.due_date);
       });
       
       const avgDecisionTime = decisions.length > 0 

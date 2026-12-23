@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface EnvelopeSigner {
   name: string;
@@ -1194,7 +1195,7 @@ export default function ContractGeneratorPage() {
       isRecurring: selectedContract.is_recurring || false,
       // due_date é DATA ISO (yyyy-mm-dd): parseInt pegava o ANO ("Vencimento: todo dia 2032")
       dueDay: selectedContract.due_date ? new Date(selectedContract.due_date + "T12:00:00").getDate() : undefined,
-      startDate: selectedContract.start_date ? new Date(selectedContract.start_date) : new Date(),
+      startDate: selectedContract.start_date ? parseDateLocal(selectedContract.start_date) : new Date(),
     });
     
     // Restore saved clauses snapshot if available, otherwise use current template

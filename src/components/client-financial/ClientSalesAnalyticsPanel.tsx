@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   projectId: string;
@@ -172,7 +173,7 @@ export function ClientSalesAnalyticsPanel({ projectId }: Props) {
 
     // Delinquency rate
     const overdueReceivables = receivables.filter(
-      (r) => r.status === "overdue" || (r.status === "open" && new Date(r.due_date) < new Date())
+      (r) => r.status === "overdue" || (r.status === "open" && parseDateLocal(r.due_date) < new Date())
     );
     const totalOverdue = overdueReceivables.reduce((sum, r) => sum + r.amount, 0);
     const totalReceivables = receivables.reduce((sum, r) => sum + r.amount, 0);

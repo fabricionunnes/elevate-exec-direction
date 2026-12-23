@@ -14,6 +14,7 @@ import {
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useState, useMemo } from "react";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface OnboardingTask {
   id: string;
@@ -228,7 +229,7 @@ export const ClientTasksList = ({ tasks, onTaskClick }: ClientTasksListProps) =>
                       {task.due_date && (
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <Calendar className="h-3 w-3" />
-                          {format(new Date(task.due_date), "dd/MM", { locale: ptBR })}
+                          {format(parseDateLocal(task.due_date), "dd/MM", { locale: ptBR })}
                         </div>
                       )}
 

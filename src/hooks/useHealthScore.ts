@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface HealthScoreWeights {
   satisfaction_weight: number;
@@ -275,7 +276,7 @@ export const useHealthScore = (projectId: string | undefined) => {
         const overdue = tasks.filter(t => 
           t.status !== "completed" && 
           t.due_date && 
-          new Date(t.due_date) < today
+          parseDateLocal(t.due_date) < today
         ).length;
         
         const overdueRate = (overdue / total) * 100;

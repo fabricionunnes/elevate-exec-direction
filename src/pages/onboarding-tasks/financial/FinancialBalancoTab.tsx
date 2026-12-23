@@ -8,6 +8,7 @@ import { format, parse, addMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartTooltip, ResponsiveContainer, Cell } from "recharts";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Props {
   invoices: any[];
@@ -99,14 +100,14 @@ export default function FinancialBalancoTab({ invoices, payables, formatCurrency
     const saldoCents = (p: any) => Math.max(0, Math.round(((Number(p.amount) || 0) - (Number(p.paid_amount) || 0)) * 100));
     const pagoReais = (p: any) => p.status === "partial" ? (Number(p.paid_amount) || 0) : (Number(p.paid_amount) || Number(p.amount) || 0);
     const passivoCPCents = payables
-      .filter((p: any) => emAberto(p) && p.due_date && new Date(p.due_date) <= in12months)
+      .filter((p: any) => emAberto(p) && p.due_date && parseDateLocal(p.due_date) <= in12months)
       .reduce((s: number, p: any) => s + saldoCents(p), 0);
     const passivoCirculante = passivoCPCents / 100;
 
     // ── PASSIVO NÃO CIRCULANTE ──────────────────────────────────────────────
     // Contas a pagar com vencimento acima de 12 meses
     const passivoNCPCents = payables
-      .filter((p: any) => emAberto(p) && p.due_date && new Date(p.due_date) > in12months)
+      .filter((p: any) => emAberto(p) && p.due_date && parseDateLocal(p.due_date) > in12months)
       .reduce((s: number, p: any) => s + saldoCents(p), 0);
     const passivoNaoCirculante = passivoNCPCents / 100;
 

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useProfileViewerScope } from "@/hooks/useProfileViewerScope";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 export default function UNVProfileEvaluationsPage() {
   const { isAdmin, employeeId, loading: scopeLoading } = useProfileViewerScope();
@@ -106,7 +107,7 @@ export default function UNVProfileEvaluationsPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-xs text-muted-foreground">
-                  {c.start_date && new Date(c.start_date).toLocaleDateString("pt-BR")} - {c.end_date && new Date(c.end_date).toLocaleDateString("pt-BR")}
+                  {c.start_date && parseDateLocal(c.start_date).toLocaleDateString("pt-BR")} - {c.end_date && new Date(c.end_date).toLocaleDateString("pt-BR")}
                 </p>
               </CardContent>
             </Card>

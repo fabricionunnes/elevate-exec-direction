@@ -59,6 +59,7 @@ import { LeadershipMeetingNotesDialog } from "./LeadershipMeetingNotesDialog";
 import { NewCompanyCard } from "./NewCompanyCard";
 import { AddTaskDialog } from "@/components/onboarding-tasks/AddTaskDialog";
 import { TaskDetailsDialog } from "@/components/onboarding-tasks/TaskDetailsDialog";
+import { parseDateLocal } from "@/lib/dateUtils";
 
 interface Consultant {
   id: string;
@@ -801,7 +802,7 @@ export function ConsultantOneOnOnePanel() {
 
           const newCompaniesData: NewCompany[] = newProjectsData.map(p => {
             const startDate = p.onboarding_companies?.contract_start_date
-              ? new Date(p.onboarding_companies.contract_start_date)
+              ? parseDateLocal(p.onboarding_companies.contract_start_date)
               : new Date(p.created_at);
             const daysSince = Math.floor((Date.now() - startDate.getTime()) / (1000 * 60 * 60 * 24));
             const tasks = taskCountMap.get(p.id) || { completed: 0, total: 0 };
