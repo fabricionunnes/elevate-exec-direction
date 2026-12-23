@@ -22,6 +22,7 @@ import { ParticipacaoAlpha } from "./ParticipacaoAlpha";
 import { LancamentosAlpha } from "./LancamentosAlpha";
 import { CronogramaAlpha } from "./CronogramaAlpha";
 import { EncontroMes, type RegistroEncontro } from "./EncontroMes";
+import { AulasAlpha } from "./AulasAlpha";
 
 export const ehProjetoAlpha = (p: { product_id?: string | null; product_name?: string | null } | null | undefined) =>
   !!p && (p.product_id === "mastermind-alpha" || p.product_name === "UNV Mastermind Alpha");
@@ -41,6 +42,7 @@ const ABAS = [
   { k: "negocios", nome: "Negócios da mesa", grupo: "A mesa" },
   { k: "lancamentos", nome: "Lançamentos", grupo: "Dados" },
   { k: "fechamento", nome: "Fechamento do mês", grupo: "Dados" },
+  { k: "aulas", nome: "Aulas", grupo: "Aprenda" },
 ] as const;
 const GRUPOS = Array.from(new Set(ABAS.map((a) => a.grupo)));
 type Aba = (typeof ABAS)[number]["k"];
@@ -261,10 +263,12 @@ export function AlphaProjeto({ projectId, empresa, modo, onVoltar, onSair, onMen
           </div>
         </nav>
         <div className="al-main">
-        {erro && <div className="al-vazio">{erro}</div>}
-        {!erro && !dados && <div className="al-vazio">Carregando o painel...</div>}
+        {/* as aulas não dependem dos números da empresa: abrem mesmo sem dados carregados */}
+        {aba === "aulas" && <AulasAlpha irPara={ir} />}
+        {aba !== "aulas" && erro && <div className="al-vazio">{erro}</div>}
+        {aba !== "aulas" && !erro && !dados && <div className="al-vazio">Carregando o painel...</div>}
         {!erro && dados && resumo && novas.includes(aba) && !extras.pronto && <div className="al-vazio">Esta área está sendo ativada. Atualize a página em alguns minutos.</div>}
-        {!erro && dados && resumo && (!novas.includes(aba) || extras.pronto) && (
+        {aba !== "aulas" && !erro && dados && resumo && (!novas.includes(aba) || extras.pronto) && (
           <>
             {aba === "painel" && <PainelAlpha d={dados} anterior={anterior} r={resumo} irPara={ir} saude={extras.pronto ? sd : null}
               tarefasEncontro={(m) => encontros.find((x) => x.mes === m)?.tarefas ?? {}} onAbrirEncontro={(m) => { setAba("cronograma"); setMesAberto(m); }} />}
