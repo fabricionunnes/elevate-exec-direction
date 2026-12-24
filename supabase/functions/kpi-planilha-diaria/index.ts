@@ -16,7 +16,11 @@
 //   2. soma do "vendido dia" das linhas = "vendido no dia" do cabeçalho
 //   3. mês do título = mês do lançamento
 //   4. cada linha casa com um único consultor do cadastro (nome ambíguo trava)
+//
+// Cockpit do Diretor (etapa 4, 24/12/2026): empresa do Cockpit não tem leitura de imagem por IA. Mesmo com a
+// automação ligada, a função responde "cockpit" sem ler o print (no Cockpit o número vem do sistema de vendas).
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { MOTIVO_SEM_IA, empresasDoCockpit } from "../_cockpit/cockpit.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -226,6 +230,7 @@ Deno.serve(async (req) => {
   const { data: cfg } = await supabase.from("company_automation_settings").select("enabled")
     .eq("company_id", companyId).eq("automation_key", "planilha_diaria").maybeSingle();
   if (!cfg || cfg.enabled !== true) return json({ ok: false, reason: "desligada" });
+  if ((await empresasDoCockpit(supabase)).has(companyId)) return json({ ok: false, reason: "cockpit", detalhe: MOTIVO_SEM_IA });
   const { data: company } = await supabase.from("onboarding_companies").select("id, name").eq("id", companyId).maybeSingle();
   if (!company) return json({ ok: false, reason: "empresa não encontrada" }, 404);
 
