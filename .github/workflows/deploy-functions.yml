@@ -67,12 +67,13 @@ jobs:
               arquivos=$(git diff --name-only HEAD~1 HEAD)
             fi
             lista=$(echo "$arquivos" | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u)
-            # Arquivo compartilhado mudou: republica quem importa dele.
-            if echo "$arquivos" | grep -q '^supabase/functions/_shared/'; then
-              dependentes=$(grep -rlE "\.\./_shared/" supabase/functions --include='*.ts' --include='*.tsx' 2>/dev/null \
+            # Arquivo compartilhado mudou (_shared, _consumo ou outra pasta que começa com _): republica só quem
+            # importa daquela pasta. Mexer no registro de consumo (_consumo) não republica as de assinatura (_shared).
+            for pasta in $(echo "$arquivos" | sed -n 's#^supabase/functions/\(_[^/]*\)/.*#\1#p' | sort -u); do
+              dependentes=$(grep -rlF "../$pasta/" supabase/functions --include='*.ts' --include='*.tsx' 2>/dev/null \
                 | sed -n 's#^supabase/functions/\([^_/][^/]*\)/.*#\1#p' | sort -u || true)
               lista=$(printf '%s\n%s\n' "$lista" "$dependentes" | sed '/^$/d' | sort -u)
-            fi
+            done
             if echo "$arquivos" | grep -qx 'supabase/functions/deno.json'; then
               echo "::warning::O mapa de imports (supabase/functions/deno.json) mudou. As funções que usam ele só pegam a mudança quando forem publicadas de novo."
             fi

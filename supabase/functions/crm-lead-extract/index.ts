@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.110.2";
+import { registrarAnthropic, registrarWhisper } from "../_consumo/registroConsumo.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -56,7 +57,9 @@ async function transcribeAudio(url: string): Promise<string | null> {
     form.append("language", "pt");
     const resp = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form });
     if (!resp.ok) { console.error("[extract/transcribe] whisper", resp.status, (await resp.text()).slice(0, 200), "→ AssemblyAI"); return (await transcribeViaAssembly(url)).text; }
-    const text = String((await resp.json())?.text || "").trim();
+    const dados = await resp.json();
+    registrarWhisper("crm-lead-extract (áudio)", dados, { audioBytes: blob.size, audioTipo: ct });
+    const text = String(dados?.text || "").trim();
     return text || null;
   } catch (e) { console.error("[extract/transcribe]", e); return null; }
 }
@@ -167,6 +170,7 @@ Extraia apenas do que o LEAD disse. Só o que estiver claro.`;
     });
     if (!aiResp.ok) return j({ ok: false, error: `IA ${aiResp.status}`, detail: (await aiResp.text()).slice(0, 200) });
     const aiData = await aiResp.json();
+    registrarAnthropic("crm-lead-extract", aiData, { modeloPedido: "claude-haiku-4-5", conversaId: conversation_id, meta: { canal: channel } });
     let raw = (aiData?.content?.[0]?.text || "").trim();
     const m = raw.match(/\{[\s\S]*\}/);
     if (!m) return j({ ok: true, skip: "IA não retornou JSON" });
