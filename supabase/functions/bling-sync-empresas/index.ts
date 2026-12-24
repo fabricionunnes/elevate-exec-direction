@@ -10,6 +10,14 @@
 //   vendedores  { "<id no Bling>": "<salesperson_id no Nexus>" }
 //   equipe      salesperson_id que recebe o que não tem vendedor (ou null)
 //   kpis        { faturamento, vendas, propostas, propostas_valor } = kpi_id
+//   orcamentos_dias                janela dos orçamentos do Cockpit (padrão 90)
+//   orcamentos_situacoes_fechadas  situações de proposta que não contam como aberta
+//                                  (padrão Concluído, Não aprovado, Aprovado, Cancelado)
+//
+// Cockpit do Diretor (24/12/2026): no fim de cada rodada grava o status da ligação em
+// cockpit_fontes (todas as empresas). Só para empresas com projeto do Cockpit em andamento e
+// gravar = true, grava também as propostas em cockpit_orcamentos (sem nome, telefone, e-mail
+// ou CPF do comprador). Os KPIs importados não mudam.
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -21,6 +29,10 @@ const INTERVALO_MIN_MS = 60_000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const diaSP = (d: Date) => new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10);
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const normaliza = (s: string) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** o que a rodada de KPIs já leu e o Cockpit reaproveita (sem nova chamada ao Bling) */
+type Rodada = { token?: string; ini?: string; propostas?: any[]; vids: Map<string, string> };
 
 async function salvar(company: string, campos: Record<string, unknown>) {
   const { error } = await supabase.from("bling_oauth")
@@ -57,12 +69,15 @@ async function getToken(row: any): Promise<string> {
   if (!d.access_token) {
     throw new Error(`renovar token: HTTP ${status} ${String(d?.error?.description || d?.error?.type || d?.error || "resposta vazia").slice(0, 160)}`);
   }
-  await salvar(row.company_id, {
+  const novo = {
     access_token: d.access_token,
     refresh_token: d.refresh_token || row.refresh_token,
     expires_at: new Date(Date.now() + (Number(d.expires_in || 21600) - 120) * 1000).toISOString(),
     last_refreshed_at: new Date().toISOString(),
-  });
+  };
+  await salvar(row.company_id, novo);
+  // a linha em memória também passa a ter o token novo (o refresh_token do Bling só vale uma vez)
+  Object.assign(row, novo);
   return d.access_token;
 }
 
@@ -97,7 +112,7 @@ async function listar(token: string, recurso: string, ini: string, fim: string) 
   throw new Error(`${recurso}: mais de 60 páginas, rodada interrompida`);
 }
 
-async function sincronizar(row: any) {
+async function sincronizar(row: any, rodada: Rodada = { vids: new Map() }) {
   const cfg = row.config || {};
   const dias = Math.min(Math.max(Number(cfg.dias) || 35, 1), 90);
   const situacoes = new Set((cfg.situacoes || [6, 9, 15]).map(Number));
@@ -117,6 +132,9 @@ async function sincronizar(row: any) {
   const fimLista = campoData === "dataSaida" ? diaSP(new Date(Date.now() + 45 * 86400e3)) : fim;
   const pedidos = await listar(token, "/pedidos/vendas", ini, fimLista);
   const propostas = await listar(token, "/propostas-comerciais", ini, fim);
+  rodada.token = token;
+  rodada.ini = ini;
+  rodada.propostas = propostas;
 
   const desejado = new Map<string, number>(); // kpi|vendedor|dia
   const resumo: any = {
@@ -138,7 +156,9 @@ async function sincronizar(row: any) {
   };
   const vendedorDe = async (recurso: string, id: unknown) => {
     const det = (await ler(token, `${recurso}/${id}`))?.data;
-    return String(det?.vendedor?.id || "0");
+    const vid = String(det?.vendedor?.id || "0");
+    if (recurso === "/propostas-comerciais") rodada.vids.set(String(id), vid);
+    return vid;
   };
   const doVendedor = (vid: string) =>
     (resumo.por_vendedor_bling[vid] ||= { no_nexus: !!mapa[vid], pedidos: 0, valor_pedidos: 0, propostas: 0, valor_propostas: 0 });
@@ -218,6 +238,65 @@ async function sincronizar(row: any) {
   return { ...resumo, gravou: true, gravados, apagados, conflitos };
 }
 
+/** status da ligação pro Cockpit; falha aqui nunca derruba a sync */
+async function registrarFonte(company: string, rotina: string, ok: boolean, erro?: string, detalhe?: unknown) {
+  try {
+    const { error } = await supabase.rpc("cockpit_fonte_registrar", {
+      p_company: company, p_sistema: "bling", p_rotina: rotina, p_ok: ok, p_erro: erro ?? null, p_detalhe: detalhe ?? null,
+    });
+    if (error) console.error("[bling-sync-empresas] cockpit_fonte_registrar:", error.message);
+  } catch (e) {
+    console.error("[bling-sync-empresas] cockpit_fonte_registrar:", String(e));
+  }
+}
+
+/** Cockpit: propostas comerciais como orçamentos. Só id, vendedor, valor, situação e data. */
+async function orcamentosCockpit(row: any, rodada: Rodada) {
+  const cfg = row.config || {};
+  const token = rodada.token!;
+  const dias = Math.min(Math.max(Number(cfg.orcamentos_dias) || 90, 1), 365);
+  const fim = diaSP(new Date()), ini = diaSP(new Date(Date.now() - (dias - 1) * 86400e3));
+  const fechadas = new Set<string>((cfg.orcamentos_situacoes_fechadas || ["Concluído", "Não aprovado", "Aprovado", "Cancelado"]).map(normaliza));
+  const mapa: Record<string, string> = cfg.vendedores || {};
+  const equipe: string | null = cfg.equipe || null;
+  // a rodada de KPIs já leu a janela dela; só lê de novo se a dos orçamentos for maior
+  const lista = rodada.propostas && rodada.ini && rodada.ini <= ini
+    ? rodada.propostas
+    : await listar(token, "/propostas-comerciais", ini, fim);
+  const { data: conhecidos, error: cErr } = await supabase.from("cockpit_orcamentos")
+    .select("id_externo, vendedor_externo").eq("company_id", row.company_id).eq("sistema", "bling");
+  if (cErr) throw new Error(`ler cockpit_orcamentos: ${cErr.message}`);
+  const vendedorConhecido = new Map((conhecidos || []).map((c: any) => [String(c.id_externo), c.vendedor_externo ? String(c.vendedor_externo) : null]));
+  const itens: any[] = [];
+  let detalhesLidos = 0;
+  for (const p of lista) {
+    const dia = String(p?.data || "").slice(0, 10);
+    if (!dia || dia < ini || dia > fim) continue;
+    const id = String(p.id);
+    const situacao = String(p?.situacao?.nome ?? p?.situacao?.id ?? p?.situacao ?? "");
+    const aberto = !fechadas.has(normaliza(situacao));
+    let vid: string | null = rodada.vids.get(id) ?? vendedorConhecido.get(id) ?? null;
+    if (!vid && aberto) {
+      vid = String((await ler(token, `/propostas-comerciais/${id}`))?.data?.vendedor?.id || "0");
+      detalhesLidos++;
+    }
+    itens.push({
+      id,
+      salesperson_id: vid ? (mapa[vid] || equipe) : null,
+      vendedor_externo: vid && vid !== "0" ? vid : null,
+      valor: Number(p?.total) || 0,
+      situacao: situacao || null,
+      aberto,
+      criado_em: `${dia}T12:00:00-03:00`,
+    });
+  }
+  const { data, error } = await supabase.rpc("cockpit_orcamentos_gravar", {
+    p_company: row.company_id, p_sistema: "bling", p_itens: itens, p_desde: `${ini}T00:00:00-03:00`,
+  });
+  if (error) throw new Error(`orçamentos: ${error.message}`);
+  return { periodo: { ini, fim }, propostas: itens.length, abertas: itens.filter((i) => i.aberto).length, detalhes_lidos: detalhesLidos, ...(data || {}) };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Método não aceito.", { status: 405 });
   const { data: linhas, error } = await supabase.from("bling_oauth").select("*")
@@ -231,12 +310,27 @@ Deno.serve(async (req) => {
       .or(`ultima_execucao.is.null,ultima_execucao.lt.${new Date(Date.now() - INTERVALO_MIN_MS).toISOString()}`)
       .select("company_id");
     if (!vez?.length) continue;
+    const rodada: Rodada = { vids: new Map() };
     try {
-      const resultado = await sincronizar(row);
+      const resultado = await sincronizar(row, rodada);
       await salvar(row.company_id, { ultimo_resultado: { em: new Date().toISOString(), ...resultado }, last_error: null });
+      await registrarFonte(row.company_id, "vendas", true, undefined, { gravou: resultado.gravou, lancamentos: resultado.lancamentos });
     } catch (e) {
       falhas++;
       await salvar(row.company_id, { last_error: String((e as Error).message || e).slice(0, 300) }).catch(() => {});
+      await registrarFonte(row.company_id, "vendas", false, String((e as Error).message || e));
+      continue;
+    }
+    // Cockpit do Diretor: orçamentos, depois dos KPIs e só quando a empresa grava de verdade
+    if (row.config?.gravar !== true || !rodada.token) continue;
+    const { data: cockpit } = await supabase.rpc("cockpit_empresa_ativa", { p_company: row.company_id });
+    if (cockpit !== true) continue;
+    try {
+      const orc = await orcamentosCockpit(row, rodada);
+      await registrarFonte(row.company_id, "orcamentos", true, undefined, orc);
+    } catch (e) {
+      console.error("[bling-sync-empresas] orçamentos:", String((e as Error).message || e));
+      await registrarFonte(row.company_id, "orcamentos", false, String((e as Error).message || e));
     }
   }
   return Response.json({ ok: falhas === 0 });

@@ -10,6 +10,23 @@ import {
 } from "@/components/painel-kpis/modelo";
 
 export type Colega = { nome: string; eu: boolean; ritmo: number | null; pct_meta: number | null };
+/** orçamento em aberto sem mudança há 7 dias ou mais (etapa 3). Nada do comprador: só id no sistema, valor e datas. */
+export type Orcamento = {
+  id: string; sistema: Sistema; vendedor: string | null; valor: number; situacao: string | null;
+  criado_em: string | null; ultima_mudanca: string; dias: number;
+};
+export type Sistema = "bling" | "kommo" | "rdstation";
+/** uma ligação com o sistema de vendas, gravada no fim de toda rodada (cockpit_fontes) */
+export type Fonte = {
+  sistema: Sistema; rotina: "vendas" | "orcamentos" | "reunioes";
+  ultima_tentativa: string | null; ultima_leitura_boa: string | null;
+  /** mesma regra da vigia: 1 dia útil inteiro sem leitura boa */
+  atrasada: boolean;
+  /** só vem para a equipe da UNV */
+  erro: string | null;
+};
+export const nomeSistema = (s: Sistema) => ({ bling: "Bling", kommo: "Kommo", rdstation: "RD Station" })[s] ?? s;
+export const nomeRotina = (r: Fonte["rotina"]) => ({ vendas: "vendas", orcamentos: "orçamentos", reunioes: "reuniões" })[r] ?? r;
 export type ConfigDias = { sabado: boolean; domingo: boolean; feriados: boolean };
 export type BrutoCockpit = Bruto & {
   papel: "dono" | "vendedor";
@@ -18,9 +35,12 @@ export type BrutoCockpit = Bruto & {
   config: ConfigDias;
   /** só para o vendedor: ritmo e % da meta de cada um, sem valor em reais */
   colegas: Colega[] | null;
-  /** etapa 3: orçamentos em aberto e origem das vendas, lidos do sistema de vendas */
-  orcamentos: unknown[] | null;
+  /** etapa 3: orçamentos parados (null enquanto a empresa não tem leitura de orçamentos) */
+  orcamentos: Orcamento[] | null;
   origem: unknown | null;
+  /** etapa 3: ligações com o sistema de vendas e até quando os números de venda valem */
+  fontes?: Fonte[];
+  valem_ate?: string | null;
   so_leitura: boolean;
 };
 
@@ -68,13 +88,27 @@ export function montar(b: BrutoCockpit) {
   return { b, hoje, du, k, s, emAndamento, ritmo, comMeta, abaixo, eu, atraso: atrasoDado(b, hoje) };
 }
 
-/** o dado está atrasado quando não chega lançamento novo há mais de 1 dia útil (26 horas em dia útil) */
+/**
+ * Com a ligação registrada (cockpit_fontes), vale a regra da vigia, calculada no banco: atrasado quando passou
+ * 1 dia útil inteiro sem leitura boa, e os números valem até a última leitura boa. Dia sem venda não é atraso.
+ * Sem ligação registrada (empresa ainda sem sistema ligado), segue a regra antiga: sem lançamento novo há mais
+ * de 1 dia útil (26 horas em dia útil).
+ */
 export function atrasoDado(b: BrutoCockpit, agora = new Date()) {
-  if (!b.atualizado_em) return { atrasado: false, semDado: true, desde: null as string | null };
+  const vendas = (b.fontes ?? []).filter((f) => f.rotina === "vendas");
+  if (vendas.length) {
+    const desde = b.valem_ate ?? null;
+    return { atrasado: vendas.some((f) => f.atrasada), semDado: !desde, desde, ligado: true };
+  }
+  if (!b.atualizado_em) return { atrasado: false, semDado: true, desde: null as string | null, ligado: false };
   const h = (Date.now() - new Date(b.atualizado_em).getTime()) / 36e5;
   const util = ehUtil(isoDe(agora), b.config);
-  return { atrasado: h > 26 && util, semDado: false, desde: b.atualizado_em };
+  return { atrasado: h > 26 && util, semDado: false, desde: b.atualizado_em as string | null, ligado: false };
 }
+
+/** orçamentos parados de um vendedor (ou de todos), do maior pro menor. O vendedor já recebe só os dele. */
+export const paradosDe = (b: BrutoCockpit, id?: string) =>
+  (b.orcamentos ?? []).filter((o) => !id || o.vendedor === id).sort((a, z) => z.valor - a.valor);
 
 /** números de um vendedor no formato dos números do time, para o semáforo e os quadros */
 export function numerosPessoa(c: Cockpit, p: Pessoa) {
