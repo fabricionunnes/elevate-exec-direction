@@ -11,7 +11,14 @@
 //   {companyId, live?} -> só uma empresa (preview por padrão).
 //   {aposPdf:true, companyId, dry:true, refDay?} -> prévia da análise e do ranking que saem depois do PDF de vendas.
 //   {limit:N}          -> limita quantas empresas processa (default 8 no preview).
+//
+// Cockpit do Diretor (etapa 4, 24/12/2026): empresa com projeto do Cockpit em andamento NÃO passa pela IA.
+// O resumo é o resumoSemIA + mês contra a meta, falta por dia útil e quem está abaixo de 85% do ritmo
+// (cockpit_numeros_mes, mesmas regras do painel). Sem número no dia, não sai nada (nunca cobra lançamento).
+// A leitura da semana (cockpit_leituras_semana, gerada segunda 8h no banco) sai aqui no grupo de gestão
+// só com cockpit_avisos_config.leitura_semana_envio ligado. As demais empresas seguem exatamente como antes.
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { empresasDoCockpit } from "../_cockpit/cockpit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -467,6 +474,85 @@ async function quadroChegouSemLeitura(supabase: SupabaseClient, companyId: strin
   return (data && data[0]?.status) || null;
 }
 
+// ── Cockpit do Diretor ─────────────────────────────────────────────────────────────────────────────────
+// Empresas do Cockpit nesta chamada (lidas no começo de cada requisição; erro na leitura = conjunto vazio,
+// e aí tudo segue como sempre seguiu).
+let COCKPIT = new Set<string>();
+const pctTxt = (r: number | null | undefined) => (r == null ? "-" : `${Math.round(Number(r) * 100)}%`);
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+// Linhas do mês (sem IA): mês contra a meta, quanto falta por dia útil e quem está abaixo de 85% do ritmo.
+export function blocoMesCockpit(n: any, dia: string): string {
+  const m = n?.mes || {};
+  const fat = Number(m.fat || 0);
+  const meta = Number(m.meta || 0);
+  if (!(meta > 0)) return `No mês: ${brl(fat)}. Sem meta cadastrada pra comparar.`;
+  const linhas = [`No mês: ${brl(fat)} de ${brl(meta)} (${pctTxt(m.pct_meta)} da meta). Ritmo: ${pctTxt(m.ritmo)} do esperado até ${ddmm(dia)}.`];
+  const resta = Number(m.dias_restantes || 0);
+  if (fat >= meta) linhas.push("Meta do mês batida.");
+  else if (resta > 1) linhas.push(`Pra bater a meta: ${brl(Number(m.por_dia || 0))} por dia útil nos ${resta} dias úteis que faltam.`);
+  else if (resta === 1) linhas.push(`Pra bater a meta: ${brl(Number(m.por_dia || 0))} no último dia útil do mês.`);
+  else linhas.push(`O mês fechou ${brl(Number(m.falta || 0))} abaixo da meta.`);
+  if (n?.com_meta_individual) {
+    const abaixo = (n.abaixo_85 || []) as any[];
+    linhas.push(abaixo.length
+      ? `Abaixo de 85% do ritmo: ${abaixo.map((p) => `${p.nome} (${pctTxt(p.ritmo)})`).join(", ")}.`
+      : "Todo o time com meta está em 85% do ritmo ou mais.");
+  }
+  return linhas.join("\n");
+}
+
+async function resumoCockpit(supabase: SupabaseClient, c: { id: string; name: string }, today: string, dayLabel: string): Promise<{ text?: string; skipped?: string }> {
+  const metrics = await buildMetrics(supabase, c.id, today);
+  if (!metrics || !metrics.hasToday || metrics.rows.length === 0) return { skipped: "Cockpit: sem número novo no dia, nada enviado" };
+  const { data: n, error } = await supabase.rpc("cockpit_numeros_mes", { p_company: c.id, p_dia: today });
+  if (error || !n) return { skipped: `Cockpit: números do mês indisponíveis (${String(error?.message || "sem retorno").slice(0, 120)})` };
+  if ((n as any).atrasado) return { skipped: "Cockpit: leitura do sistema de vendas atrasada, nada enviado" };
+  return { text: `${resumoSemIA(c.name, metrics, dayLabel)}\n\n${blocoMesCockpit(n, today)}` };
+}
+
+// Leitura da semana do Cockpit: gerada no banco segunda às 8h (cron cockpit-leitura-semana). Sai aqui no
+// grupo de gestão, uma vez, só com a chave geral ligada (começa desligada até o Fabrício aprovar o texto),
+// só na segunda de manhã e só se a semana teve lançamento.
+async function despacharLeiturasSemana(
+  supabase: SupabaseClient,
+  companies: { id: string; name: string }[],
+  cfgDe: (id: string) => { enabled: boolean; instance: string | null },
+  gestaoGroups: Map<string, { jid: string; name: string }>,
+  dateBR: string,
+): Promise<any[]> {
+  if (!COCKPIT.size) return [];
+  const br = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  if (br.getDay() !== 1 || br.getHours() < 8 || br.getHours() >= 12) return [];
+  const { data: conf } = await supabase.from("cockpit_avisos_config").select("leitura_semana_envio").maybeSingle();
+  if ((conf as any)?.leitura_semana_envio !== true) return [{ skipped: "envio da leitura da semana desligado (cockpit_avisos_config)" }];
+  const semanaIni = daysAgo(dateBR, 7);
+  const { data: pend, error } = await supabase.from("cockpit_leituras_semana")
+    .select("id, company_id, texto, dados").eq("semana_ini", semanaIni).is("enviado_em", null);
+  if (error) { console.error("cockpit_leituras_semana", error.message); return []; }
+  const out: any[] = [];
+  for (const l of (pend || []) as any[]) {
+    const c = companies.find((x) => x.id === l.company_id);
+    const group = gestaoGroups.get(l.company_id);
+    const s = cfgDe(l.company_id);
+    const pulo = !c || !COCKPIT.has(l.company_id) ? "empresa fora do Cockpit ou inativa"
+      : !s.enabled ? "resumo desligado no painel" : !group ? "sem grupo de gestão"
+      : !(Number(l.dados?.semana?.lancamentos || 0) > 0) ? "semana sem lançamento" : "";
+    if (pulo) { out.push({ company: c?.name || l.company_id, skipped: pulo }); continue; }
+    // trava: só uma rodada pega a leitura
+    const agora = new Date().toISOString();
+    const { data: claim } = await supabase.from("cockpit_leituras_semana").update({ enviado_em: agora })
+      .eq("id", l.id).is("enviado_em", null).select("id");
+    if (!claim?.length) continue;
+    const ok = await sendWhatsApp(supabase, group!.jid, String(l.texto), s.instance);
+    await supabase.from("cockpit_leituras_semana")
+      .update(ok ? { envio_resultado: { ok: true, grupo: group!.name } } : { enviado_em: null, envio_resultado: { ok: false, em: agora } })
+      .eq("id", l.id);
+    out.push({ company: c!.name, leitura: ok });
+  }
+  return out;
+}
+
 // Monta e (opcionalmente) envia o resumo de UMA empresa. Usado tanto pelo modo
 // agendado (por horário) quanto pelos modos manuais (live/preview/dry).
 async function processCompany(
@@ -478,6 +564,21 @@ async function processCompany(
   const isMonday = new Date(brToday() + "T12:00:00").getDay() === 1;
   const today = refDay || (morning ? daysAgo(brToday(), isMonday ? 2 : 1) : brToday());
   const dayLabel = refDay ? rotuloDia(refDay) : morning ? (isMonday ? "no sábado" : "ontem") : "hoje";
+
+  // Cockpit do Diretor: sem IA, sem cobrança, sem "lançaram/faltou lançar". Sem número no dia, não envia.
+  if (COCKPIT.has(c.id)) {
+    const r = await resumoCockpit(supabase, c, today, dayLabel);
+    if (!r.text) return { processed: true, has_data: false, ok: false, sent_to: "nenhum", skipped: r.skipped, cockpit: true };
+    if (dry) return { processed: true, has_data: true, morning, today, preview: r.text, cockpit: true };
+    let okC: boolean;
+    if (live) okC = await sendWhatsApp(supabase, group.jid, r.text, instance);
+    else {
+      const payload = `*[PREVIEW · ${c.name} · grupo: ${group.name}]*\n\n${r.text}`;
+      const { error: avErr } = await supabase.rpc("aviso_enviar", { p_tipo: "resumo_gestao_preview", p_texto: payload, p_titulo: "Resumo diário de gestão (prévia das empresas)", p_origem: "nexus", p_nivel_padrao: "resumo" });
+      okC = avErr ? await sendWhatsApp(supabase, ALERT_PHONE, payload, null) : true;
+    }
+    return { processed: true, has_data: true, sent_to: live ? "grupo_gestao" : "fabricio_preview", ok: okC, cockpit: true };
+  }
 
   const metrics = await buildMetrics(supabase, c.id, today);
   // empresa da planilha diária: o resumo fala só do que o quadro traz (indicador em R$) e nunca cobra lançamento
@@ -677,6 +778,7 @@ async function cobrarPdfsAtrasados(
     const c = companies.find((x) => x.id === k.company_id);
     const group = gestaoGroups.get(k.company_id);
     if (!c || !group || !cfgDe(k.company_id).enabled) continue;
+    if (COCKPIT.has(k.company_id)) continue; // Cockpit do Diretor: nunca cobra o envio de número
     const { data: chegou } = await supabase.from("pdf_vendas_recebidos").select("id")
       .eq("company_id", k.company_id).gte("recebido_em", `${dateBR}T00:00:00-03:00`).limit(1);
     if (chegou?.length) continue;
@@ -736,6 +838,7 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const body = await req.json().catch(() => ({}));
+    COCKPIT = await empresasDoCockpit(supabase);
 
     // Config por empresa (painel Automações). send_time manda; matinal (<14h) fala
     // do dia anterior e roda seg-sáb, noturno (>=14h) fala do dia atual e roda seg-sex.
@@ -830,7 +933,10 @@ Deno.serve(async (req) => {
       // PDF de vendas que chegou no grupo: análise e ranking saem aqui, inclusive em feriado (se mandaram, trabalharam)
       const pdfs = await despacharPdfsPendentes(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups)
         .catch((e) => { console.error("despacharPdfsPendentes", String(e)); return []; });
-      if (holiday) return json({ ok: true, mode: "scheduled", skipped: "feriado nacional", dateBR, pdfs });
+      // Cockpit do Diretor: leitura da semana (segunda de manhã, só com o envio ligado)
+      const leituras = await despacharLeiturasSemana(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups, dateBR)
+        .catch((e) => { console.error("despacharLeiturasSemana", String(e)); return []; });
+      if (holiday) return json({ ok: true, mode: "scheduled", skipped: "feriado nacional", dateBR, pdfs, leituras });
       // PDF que não chegou até o horário combinado: o Marcelo pede no grupo
       const cobrancas = await cobrarPdfsAtrasados(supabase, (companies || []) as any[], (id) => cfg.get(id) || defCfg(), gestaoGroups, dateBR)
         .catch((e) => { console.error("cobrarPdfsAtrasados", String(e)); return []; });
@@ -862,7 +968,7 @@ Deno.serve(async (req) => {
         else await supabase.from("company_resumo_sent").delete().eq("company_id", c.id).eq("sent_date", dateBR);
         results.push({ company: c.name, sendTime: s.sendTime, ...r });
       }
-      return json({ ok: true, mode: "scheduled", slot, dow, sent, results, pdfs, cobrancas });
+      return json({ ok: true, mode: "scheduled", slot, dow, sent, results, pdfs, cobrancas, leituras });
     }
 
     // ── MODOS MANUAIS (live / morning / companyId / dry) ──
