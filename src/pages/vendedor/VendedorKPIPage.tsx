@@ -5,6 +5,7 @@ import { KPIDashboardTab } from "@/components/onboarding-tasks/kpis/KPIDashboard
 import { Button } from "@/components/ui/button";
 import { LogOut, User, GraduationCap, ChevronRight, BookOpen } from "lucide-react";
 import { toast } from "sonner";
+import { CockpitProjeto } from "@/components/cockpit/CockpitProjeto";
 
 interface SalespersonInfo {
   id: string;
@@ -20,6 +21,8 @@ export default function VendedorKPIPage() {
   const [salesperson, setSalesperson] = useState<SalespersonInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [authorized, setAuthorized] = useState(false);
+  // empresa do Cockpit do Diretor: o vendedor vê o painel dele no Cockpit, não a tela de KPIs
+  const [cockpitProjeto, setCockpitProjeto] = useState<string | null>(null);
 
   useEffect(() => {
     checkAuth();
@@ -55,6 +58,9 @@ export default function VendedorKPIPage() {
         .eq("id", sp.company_id)
         .maybeSingle();
 
+      const { data: cockpit } = await (supabase as any).rpc("cockpit_projeto_do_vendedor", { p_salesperson: sp.id });
+      setCockpitProjeto(typeof cockpit === "string" ? cockpit : null);
+
       setSalesperson({ ...sp, company_name: company?.name });
       setAuthorized(true);
     } catch (err) {
@@ -79,6 +85,10 @@ export default function VendedorKPIPage() {
   }
 
   if (!authorized || !salesperson) return null;
+
+  if (cockpitProjeto) {
+    return <CockpitProjeto projectId={cockpitProjeto} empresa={salesperson.company_name} modo="cliente" onSair={handleLogout} />;
+  }
 
   return (
     <div className="min-h-screen bg-background">

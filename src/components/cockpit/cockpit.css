@@ -1,0 +1,70 @@
+/* Cockpit do Diretor: a moldura do Alpha (alpha.css) e o tema .pc do Painel de Controle,
+   com o vermelho da UNV no lugar do dourado do Alpha. */
+.pc.cockpit { --gold: #CC1B1B; }
+.pc.cockpit .top { border-bottom-color: var(--acc); }
+.pc.cockpit .brand .lg { background: var(--acc); border: 0; color: #fff; }
+.pc.cockpit .wm small { color: var(--acc); }
+.pc.cockpit .al-btn.pri { color: #fff; }
+.pc.cockpit .al-tab.on { color: #fff; }
+
+.pc .cp-sem { padding: 16px 18px; }
+.pc .cp-sem b { font-size: 17px; }
+.pc .cp-sem p { font-size: 13px; }
+.pc .cp-sem .num strong { font-size: 28px; }
+.pc .cp-aviso { background: var(--panel2); border-left: 3px solid var(--warn); border-radius: 6px; padding: 10px 14px; color: var(--ink2); font-size: 12.5px; line-height: 1.5; }
+.pc .cp-aviso b { color: var(--ink); }
+.pc .cp-vazio { border: 1px dashed var(--line); border-radius: 8px; padding: 18px; color: var(--ink2); font-size: 12.5px; line-height: 1.55; }
+.pc .cp-vazio b { color: var(--ink); display: block; margin-bottom: 4px; font-size: 13px; }
+.pc .cp-orig { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--mute); }
+.pc .cp-tile { justify-content: space-between; }
+.pc .cp-tile .sub { flex: 1; }
+.pc .cp-vd { display: grid; gap: 5px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.pc .cp-vd:first-of-type { border-top: 0; padding-top: 0; }
+.pc .cp-vd > div { display: flex; justify-content: space-between; gap: 10px; }
+.pc .cp-vd small { color: var(--mute); font-size: 11.5px; }
+.pc .cp-vd:hover b:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.pc button.cp-vd:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.pc .cp-acoes { list-style: none; margin: 0; padding: 0; counter-reset: ac; display: grid; gap: 12px; }
+.pc .cp-acoes li { counter-increment: ac; display: grid; grid-template-columns: 26px 1fr; gap: 10px; }
+.pc .cp-acoes li::before { content: counter(ac); width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #111; font-weight: 800; display: grid; place-items: center; font-size: 12px; }
+.pc .cp-acoes b { display: block; font-size: 13px; }
+.pc .cp-acoes small { color: var(--mute); font-size: 11.5px; }
+.pc .cp-meses { display: flex; gap: 6px; height: 200px; }
+.pc .cp-meses > div { flex: 1; display: flex; flex-direction: column; text-align: center; font-size: 10.5px; color: var(--mute); min-width: 0; }
+.pc .cp-meses .z { flex: 1; position: relative; margin-bottom: 5px; }
+.pc .cp-meses .z i { position: absolute; inset: auto 0 0; background: var(--bar); border-radius: 4px 4px 0 0; }
+.pc .cp-meses .z u { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px dashed var(--ink); }
+.pc .cp-meses .at .z i { background: var(--ink); }
+.pc .cp-meses b { color: var(--ink); font-size: 10.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .cp-wa { background: #10231d; border-radius: 4px 12px 12px; padding: 12px 14px; white-space: pre-line; margin-top: 10px; color: #e9efe9; font-size: 12.5px; line-height: 1.5; }
+.pc .cp-wa.i { background: #33290f; }
+.pc .cp-pos { margin-bottom: 12px; }
+.pc .cp-pos > div:first-child { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.pc .cp-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .72); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.pc .cp-modal > div { background: var(--panel); border: 1px solid #555; border-radius: 12px; padding: 20px; width: min(520px, 100%); display: grid; gap: 12px; }
+.pc .cp-modal h2 { font-size: 18px; font-weight: 800; margin: 0; }
+.pc .cp-modal dt { color: var(--mute); font-size: 11.5px; }
+.pc .cp-modal dd { margin: 2px 0 10px; font-size: 13px; line-height: 1.5; }
+.pc .cp-modal .al-btn { justify-self: start; }
+.pc .cp-texto { font-size: 15px; line-height: 1.55; max-width: 72ch; color: var(--ink); }
+@media (max-width: 560px) { .pc .cp-meses { gap: 3px; } .pc .cp-meses b { font-size: 9px; } }
+
+/* celular: o percentual do semáforo desce para a linha de baixo, ocupando a largura toda
+   (no grid de 2 colunas do Alpha ele caía na coluna estreita da bolinha) */
+@media (max-width: 900px)  {
+  .pc .cp-sem .num { grid-column: 1 / -1; text-align: left; display: flex; align-items: baseline; gap: 8px; }
+  .pc .cp-sem .num strong { order: -1; font-size: 28px; }
+}
+
+/* celular: tabela vira cartões, uma linha por item, "coluna: valor" (sem rolar para o lado) */
+@media (max-width: 600px) {
+  .pc .cp-tab { overflow-x: visible; }
+  .pc .cp-tab table, .pc .cp-tab tbody { display: block; }
+  .pc .cp-tab thead { display: none; }
+  .pc .cp-tab tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .pc .cp-tab td, .pc .cp-tab td.tl { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; text-align: right; white-space: normal; font-size: 13px; }
+  .pc .cp-tab td::before { content: attr(data-l); color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; text-align: left; flex: none; max-width: 45%; }
+  .pc .cp-tab td:first-child { font-weight: 700; font-size: 14px; }
+  .pc .cp-tab td:first-child::before { content: none; }
+  .pc .cp-tab td:first-child { justify-content: flex-start; text-align: left; }
+}

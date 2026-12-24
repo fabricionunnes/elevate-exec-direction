@@ -94,6 +94,7 @@ import {
 import { Brain } from "lucide-react";
 import { CLIENT_MENU_KEYS } from "@/types/onboarding";
 import { AlphaProjeto, ehProjetoAlpha } from "@/components/alpha/AlphaProjeto";
+import { CockpitProjeto, ehProjetoCockpit } from "@/components/cockpit/CockpitProjeto";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface UserProject {
@@ -663,6 +664,18 @@ const ClientOnboardingPage = () => {
   if (ehProjetoAlpha(project)) {
     return (
       <AlphaProjeto
+        projectId={projectId!}
+        empresa={company?.name}
+        modo="cliente"
+        onSair={handleLogout}
+      />
+    );
+  }
+
+  // Projeto do Cockpit do Diretor: painel próprio, só leitura, sem os menus padrão
+  if (ehProjetoCockpit(project)) {
+    return (
+      <CockpitProjeto
         projectId={projectId!}
         empresa={company?.name}
         modo="cliente"
