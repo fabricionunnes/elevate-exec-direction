@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { registrarWhisper } from "../_consumo/registroConsumo.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -50,6 +51,7 @@ async function transcribeAudio(base64: string, mimetype: string): Promise<string
       return null;
     }
     const out = await resp.json();
+    registrarWhisper('evolution-webhook (áudio)', out, { audioBytes: bytes.length, audioTipo: mimetype || 'audio/ogg' });
     const text = String(out?.text || '').trim();
     return text || null;
   } catch (e) {

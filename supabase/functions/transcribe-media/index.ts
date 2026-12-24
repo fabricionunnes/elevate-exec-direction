@@ -8,6 +8,7 @@
 //   { action: "reconcile" }                  -> varre pendentes (cron)
 //   { action: "summarize", transcription_id} -> gera resumo/tópicos/ações com IA
 import { createClient } from "@supabase/supabase-js";
+import { registrarAnthropic } from "../_consumo/registroConsumo.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -153,6 +154,7 @@ ${falas}`,
   });
   if (!r.ok) { console.error("[transcribe-media] IA:", r.status, (await r.text()).slice(0, 200)); return; }
   const d = await r.json();
+  registrarAnthropic("transcribe-media", d, { modeloPedido: "claude-sonnet-5", meta: { acao: "resumo", transcricao_id: id } });
   const txt = (d.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
   const m = txt.match(/\{[\s\S]*\}/);
   if (!m) return;
