@@ -59,6 +59,7 @@ import { DashboardAgenda } from "./DashboardAgenda";
 import { HealthScoreHistoryDialog } from "./health-score/HealthScoreHistoryDialog";
 import { ehRecorrente } from "@/lib/contrato";
 import { FestaoIndicadores } from "@/components/natal/FestaoIndicadores";
+import { MultiServicoCard } from "./MultiServicoCard";
 import { ehNatalTela } from "@/components/natal/natal";
 
 // Meta de churn mensal usada como referência visual no dashboard
@@ -1425,6 +1426,9 @@ const DashboardMetrics = ({
               </div>
             );
           })()}
+
+          {/* Venda cruzada: quantos clientes têm mais de um serviço (24/12/2026). Só master e admin. */}
+          {(staffRole === "master" || staffRole === "admin") && <MultiServicoCard />}
 
           {/* List of companies not renewed in period */}
           {showNotRenewedCompanies && renewalMetrics.notRenewedCompanies.length > 0 && (
