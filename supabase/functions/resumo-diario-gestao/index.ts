@@ -247,15 +247,20 @@ function rotuloDia(refDay: string): string {
   return `em ${refDay.slice(8, 10)}/${refDay.slice(5, 7)}`;
 }
 
-function resumoSemIA(companyName: string, metrics: any, dayLabel = "hoje"): string {
+// Número em formato brasileiro (vírgula decimal, ponto de milhar). Usado só no caminho do Cockpit: o texto
+// das outras empresas continua como sempre saiu.
+export const numBR = (n: number) => Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+export function resumoSemIA(companyName: string, metrics: any, dayLabel = "hoje", formatoBR = false): string {
   const sauda = { manhã: "Bom dia", tarde: "Boa tarde", noite: "Boa noite" }[brDayPeriod()];
   const ref = refDe(dayLabel);
+  const num = (n: number) => (formatoBR ? numBR(n) : String(n));
   const linhas = [...metrics.rows]
     .sort((a: any, b: any) => Number(b.monetario) - Number(a.monetario))
     .slice(0, 8)
     .map((r: any) => {
-      const val = r.monetario ? brl(r.hoje) : String(r.hoje);
-      const med = r.monetario ? brl(r.media7d) : String(r.media7d);
+      const val = r.monetario ? brl(r.hoje) : num(r.hoje);
+      const med = r.monetario ? brl(r.media7d) : num(r.media7d);
       const comp = r.delta_pct == null ? "" : ` (média dos 7 dias anteriores: ${med}, ${r.delta_pct >= 0 ? "+" : ""}${r.delta_pct}%)`;
       return `${r.nome}: ${val}${comp}`;
     });
@@ -508,7 +513,7 @@ async function resumoCockpit(supabase: SupabaseClient, c: { id: string; name: st
   const { data: n, error } = await supabase.rpc("cockpit_numeros_mes", { p_company: c.id, p_dia: today });
   if (error || !n) return { skipped: `Cockpit: números do mês indisponíveis (${String(error?.message || "sem retorno").slice(0, 120)})` };
   if ((n as any).atrasado) return { skipped: "Cockpit: leitura do sistema de vendas atrasada, nada enviado" };
-  return { text: `${resumoSemIA(c.name, metrics, dayLabel)}\n\n${blocoMesCockpit(n, today)}` };
+  return { text: `${resumoSemIA(c.name, metrics, dayLabel, true)}\n\n${blocoMesCockpit(n, today)}` };
 }
 
 // Leitura da semana do Cockpit: gerada no banco segunda às 8h (cron cockpit-leitura-semana). Sai aqui no
