@@ -26,9 +26,11 @@ export type BrutoCockpit = Bruto & {
 
 /** faixas do semáforo: verde a partir de 100%, amarelo de 85% a 99%, vermelho abaixo de 85% */
 export type Cor = "g" | "a" | "r" | "n";
-export const cor = (r: number | null | undefined): Cor => (r == null ? "n" : r >= 1 ? "g" : r >= 0.85 ? "a" : "r");
+// cor e texto pelo percentual MOSTRADO (inteiro): 99,8% aparece como "100%" e por isso é verde, igual em todas as telas
+const pctMostrado = (r: number) => Math.round(r * 100);
+export const cor = (r: number | null | undefined): Cor => (r == null ? "n" : pctMostrado(r) >= 100 ? "g" : pctMostrado(r) >= 85 ? "a" : "r");
 export const rotuloRitmo = (r: number | null | undefined) =>
-  r == null ? "sem meta" : r >= 1 ? "no ritmo" : r >= 0.85 ? "pouco abaixo" : "abaixo do ritmo";
+  ({ n: "sem meta", g: "no ritmo", a: "pouco abaixo", r: "abaixo do ritmo" })[cor(r)];
 
 /** "2026-12-24" → Date ao meio-dia (evita virar o dia por fuso) */
 export const dataDe = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)), 12);
@@ -61,7 +63,7 @@ export function montar(b: BrutoCockpit) {
   const emAndamento = k.emAndamento && du.restantes > 0;
   const ritmo = s && s.esperado > 0 ? s.vendido / s.esperado : null;
   const comMeta = k.pessoas.filter((p) => p.ranking && (p.metaF ?? 0) > 0);
-  const abaixo = comMeta.filter((p) => p.ritmo != null && p.ritmo < 0.85).sort((a, z) => (a.ritmo ?? 0) - (z.ritmo ?? 0));
+  const abaixo = comMeta.filter((p) => cor(p.ritmo) === "r").sort((a, z) => (a.ritmo ?? 0) - (z.ritmo ?? 0));
   const eu = b.eu ? k.pessoas.find((p) => p.id === b.eu) ?? null : null;
   return { b, hoje, du, k, s, emAndamento, ritmo, comMeta, abaixo, eu, atraso: atrasoDado(b, hoje) };
 }
@@ -98,7 +100,7 @@ export function acoes(c: Cockpit): Acao[] {
   // orçamentos parados: regra pronta, entra quando o dado existir (etapa 3)
   if (Array.isArray(c.b.orcamentos) && c.b.orcamentos.length)
     L.push({ titulo: "Retomar os orçamentos parados, do maior pro menor", porque: "Entrou porque há orçamento sem avanço há 7 dias ou mais." });
-  if (c.ritmo != null && c.ritmo < 1) L.push({ titulo: "Combinar com o time a meta de cada dia até o fim do mês", porque: "Entrou porque o mês está atrás do esperado." });
+  if (c.ritmo != null && cor(c.ritmo) !== "g") L.push({ titulo: "Combinar com o time a meta de cada dia até o fim do mês", porque: "Entrou porque o mês está atrás do esperado." });
   else if (c.ritmo != null) L.push({ titulo: "Combinar com o time um segundo alvo pro mês", porque: "Entrou porque o mês está no ritmo ou acima dele." });
   const melhor = ord[ord.length - 1];
   if (melhor && (melhor.ritmo ?? 0) > 0)

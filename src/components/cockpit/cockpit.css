@@ -55,3 +55,16 @@
   .pc .cp-sem .num { grid-column: 1 / -1; text-align: left; display: flex; align-items: baseline; gap: 8px; }
   .pc .cp-sem .num strong { order: -1; font-size: 28px; }
 }
+
+/* celular: tabela vira cartões, uma linha por item, "coluna: valor" (sem rolar para o lado) */
+@media (max-width: 600px) {
+  .pc .cp-tab { overflow-x: visible; }
+  .pc .cp-tab table, .pc .cp-tab tbody { display: block; }
+  .pc .cp-tab thead { display: none; }
+  .pc .cp-tab tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .pc .cp-tab td, .pc .cp-tab td.tl { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; text-align: right; white-space: normal; font-size: 13px; }
+  .pc .cp-tab td::before { content: attr(data-l); color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; text-align: left; flex: none; max-width: 45%; }
+  .pc .cp-tab td:first-child { font-weight: 700; font-size: 14px; }
+  .pc .cp-tab td:first-child::before { content: none; }
+  .pc .cp-tab td:first-child { justify-content: flex-start; text-align: left; }
+}

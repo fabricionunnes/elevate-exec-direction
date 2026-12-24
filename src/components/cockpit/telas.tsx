@@ -4,7 +4,8 @@
 // Onde o dado ainda não existe (orçamentos, origem das vendas) a tela diz isso: a ingestão é a etapa 3.
 import type { ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Panel, St, Tabela } from "@/components/painel-controle/ui";
+import { Panel, St } from "@/components/painel-controle/ui";
+import { Tabela } from "./Tabela";
 import { brl, dataHoraBR, fp, kfmt, mesCurto, mesLabel, num, pct } from "@/components/painel-controle/fmt";
 import { primeiroNome, type Pessoa } from "@/components/painel-kpis/modelo";
 import {
