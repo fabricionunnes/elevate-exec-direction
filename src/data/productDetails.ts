@@ -1287,6 +1287,55 @@ export const productDetails: Record<string, ProductDetail> = {
       "Quem busca uma consultoria pontual de poucas horas",
       "Projetos de desenvolvimento de software sob medida"
     ]
+  },
+  // Interno: só oferecido a quem pede cancelamento por preço. Fora do site (ver internalProductIds).
+  "cockpit-diretor": {
+    id: "cockpit-diretor",
+    name: "Cockpit do Diretor",
+    tagline: "O painel do comercial que se atualiza sozinho",
+    icon: Target,
+    color: "from-slate-600 to-slate-800",
+    price: "R$ 790",
+    priceType: "/mês",
+    description: "Painel de acompanhamento comercial no Nexus, no estilo do Mastermind Alpha, preenchido sozinho pelo sistema de vendas do cliente. O dono vê resultado, meta, ritmo e desempenho de cada vendedor sem pedir planilha a ninguém.",
+    deliverables: [
+      "Ligação com o sistema de vendas do cliente (leitura apenas)",
+      "Conferência de 3 dias dos números do painel contra o sistema do cliente",
+      "Cadastro das metas do mês e por vendedor",
+      "Painel do dono e acesso individual de cada vendedor",
+      "Avisos automáticos por regra (resumo diário, leitura da semana e alerta de ritmo)"
+    ],
+    bestFor: "Cliente que quer manter o acompanhamento comercial com um investimento menor",
+    whyRecommended: "Mantém o cliente com a visão do comercial atualizada todo dia, a um custo que cabe no caixa, sem depender de consultoria.",
+    problemsSolved: [
+      {
+        problem: "O dono não sabe como está o mês até o fechamento",
+        solution: "Painel atualizado sozinho a partir do sistema de vendas",
+        result: "Resultado, meta e ritmo à vista todo dia"
+      },
+      {
+        problem: "Cada vendedor mostra um número diferente",
+        solution: "Números lidos direto do sistema, iguais para todos",
+        result: "Uma fonte só para cobrar e acompanhar o time"
+      }
+    ],
+    keyBenefits: [
+      "Sem preencher planilha: os números vêm do sistema de vendas",
+      "Visão do dono e visão de cada vendedor",
+      "Avisos automáticos quando o ritmo cai",
+      "Acesso só de leitura ao sistema do cliente, sem dado dos compradores"
+    ],
+    timeToResults: "Painel no ar depois da ligação e da conferência de 3 dias",
+    idealProfile: [
+      "Cliente que pediu cancelamento por preço",
+      "Empresa com sistema de vendas ou CRM que a UNV consegue ler",
+      "Dono que quer acompanhar o comercial sem consultoria"
+    ],
+    notFor: [
+      "Quem precisa de consultoria, reuniões ou gestão do time (o Cockpit não inclui)",
+      "Empresa sem sistema de vendas onde as vendas são registradas",
+      "Venda nova pelo site (produto interno, não é ofertado publicamente)"
+    ]
   }
 };
 
@@ -1308,6 +1357,17 @@ export const getProductById = (id: string): ProductDetail | undefined => {
   return productDetails[id];
 };
 
+// Produtos internos: ativos e vendidos, mas oferecidos só pela equipe (nunca no site).
+// Diferente de descontinuado: aparecem no gerador de contrato e na criação de projeto.
+// Cockpit do Diretor (24/12/2026): só para quem pede cancelamento por preço.
+export const internalProductIds = [
+  "cockpit-diretor",
+];
+
+/** true quando o produto pode aparecer em página pública do site */
+export const isPublicProduct = (id: string): boolean =>
+  !discontinuedProductIds.includes(id) && !internalProductIds.includes(id);
+
 export const getAllProducts = (): ProductDetail[] => {
-  return Object.values(productDetails).filter((p) => !discontinuedProductIds.includes(p.id));
+  return Object.values(productDetails).filter((p) => isPublicProduct(p.id));
 };

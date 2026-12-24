@@ -1,4 +1,4 @@
-import { productDetails, ProductDetail } from "./productDetails";
+import { productDetails, ProductDetail, internalProductIds } from "./productDetails";
 
 export interface OnboardingSlideItem {
   text: string;
@@ -163,11 +163,13 @@ export const generateOnboardingSlides = (product: ProductDetail): ProductOnboard
 
 // Get all product onboardings
 export const getAllProductOnboardings = (): ProductOnboarding[] => {
-  return Object.values(productDetails).map((product) => generateOnboardingSlides(product));
+  return Object.values(productDetails).filter((p) => !internalProductIds.includes(p.id)).map((product) => generateOnboardingSlides(product));
 };
 
 // Get onboarding by product ID
 export const getOnboardingByProductId = (productId: string): ProductOnboarding | undefined => {
+  // produto interno (ex.: Cockpit do Diretor) não tem página pública de onboarding
+  if (internalProductIds.includes(productId)) return undefined;
   const product = productDetails[productId];
   if (!product) return undefined;
   return generateOnboardingSlides(product);

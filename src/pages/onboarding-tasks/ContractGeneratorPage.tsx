@@ -23,6 +23,7 @@ import ContractPreview from "@/components/contract-generator/ContractPreview";
 import ClausesEditor, { getDefaultEditableClauses, getEditableClausesWithSavedTemplate, type EditableClause } from "@/components/contract-generator/ClausesEditor";
 import { rescisaoClause, buildInvestimentoContent, contractClauses } from "@/data/contractTemplate";
 import { isAlpha, buildAlphaFormato, ALPHA_VIGENCIA } from "@/data/alphaContrato";
+import { isCockpitDiretor, buildCockpitFormato, COCKPIT_VIGENCIA, COCKPIT_PRECO_MENSAL } from "@/data/cockpitDiretor";
 import TemplateEditorDialog from "@/components/contract-generator/TemplateEditorDialog";
 import { generateContractPDF, downloadContractPDF } from "@/components/contract-generator/generateContractPDF";
 import { productDetails } from "@/data/productDetails";
@@ -547,11 +548,15 @@ export default function ContractGeneratorPage() {
   // Mastermind Alpha: cláusulas 3ª (formato) e 4ª (vigência) próprias. Só troca texto
   // que ainda é o do modelo geral ou o último gerado para o Alpha: edição manual e
   // contrato antigo carregado do histórico ficam como estão.
+  // Cockpit do Diretor (24/12/2026): mesma troca, com a cláusula de dados e prazo/entrada em aberto.
   useEffect(() => {
     const alpha = isAlpha(formData.productId);
+    const cockpit = isCockpitDiretor(formData.productId);
     const alvo: Record<string, string> = alpha
       ? { formato: buildAlphaFormato(formData.alphaSegmento), vigencia: ALPHA_VIGENCIA }
-      : {};
+      : cockpit
+        ? { formato: buildCockpitFormato(), vigencia: COCKPIT_VIGENCIA }
+        : {};
     setEditableClauses((prev) =>
       prev.map((c) => {
         if (c.id !== "formato" && c.id !== "vigencia") return c;
@@ -559,13 +564,20 @@ export default function ContractGeneratorPage() {
         const ultimoAlpha = lastAlphaTextRef.current[c.id];
         const intocada = c.content === base || (!!ultimoAlpha && c.content === ultimoAlpha);
         if (!intocada) return c;
-        const novo = alpha ? alvo[c.id] : base;
+        const novo = alpha || cockpit ? alvo[c.id] : base;
         if (!novo || novo === c.content) return c;
         return { ...c, content: novo, originalContent: novo, manuallyEdited: false };
       })
     );
     lastAlphaTextRef.current = alvo;
   }, [formData.productId, formData.alphaSegmento, editableClauses.length]);
+
+  // Cockpit do Diretor: preço fechado em R$ 790/mês no Pix. Só preenche se o valor ainda está vazio,
+  // para não passar por cima de contrato carregado do histórico ou valor digitado.
+  useEffect(() => {
+    if (!isCockpitDiretor(formData.productId) || Number(formData.contractValue) > 0) return;
+    setFormData((prev) => ({ ...prev, contractValue: COCKPIT_PRECO_MENSAL, paymentMethod: "pix", isRecurring: true }));
+  }, [formData.productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadContracts();
