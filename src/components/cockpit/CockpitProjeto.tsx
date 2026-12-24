@@ -11,8 +11,8 @@ import "@/components/alpha/alpha.css";
 import "./cockpit.css";
 import { montar, type BrutoCockpit } from "./modelo";
 import {
-  Avisos, DeOndeVem, Metas, MesAMes, MeuPainel, MeusParados, PainelDono, PessoaDono, Semana, Vendedores, dataLonga, textoOrigem,
-  type Ctx, type Origem,
+  Avisos, DeOndeVem, Metas, MesAMes, MeuPainel, MeusParados, MinhaSemana, PainelDono, PessoaDono, Semana, Vendedores, dataLonga, textoOrigem,
+  type Ctx, type LeituraRPC, type Origem,
 } from "./telas";
 
 export const ehProjetoCockpit = (p: { product_id?: string | null; product_name?: string | null } | null | undefined) =>
@@ -31,6 +31,7 @@ const ABAS_DONO: Aba[] = [
 const ABAS_VENDEDOR: Aba[] = [
   { k: "meu", nome: "Meu painel", grupo: "Meu mês" },
   { k: "meusp", nome: "Orçamentos parados", grupo: "Meu mês" },
+  { k: "minhasemana", nome: "Minha semana", grupo: "Meu mês" },
   { k: "fontes", nome: "De onde vem", grupo: "Dados" },
 ];
 
@@ -53,6 +54,7 @@ export function CockpitProjeto({ projectId, empresa, modo, onVoltar, onSair, onM
   const [aba, setAba] = useState<string>("");
   const [pessoa, setPessoa] = useState<string | null>(null);
   const [origem, setOrigem] = useState<Origem | null>(null);
+  const [leitura, setLeitura] = useState<LeituraRPC | null | undefined>(undefined);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -71,6 +73,17 @@ export function CockpitProjeto({ projectId, empresa, modo, onVoltar, onSair, onM
   useEffect(() => { carregar(); }, [carregar]);
   // recarrega sozinho a cada 5 minutos: o painel é preenchido pelo sistema, não por quem olha
   useEffect(() => { const id = window.setInterval(carregar, 5 * 60 * 1000); return () => window.clearInterval(id); }, [carregar]);
+
+  // leitura da semana gravada no banco (etapa 4): lida só quando a tela da semana abre
+  const precisaLeitura = aba === "semana" || aba === "minhasemana";
+  useEffect(() => {
+    if (!precisaLeitura || leitura !== undefined) return;
+    let vivo = true;
+    (supabase as any).rpc("cockpit_leitura_semana", { p_project: projectId }).then(({ data, error }: any) => {
+      if (vivo) setLeitura(error ? null : (data as LeituraRPC));
+    });
+    return () => { vivo = false; };
+  }, [precisaLeitura, leitura, projectId]);
 
   const abas = b?.papel === "vendedor" ? ABAS_VENDEDOR : ABAS_DONO;
   const grupos = Array.from(new Set(abas.map((a) => a.grupo)));
@@ -135,12 +148,13 @@ export function CockpitProjeto({ projectId, empresa, modo, onVoltar, onSair, onM
                 {abaAtual === "vendedores" && <Vendedores x={ctx} />}
                 {abaAtual === "pessoa" && pessoa && <PessoaDono x={ctx} id={pessoa} />}
                 {abaAtual === "meses" && <MesAMes x={ctx} />}
-                {abaAtual === "semana" && <Semana x={ctx} />}
+                {abaAtual === "semana" && (leitura === undefined ? <div className="al-vazio">Carregando a leitura da semana...</div> : <Semana x={ctx} l={leitura} />)}
                 {abaAtual === "avisos" && <Avisos x={ctx} />}
                 {abaAtual === "metas" && <Metas x={ctx} />}
                 {abaAtual === "fontes" && <DeOndeVem x={ctx} />}
                 {abaAtual === "meu" && <MeuPainel x={ctx} />}
                 {abaAtual === "meusp" && <MeusParados x={ctx} />}
+                {abaAtual === "minhasemana" && (leitura === undefined ? <div className="al-vazio">Carregando a leitura da semana...</div> : <MinhaSemana l={leitura} />)}
                 <div className="foot">Nenhum campo pra digitar: as vendas vêm do sistema da empresa e a meta do mês é cadastrada pela UNV.</div>
               </>
             )}

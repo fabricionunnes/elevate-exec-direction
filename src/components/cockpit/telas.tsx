@@ -1,7 +1,9 @@
 // Telas do Cockpit do Diretor. Peças e tema do Painel de Controle (.pc, ui.tsx), moldura do Alpha.
 // Telas do dono: Painel, Vendedores, Mês a mês, Leitura da semana, Avisos, Metas, De onde vem.
-// Telas do vendedor: Meu painel, Orçamentos parados, De onde vem.
+// Telas do vendedor: Meu painel, Orçamentos parados, Minha semana, De onde vem.
 // Etapa 3: orçamentos parados e as ligações com o sistema de vendas (até quando os números valem).
+// Etapa 4: a Leitura da semana vem da tabela cockpit_leituras_semana (gerada no banco segunda às 8h, por regra,
+// com as ações da lista fixa cockpit_acoes). Sem leitura gravada ainda, a tela mostra a prévia calculada aqui.
 // Onde o dado ainda não existe (empresa sem sistema ligado, origem das vendas) a tela diz isso.
 import type { ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -15,6 +17,27 @@ import {
 } from "./modelo";
 
 export type Origem = "fat" | "proj" | "vendas" | "ticket" | "abaixo" | "dia" | "parados" | "posicao";
+/** resposta da RPC cockpit_leitura_semana (o vendedor recebe só o dele e o % dos colegas) */
+export type LeituraPessoa = { id?: string; nome: string; fat?: number; vendas?: number; esp?: number | null; pct: number | null; pct_ant?: number | null };
+export type LeituraAcao = { codigo: string; texto: string; porque: string; vendedor: string | null };
+export type LeituraRPC = {
+  papel: "dono" | "vendedor";
+  eu: string | null;
+  semanas: string[];
+  leitura: null | {
+    semana_ini: string; semana_fim: string; gerada_em: string; enviado_em?: string | null; texto: string | null;
+    acoes: LeituraAcao[];
+    dados: {
+      semana: { ini: string; fim: string; dias_uteis: number; fat?: number; vendas?: number; esp?: number | null; pct?: number | null };
+      anterior?: { ini: string; fim: string; fat: number; pct: number | null; variacao: number | null };
+      mes?: { fat: number; meta: number | null; pct_meta: number | null; ritmo: number | null; por_dia: number | null; dias_restantes: number };
+      pessoas: LeituraPessoa[];
+      atrasado?: boolean;
+      valem_ate?: string | null;
+    };
+  };
+};
+
 export type Ctx = {
   c: Cockpit;
   ir: (aba: string, id?: string) => void;
@@ -265,14 +288,68 @@ export function MesAMes({ x }: { x: Ctx }) {
   );
 }
 
-export function Semana({ x }: { x: Ctx }) {
+function AcoesGravadas({ acoes: lista, vazio }: { acoes: LeituraAcao[]; vazio: string }) {
+  if (!lista.length) return <div className="empty">{vazio}</div>;
+  return (
+    <ol className="cp-acoes">
+      {lista.map((a) => <li key={`${a.codigo}-${a.vendedor ?? ""}`}><div><b>{a.texto}</b><small>{a.porque}</small></div></li>)}
+    </ol>
+  );
+}
+
+const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** leitura gravada no banco (dono) */
+function SemanaGravada({ l, equipe }: { l: NonNullable<LeituraRPC["leitura"]>; equipe: boolean }) {
+  const { semana: w, anterior: a, mes: m, pessoas } = l.dados;
+  const v = a?.variacao ?? null;
+  return (
+    <>
+      <Panel titulo={`Leitura da semana de ${diaMes(w.ini)} a ${diaMes(w.fim)}`} sub={`semana fechada, de segunda a domingo · gerada em ${dataHora(l.gerada_em)}`}>
+        <p className="cp-texto">
+          O time vendeu <b>{brl(w.fat ?? 0)}</b> em {num(w.vendas ?? 0, 0)} vendas
+          {w.pct != null ? <>, {fp(w.pct)} do que a semana pedia</> : null}.
+          {v != null ? ` Foi ${fp(Math.abs(v))} ${v >= 0 ? "a mais" : "a menos"} que na semana anterior (${brl(a?.fat ?? 0)}).` : ""}
+          {w.dias_uteis === 0 ? " A semana não teve dia útil pela configuração da empresa." : ""}
+        </p>
+        {m && (
+          <p className="cp-texto" style={{ marginTop: 8 }}>
+            {m.meta ? <>No mês, {brl(m.fat)} de {brl(m.meta)} ({fp(m.pct_meta)} da meta), {fp(m.ritmo)} do ritmo esperado.{m.fat < m.meta && m.dias_restantes > 0 ? ` Pra bater a meta: ${brl(m.por_dia)} por dia útil nos ${m.dias_restantes} que faltam.` : ""}</> : <>No mês, {brl(m.fat)}. Sem meta cadastrada pra comparar.</>}
+          </p>
+        )}
+        {l.dados.atrasado && <div className="cp-aviso" style={{ marginTop: 10 }}><b>Leitura atrasada.</b> O sistema de vendas atrasou: os números da semana podem estar incompletos.</div>}
+      </Panel>
+      <div className="grid r2">
+        <Panel titulo="Quem puxou e quem ficou pra trás" sub={`semana de ${diaMes(w.ini)} a ${diaMes(w.fim)}`}>
+          <Tabela cols={[{ h: "Vendedor", tl: true }, "Vendido", "Pedia", "Atingido", "Semana anterior"]} vazio="Sem lançamentos nesta semana."
+            rows={[...pessoas].sort((x1, x2) => (x2.pct ?? -1) - (x1.pct ?? -1)).map((p) => [
+              p.nome, brl(p.fat ?? 0), brl(p.esp ?? null), <b key="a" className={clsNum(p.pct)}>{fp(p.pct)}</b>, fp(p.pct_ant ?? null),
+            ])} />
+          <div className="note">"Pedia" é a meta do mês do vendedor dividida pelos dias úteis do mês, somada nos dias úteis da semana.</div>
+        </Panel>
+        <Panel titulo="3 ações pra esta semana" sub="tiradas da lista fixa, pela regra que acendeu cada uma">
+          <AcoesGravadas acoes={l.acoes} vazio="Nenhuma ação nesta leitura." />
+        </Panel>
+      </div>
+      {equipe && l.texto && (
+        <Panel titulo="Mensagem pro grupo de gestão" sub={l.enviado_em ? `enviada em ${dataHora(l.enviado_em)}` : "ainda não enviada: o envio da leitura começa desligado até a aprovação do texto"}>
+          <div className="cp-wa">{l.texto}</div>
+        </Panel>
+      )}
+    </>
+  );
+}
+
+export function Semana({ x, l }: { x: Ctx; l?: LeituraRPC | null }) {
   const { c } = x;
+  if (l?.leitura) return <SemanaGravada l={l.leitura} equipe={x.equipe} />;
   if (c.b.mes.slice(0, 7) !== c.b.hoje.slice(0, 7))
     return <div className="al-vazio">A leitura da semana é sempre da última semana fechada. Volte para o mês atual no topo para vê-la.</div>;
   const w = leituraSemana(c);
   const v = w.fatAnt ? w.fat / w.fatAnt - 1 : null;
   return (
     <>
+      <div className="cp-aviso" style={{ marginBottom: 12 }}><b>Prévia.</b> A leitura oficial da semana sai toda segunda às 8h e fica guardada aqui. Até a primeira sair, esta é a conta feita com os números de agora.</div>
       <Panel titulo={`Leitura da semana de ${diaMes(w.ini)} a ${diaMes(w.fim)}`} sub="semana fechada, de segunda a domingo">
         <p className="cp-texto">
           O time vendeu <b>{brl(w.fat)}</b> em {num(w.vendas, 0)} vendas
@@ -288,6 +365,43 @@ export function Semana({ x }: { x: Ctx }) {
           <div className="note">"Pedia" é a meta do mês do vendedor dividida pelos dias úteis do mês, somada nos dias úteis da semana.</div>
         </Panel>
         <Panel titulo="3 ações pra esta semana" sub="tiradas da lista pronta"><Acoes c={c} /></Panel>
+      </div>
+    </>
+  );
+}
+
+/** vendedor: os próprios números da semana, só o % dos colegas e as ações que são sobre ele */
+export function MinhaSemana({ l }: { l?: LeituraRPC | null }) {
+  const r = l?.leitura;
+  if (!r) return <div className="al-vazio">A leitura da semana sai toda segunda às 8h. Assim que a primeira sair, ela aparece aqui.</div>;
+  const w = r.dados.semana;
+  const eu = r.dados.pessoas.find((p) => p.id && p.id === l?.eu);
+  const todos = [...r.dados.pessoas].sort((a, z) => (z.pct ?? -1) - (a.pct ?? -1));
+  return (
+    <>
+      <Panel titulo={`Minha semana de ${diaMes(w.ini)} a ${diaMes(w.fim)}`} sub="semana fechada, de segunda a domingo">
+        {eu ? (
+          <p className="cp-texto">
+            Você vendeu <b>{brl(eu.fat ?? 0)}</b> em {num(eu.vendas ?? 0, 0)} vendas
+            {eu.pct != null ? <>, {fp(eu.pct)} do que a semana pedia ({brl(eu.esp ?? null)})</> : null}.
+            {eu.pct_ant != null ? ` Na semana anterior: ${fp(eu.pct_ant)}.` : ""}
+          </p>
+        ) : <div className="empty">Sem venda nem meta sua nesta semana.</div>}
+        {r.dados.atrasado && <div className="cp-aviso" style={{ marginTop: 10 }}><b>Leitura atrasada.</b> Os números da semana podem estar incompletos.</div>}
+      </Panel>
+      <div className="grid r2">
+        <Panel titulo="O time na semana" sub="só o percentual de cada um">
+          {todos.length ? todos.map((q, i) => (
+            <div className="cp-pos" key={i}>
+              <div><span>{i + 1}º {q.id && q.id === l?.eu ? <b>Você</b> : q.nome}</span><b className={clsNum(q.pct)}>{fp(q.pct)}</b></div>
+              <div className="al-prog"><i className={cor(q.pct)} style={{ width: `${Math.min(q.pct ?? 0, 1) * 100}%` }} /></div>
+            </div>
+          )) : <div className="empty">Ninguém com meta nesta semana.</div>}
+          <div className="note">O valor em reais dos colegas não aparece aqui.</div>
+        </Panel>
+        <Panel titulo="Minhas ações da semana" sub="da lista fixa do Cockpit">
+          <AcoesGravadas acoes={r.acoes} vazio="Nenhuma ação sobre você nesta semana." />
+        </Panel>
       </div>
     </>
   );
