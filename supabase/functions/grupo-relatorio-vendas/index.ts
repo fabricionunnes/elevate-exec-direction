@@ -15,7 +15,11 @@
 //   5. mensagem de gente da equipe UNV (consultor, gestão) é ignorada: não é vendedor do cliente.
 // Log em grupo_relatorio_log (uma linha por mensagem), estado em grupo_relatorio_estado.
 // Corpo: { dry?: true, company_id?: uuid, desde?: ISO } — dry só mostra o que lançaria.
+//
+// Cockpit do Diretor (etapa 4, 24/12/2026): grupo de empresa do Cockpit não passa pela IA. As mensagens são
+// marcadas como lidas (o estado avança) e nada é lançado: no Cockpit o número vem do sistema de vendas.
 import { createClient } from "@supabase/supabase-js";
+import { empresasDoCockpit } from "../_cockpit/cockpit.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -86,6 +90,7 @@ Deno.serve(async (req) => {
   const limiteTs = new Date(Date.now() - 3 * 60000).toISOString();
   const saida: any[] = [];
   let chamadasIA = 0;
+  const cockpit = await empresasDoCockpit(supabase);
 
   for (const g of grupos) {
     const desde = dry && body?.desde ? body.desde : (ultimoDe.get(g.group_jid) || padrao);
@@ -94,7 +99,7 @@ Deno.serve(async (req) => {
     if (!mr.ok) { saida.push({ grupo: g.group_name, erro: `mensagens ${mr.status}` }); continue; }
     const msgs: any[] = await mr.json();
     if (!msgs.length) continue;
-    const candidatas = msgs.filter((m) => {
+    const candidatas = cockpit.has(g.company_id) ? [] : msgs.filter((m) => {
       const t = String(m.message_text || "");
       return t.length >= 25 && /\d/.test(t) && PARECE_RELATORIO.test(t) && !/^\(áudio\)/i.test(t.trim()) &&
         !daEquipe(m.sender_jid, m.sender_name);
