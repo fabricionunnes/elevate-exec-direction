@@ -1,7 +1,8 @@
 // Telas do Cockpit do Diretor. Peças e tema do Painel de Controle (.pc, ui.tsx), moldura do Alpha.
 // Telas do dono: Painel, Vendedores, Mês a mês, Leitura da semana, Avisos, Metas, De onde vem.
 // Telas do vendedor: Meu painel, Orçamentos parados, De onde vem.
-// Onde o dado ainda não existe (orçamentos, origem das vendas) a tela diz isso: a ingestão é a etapa 3.
+// Etapa 3: orçamentos parados e as ligações com o sistema de vendas (até quando os números valem).
+// Onde o dado ainda não existe (empresa sem sistema ligado, origem das vendas) a tela diz isso.
 import type { ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Panel, St } from "@/components/painel-controle/ui";
@@ -9,8 +10,8 @@ import { Tabela } from "./Tabela";
 import { brl, dataHoraBR, fp, kfmt, mesCurto, mesLabel, num, pct } from "@/components/painel-controle/fmt";
 import { primeiroNome, type Pessoa } from "@/components/painel-kpis/modelo";
 import {
-  acoes, cor, dataDe, leituraSemana, numerosPessoa, pontosAtencao, rotuloRitmo, serieDoAno,
-  type Cockpit,
+  acoes, cor, dataDe, leituraSemana, nomeRotina, nomeSistema, numerosPessoa, paradosDe, pontosAtencao, rotuloRitmo, serieDoAno,
+  type Cockpit, type Orcamento,
 } from "./modelo";
 
 export type Origem = "fat" | "proj" | "vendas" | "ticket" | "abaixo" | "dia" | "parados" | "posicao";
@@ -23,7 +24,7 @@ export type Ctx = {
 
 const clsNum = (r: number | null | undefined) => ({ g: "pos", a: "warn", r: "neg", n: "nd" })[cor(r)];
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const fonteLinha = (c: Cockpit) => c.atraso.semDado ? "sem lançamento ainda" : `lido em ${dataHoraBR(c.b.atualizado_em)}`;
+const fonteLinha = (c: Cockpit) => c.atraso.semDado ? (c.atraso.ligado ? "sem leitura boa ainda" : "sem lançamento ainda") : `lido em ${dataHoraBR(c.atraso.desde)}`;
 
 /* ======================= peças ======================= */
 function Semaforo({ ritmo, s, eu, emAndamento }: { ritmo: number | null; s: Cockpit["s"]; eu?: boolean; emAndamento: boolean }) {
@@ -57,8 +58,9 @@ function AvisoAtraso({ c, equipe }: { c: Cockpit; equipe: boolean }) {
   if (!c.atraso.atrasado) return null;
   return (
     <div className="cp-aviso">
-      <b>Números até {dataHoraBR(c.atraso.desde)}.</b> Nenhum lançamento novo chegou depois disso.
-      {equipe ? " Verifique a ligação com o sistema de vendas da empresa." : " A UNV acompanha a leitura do sistema de vendas e verifica quando ela atrasa."}
+      <b>Números valem até {dataHoraBR(c.atraso.desde)}.</b>{" "}
+      {c.atraso.ligado ? "O sistema de vendas não foi lido depois disso." : "Nenhum lançamento novo chegou depois disso."}
+      {equipe ? " Verifique a ligação com o sistema de vendas da empresa." : " A UNV já foi avisada e está verificando a leitura do sistema de vendas."}
     </div>
   );
 }
@@ -153,6 +155,29 @@ const VAZIO_ORCAMENTOS = (
   </div>
 );
 
+const dataCurta = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "-");
+
+/** lista de orçamentos parados. Sem nome do comprador: o número é o do sistema de vendas, pra achar o orçamento lá. */
+function ListaParados({ c, id, comVendedor }: { c: Cockpit; id?: string; comVendedor?: boolean }) {
+  if (!Array.isArray(c.b.orcamentos)) return VAZIO_ORCAMENTOS;
+  const lista = paradosDe(c.b, id);
+  if (!lista.length) return <div className="empty">Nenhum orçamento parado há 7 dias ou mais. Bom sinal.</div>;
+  const nome = (o: Orcamento) => c.k.pessoas.find((p) => p.id === o.vendedor)?.nome;
+  const total = lista.reduce((x, o) => x + o.valor, 0);
+  return (
+    <>
+      <Tabela cols={[{ h: "Orçamento", tl: true }, ...(comVendedor ? [{ h: "Vendedor", tl: true }] : []), "Valor", { h: "Situação", tl: true }, "Última mudança", "Parado há"]}
+        rows={lista.map((o) => [
+          `${nomeSistema(o.sistema)} nº ${o.id}`,
+          ...(comVendedor ? [o.vendedor ? primeiroNome(nome(o) ?? "-") : <span key="v" className="nd">sem vendedor</span>] : []),
+          brl(o.valor), o.situacao ?? "-", dataCurta(o.ultima_mudanca),
+          <b key="d" className={o.dias >= 15 ? "neg" : "warn"}>{o.dias} dias</b>,
+        ])} />
+      <div className="note">{num(lista.length, 0)} orçamentos somando {brl(total)}. Comece pelo maior. O número é o do orçamento no sistema de vendas; nome e contato do comprador não vêm pro painel.</div>
+    </>
+  );
+}
+
 /* ======================= dono ======================= */
 export function PainelDono({ x }: { x: Ctx }) {
   const { c, ir, abrirOrigem, equipe } = x;
@@ -196,10 +221,11 @@ export function Vendedores({ x }: { x: Ctx }) {
         <Tabela cols={[{ h: "Vendedor", tl: true }, "Vendido", "Meta", "Ritmo", "Projeção", "Vendas", "Ticket", "Parados"]}
           onRow={(i) => ir("pessoa", ps[i].id)}
           vazio="Nenhum vendedor cadastrado ainda."
-          rows={ps.map((p) => [primeiroNome(p.nome), brl(p.fat), brl(p.metaF), <b key="r" className={clsNum(p.ritmo)}>{fp(p.ritmo)}</b>, brl(c.emAndamento ? p.projecao : p.fat), num(p.vendas, 0), brl(p.ticket), <span key="p" className="nd">-</span>])} />
-        <div className="note">Clique no vendedor para ver o mês dele. A coluna de orçamentos parados se preenche quando o sistema de vendas for ligado.</div>
+          rows={ps.map((p) => [primeiroNome(p.nome), brl(p.fat), brl(p.metaF), <b key="r" className={clsNum(p.ritmo)}>{fp(p.ritmo)}</b>, brl(c.emAndamento ? p.projecao : p.fat), num(p.vendas, 0), brl(p.ticket),
+            Array.isArray(c.b.orcamentos) ? num(paradosDe(c.b, p.id).length, 0) : <span key="p" className="nd">-</span>])} />
+        <div className="note">Clique no vendedor para ver o mês dele.{Array.isArray(c.b.orcamentos) ? " Parados: orçamentos em aberto sem mudança há 7 dias ou mais." : " A coluna de orçamentos parados se preenche quando o sistema de vendas for ligado."}</div>
       </Panel>
-      <Panel titulo="Orçamentos parados" sub="sem mudança há 7 dias ou mais">{VAZIO_ORCAMENTOS}</Panel>
+      <Panel titulo="Orçamentos parados" sub="sem mudança há 7 dias ou mais, do maior pro menor"><ListaParados c={c} comVendedor /></Panel>
     </>
   );
 }
@@ -217,7 +243,7 @@ export function PessoaDono({ x, id }: { x: Ctx; id: string }) {
       </Panel>
       <Semaforo ritmo={n.ritmo} s={n.s} emAndamento={c.emAndamento} />
       <GraficoRitmo titulo={`${primeiroNome(p.nome)}: vendido contra a meta`} s={n.s} />
-      <Panel titulo="Orçamentos parados">{VAZIO_ORCAMENTOS}</Panel>
+      <Panel titulo="Orçamentos parados" sub="sem mudança há 7 dias ou mais"><ListaParados c={c} id={p.id} /></Panel>
     </>
   );
 }
@@ -296,9 +322,9 @@ export function Avisos({ x }: { x: Ctx }) {
     },
   ];
   if (equipe) A.push({
-    t: "Dado não chegou", quando: "1 dia útil sem leitura, só pra equipe da UNV", i: true,
+    t: "Dado não chegou", quando: "de segunda a sábado às 9h10, quando passa 1 dia útil inteiro sem leitura boa, só pra equipe da UNV (Central de Avisos)", i: true,
     hoje: c.atraso.atrasado ? "dispararia hoje" : "a leitura está em dia",
-    msg: `${c.b.empresa}: o sistema de vendas não respondeu desde ${c.atraso.desde ? dataHoraBR(c.atraso.desde) : "[data]"}. Verificar a ligação. O cliente não recebe este aviso.`,
+    msg: `${c.b.empresa}: o sistema de vendas não respondeu desde ${c.atraso.desde ? dataHoraBR(c.atraso.desde) : "[data]"}. Passou 1 dia útil inteiro sem leitura boa. Verificar a ligação. O cliente não recebe este aviso.`,
   });
   return (
     <>
@@ -348,7 +374,12 @@ export function DeOndeVem({ x }: { x: Ctx }) {
   const { c } = x;
   const at = c.atraso;
   const st = at.semDado ? <span className="st n">sem dado</span> : <St ok={!at.atrasado} warn tg="em dia" tw="atrasado" />;
-  const quando = at.semDado ? "-" : dataHoraBR(c.b.atualizado_em);
+  const quando = at.semDado ? "-" : dataHoraBR(at.desde);
+  const fontes = c.b.fontes ?? [];
+  const fOrc = fontes.find((f) => f.rotina === "orcamentos");
+  const stOrc = !fOrc ? <span key="o" className="st n">a ligar</span>
+    : !fOrc.ultima_leitura_boa ? <span key="o" className="st n">sem leitura boa</span>
+    : <St key="o" ok={!fOrc.atrasada} warn tg="em dia" tw="atrasado" />;
   const vendedor = c.b.papel === "vendedor";
   const linhas: ReactNode[][] = [
     ["Faturamento", "Lançamentos de faturamento", "soma das vendas fechadas no mês", quando, st],
@@ -356,25 +387,37 @@ export function DeOndeVem({ x }: { x: Ctx }) {
     ["Vendas", "Lançamentos de vendas", "quantidade de vendas fechadas", quando, st],
     ["Ticket médio", "Conta do Cockpit", "faturamento dividido pelas vendas", quando, st],
     [vendedor ? "Posição no time" : "Abaixo do ritmo", "Conta do Cockpit", vendedor ? "ritmo de cada vendedor; dos colegas, só o percentual" : "vendido abaixo de 85% do esperado até hoje", quando, st],
-    ["Orçamentos parados", "Sistema de vendas", "em aberto e sem mudança há 7 dias ou mais", "-", <span key="o" className="st n">a ligar</span>],
+    ["Orçamentos parados", fOrc ? `${nomeSistema(fOrc.sistema)} (orçamentos em aberto)` : "Sistema de vendas", "em aberto e sem mudança há 7 dias ou mais", fOrc?.ultima_leitura_boa ? dataHoraBR(fOrc.ultima_leitura_boa) : "-", stOrc],
     ["Meta do mês", "Cadastro da UNV", "definida com o dono antes do mês começar", "-", <span key="m" className="st g">em dia</span>],
   ];
   return (
     <>
-      <Panel titulo="De onde vem cada número" sub={at.semDado ? "nenhum lançamento ainda" : `última leitura: ${dataHoraBR(c.b.atualizado_em)}`}>
+      <Panel titulo="De onde vem cada número" sub={at.semDado ? (at.ligado ? "nenhuma leitura boa ainda" : "nenhum lançamento ainda") : `os números valem até ${dataHoraBR(at.desde)}`}>
         <Tabela cols={[{ h: "Número", tl: true }, { h: "Vem de", tl: true }, { h: "Como se calcula", tl: true }, "Atualizou", "Situação"]} rows={linhas} />
         <div className="note">Ritmo: vendido até hoje dividido pelo esperado até hoje (a meta vezes os dias úteis que já passaram, contando hoje, sobre os dias úteis do mês). Verde a partir de 100%, amarelo de 85% a 99%, vermelho abaixo de 85%.</div>
       </Panel>
       <AvisoAtraso c={c} equipe={x.equipe} />
-      <Panel titulo="Ligação com o sistema de vendas">
-        <div className="cp-vazio">
-          <b>Ainda não ligada</b>
-          Hoje os números vêm dos lançamentos que a UNV registra. Quando a UNV ligar o painel ao sistema de vendas da empresa, os
-          lançamentos, os orçamentos e a origem de cada venda passam a chegar sozinhos, e esta tela mostra a hora de cada leitura.
-        </div>
+      <Panel titulo="Ligação com o sistema de vendas" sub={fontes.length ? "cada rodada fica registrada, com ou sem venda nova" : undefined}>
+        {fontes.length ? (
+          <>
+            <Tabela cols={[{ h: "Sistema", tl: true }, { h: "O que lê", tl: true }, "Última tentativa", "Última leitura boa", "Situação", ...(x.equipe ? [{ h: "Erro", tl: true }] : [])]}
+              rows={fontes.map((f) => [
+                nomeSistema(f.sistema), nomeRotina(f.rotina), dataHoraBR(f.ultima_tentativa), f.ultima_leitura_boa ? dataHoraBR(f.ultima_leitura_boa) : "-",
+                !f.ultima_leitura_boa ? <span key="s" className="st n">sem leitura boa</span> : <St key="s" ok={!f.atrasada} warn tg="em dia" tw="atrasado" />,
+                ...(x.equipe ? [f.erro ? <span key="e" className="neg">{f.erro}</span> : <span key="e" className="nd">-</span>] : []),
+              ])} />
+            <div className="note">O sistema é lido várias vezes por dia. Um dia sem venda continua aparecendo como leitura boa; "atrasado" é quando passa 1 dia útil inteiro sem conseguir ler o sistema. Aí a UNV é avisada e os números do painel valem até a última leitura boa.</div>
+          </>
+        ) : (
+          <div className="cp-vazio">
+            <b>Ainda não ligada</b>
+            Hoje os números vêm dos lançamentos que a UNV registra. Quando a UNV ligar o painel ao sistema de vendas da empresa, os
+            lançamentos e os orçamentos passam a chegar sozinhos, e esta tela mostra a hora de cada leitura.
+          </div>
+        )}
       </Panel>
       <Panel titulo="O que é lido do sistema da empresa">
-        <div className="sub" style={{ fontSize: 13 }}>Só valor, data, situação e vendedor de cada venda ou orçamento. Nome, telefone e CPF do comprador ficam de fora. Ninguém digita número neste painel.</div>
+        <div className="sub" style={{ fontSize: 13 }}>Só valor, data, situação e vendedor de cada venda ou orçamento, e o número do orçamento no sistema. Nome, telefone, e-mail e CPF do comprador ficam de fora. Ninguém digita número neste painel.</div>
       </Panel>
     </>
   );
@@ -418,8 +461,8 @@ export function MeuPainel({ x }: { x: Ctx }) {
   );
 }
 
-export function MeusParados() {
-  return <Panel titulo="Meus orçamentos parados" sub="comece pelo maior">{VAZIO_ORCAMENTOS}</Panel>;
+export function MeusParados({ x }: { x: Ctx }) {
+  return <Panel titulo="Meus orçamentos parados" sub="sem mudança há 7 dias ou mais, comece pelo maior"><ListaParados c={x.c} id={x.c.b.eu ?? undefined} /></Panel>;
 }
 
 /* ======================= de onde vem cada quadro (janela) ======================= */
@@ -437,8 +480,16 @@ export function textoOrigem(c: Cockpit, o: Origem): { titulo: string; vem: strin
     case "ticket": return { titulo: "Ticket médio", vem: conta, como: vendas ? `${brl(fat)} dividido por ${num(vendas, 0)} vendas: ${brl(fat / vendas)}.` : "Sem vendas no mês ainda." };
     case "abaixo": return { titulo: "Vendedores abaixo do ritmo", vem: conta, como: `O esperado de cada um até aqui é a meta dele vezes ${c.du.passados} de ${c.du.total} dias úteis. Entra na conta quem vendeu menos de 85% disso.` };
     case "posicao": return { titulo: "Posição no time", vem: conta, como: "Os vendedores com meta no mês, do maior ritmo pro menor. Dos colegas você vê só o percentual, nunca o valor." };
-    case "dia": return { titulo: "Falta por dia útil", vem: conta, como: s ? `${brl(s.falta)} que faltam, divididos por ${c.du.restantes} dias úteis. Este quadro fica no lugar dos orçamentos parados enquanto o sistema de vendas não for ligado.` : "Sem meta cadastrada para o mês." };
-    case "parados": return { titulo: "Orçamentos parados", vem: "Sistema de vendas da empresa", como: "Orçamentos em aberto sem mudança há 7 dias ou mais." };
+    case "dia": return { titulo: "Falta por dia útil", vem: conta, como: s ? `${brl(s.falta)} que faltam, divididos por ${c.du.restantes} dias úteis.${vendedor ? "" : " Este quadro fica no lugar dos orçamentos parados enquanto os orçamentos do sistema de vendas não forem ligados."}` : "Sem meta cadastrada para o mês." };
+    case "parados": {
+      const l = paradosDe(c.b, p?.id);
+      const f = (c.b.fontes ?? []).find((x) => x.rotina === "orcamentos");
+      return {
+        titulo: "Orçamentos parados",
+        vem: f ? `${nomeSistema(f.sistema)}, orçamentos em aberto` : "Sistema de vendas da empresa",
+        como: `Orçamentos em aberto sem mudança há 7 dias ou mais: ${num(l.length, 0)}, somando ${brl(l.reduce((x, o) => x + o.valor, 0))}. ${vendedor ? "A lista está em Orçamentos parados." : "A lista completa está em Vendedores."}`,
+      };
+    }
   }
 }
 

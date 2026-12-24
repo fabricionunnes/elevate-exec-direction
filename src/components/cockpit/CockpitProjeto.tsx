@@ -140,7 +140,7 @@ export function CockpitProjeto({ projectId, empresa, modo, onVoltar, onSair, onM
                 {abaAtual === "metas" && <Metas x={ctx} />}
                 {abaAtual === "fontes" && <DeOndeVem x={ctx} />}
                 {abaAtual === "meu" && <MeuPainel x={ctx} />}
-                {abaAtual === "meusp" && <MeusParados />}
+                {abaAtual === "meusp" && <MeusParados x={ctx} />}
                 <div className="foot">Nenhum campo pra digitar: as vendas vêm do sistema da empresa e a meta do mês é cadastrada pela UNV.</div>
               </>
             )}
@@ -156,7 +156,7 @@ export function CockpitProjeto({ projectId, empresa, modo, onVoltar, onSair, onM
             <dl style={{ margin: 0 }}>
               <dt>De onde vem</dt><dd>{orig.vem}</dd>
               <dt>Como se chega nele</dt><dd>{orig.como}</dd>
-              <dt>Quando atualizou</dt><dd>{c?.atraso.semDado ? "Nenhum lançamento ainda" : c?.b.atualizado_em ? new Date(c.b.atualizado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-"}</dd>
+              <dt>{c?.atraso.ligado ? "Valem até" : "Quando atualizou"}</dt><dd>{c?.atraso.semDado ? (c.atraso.ligado ? "Nenhuma leitura boa do sistema ainda" : "Nenhum lançamento ainda") : c?.atraso.desde ? new Date(c.atraso.desde).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-"}</dd>
             </dl>
             <button type="button" className="al-btn" autoFocus onClick={() => setOrigem(null)}>Fechar</button>
           </div>
