@@ -1,6 +1,9 @@
--- notif_run_scheduled: o código que está no ar, trazido pro repositório sem mudança.
--- (O repositório tinha a versão de 20260918171000; no ar, o academy_digest já ignora as trilhas restritas
--- a um produto.)
+-- notif_run_scheduled: o código que está no ar (o repositório tinha a versão de 20260918171000; no ar, o
+-- academy_digest já ignora as trilhas restritas a um produto), com uma mudança só:
+-- Cockpit do Diretor: o lembrete "Lance suas vendas de hoje" (kpi_reminder, cron notif-kpi-reminder 18h)
+-- não vai pra quem é de empresa do Cockpit. Lá os números vêm do sistema de vendas e o cliente nunca é
+-- cobrado de lançar. As outras empresas seguem iguais.
+-- Depende de public.cockpit_empresa_ativa (migração 20261224150000).
 create or replace function public.notif_run_scheduled(p_kind text)
  returns jsonb
  language plpgsql
@@ -37,6 +40,7 @@ begin
   elsif p_kind = 'kpi_reminder' then
     for r in select u.id uid, u.project_id from onboarding_users u join onboarding_projects p on p.id = u.project_id and p.status = 'active'
       where u.user_id is not null and u.salesperson_id is not null
+        and not public.cockpit_empresa_ativa(p.onboarding_company_id)
         and not exists (select 1 from kpi_entries e where e.salesperson_id = u.salesperson_id and e.entry_date = v_hoje)
         and not exists (select 1 from onboarding_notifications x where x.user_id = u.id and x.type = 'client_kpi_reminder' and x.created_at::date = current_date) loop
       if app_notify(null, r.uid, 'client_kpi_reminder', 'Lance suas vendas de hoje', 'Você ainda não registrou os números de hoje. Leva menos de um minuto.', r.project_id, null, 'kpi', '/#/onboarding-client/' || r.project_id) is not null then n := n + 1; end if;
