@@ -1,24 +1,49 @@
 // rdstation-sync: traz as vendas ganhas do RD Station CRM (API v1) pros KPIs
 // "Vendas" e "Faturamento" do cliente, por vendedora e por dia de fechamento.
 // Token no Vault (rdstation_token_*), lido só pela service_role.
+// Empresas em rdstation_sync_configs (24/12/2026: antes a empresa era fixa no código).
 // Entradas:
 //   webhook do RD (body com event_name) → sincroniza na hora, em segundo plano
 //   { action: "webhooks" }   → lista os avisos cadastrados no RD
 //   { action: "setup" }      → cadastra no RD os avisos de negócio criado/atualizado
-//   { days?, since?, until?, dry_run? } → sincroniza (cron)
+//   { days?, since?, until?, dry_run?, company_id? } → sincroniza (cron)
+// No fim de cada rodada grava o status da ligação em cockpit_fontes (com ou sem venda nova).
 // A resposta traz só contagens, nunca valores nem o token.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const TAG = "[RDSTATION]";
-const CONFIGS = [{
-  label: "Brasil Importex",
-  company_id: "271b9fa4-a6e3-47d8-8fde-37b727b41f93",
-  secret: "rdstation_token_brasilimportex",
-  kpi_vendas: "0e45a9b7-2845-4899-a1fe-fbe7b0896263",
-  kpi_faturamento: "19ef8f32-1376-42a9-8281-85be072cbf6e",
-  // antes disso o CRM tem negócios antigos importados como ganhos (04/11 e 09/11/2026)
-  desde: "2026-12-01",
-}];
+type Config = {
+  id: string; label: string; company_id: string; secret: string;
+  kpi_vendas: string; kpi_faturamento: string;
+  // antes disso o CRM pode ter negócios antigos importados como ganhos (Brasil Importex: 04/11 e 09/11/2026)
+  desde: string | null;
+};
+
+// deno-lint-ignore no-explicit-any
+async function carregarConfigs(db: any, companyId?: string): Promise<Config[]> {
+  let q = db.from("rdstation_sync_configs")
+    .select("id, label, company_id, secret_name, kpi_vendas, kpi_faturamento, desde, enabled")
+    .not("kpi_vendas", "is", null).not("kpi_faturamento", "is", null);
+  q = companyId ? q.eq("company_id", companyId) : q.eq("enabled", true);
+  const { data, error } = await q.order("created_at");
+  if (error) throw new Error(`configs: ${error.message}`);
+  // deno-lint-ignore no-explicit-any
+  return (data || []).map((c: any) => ({
+    id: c.id, label: c.label || c.company_id, company_id: c.company_id, secret: c.secret_name,
+    kpi_vendas: c.kpi_vendas, kpi_faturamento: c.kpi_faturamento, desde: c.desde || null,
+  }));
+}
+
+// status da ligação pro Cockpit (vigia e "até quando os números valem"); falha aqui nunca derruba a sync
+// deno-lint-ignore no-explicit-any
+async function registrarFonte(db: any, company: string, ok: boolean, erro?: string, detalhe?: unknown) {
+  try {
+    const { error } = await db.rpc("cockpit_fonte_registrar", {
+      p_company: company, p_sistema: "rdstation", p_rotina: "vendas", p_ok: ok, p_erro: erro ?? null, p_detalhe: detalhe ?? null,
+    });
+    if (error) console.error("[rdstation-sync] cockpit_fonte_registrar:", error.message);
+  } catch (e) { console.error("[rdstation-sync] cockpit_fonte_registrar:", String(e)); }
+}
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const norm = (s: string) => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -35,7 +60,7 @@ async function rd(path: string, token: string, params: Record<string, string> = 
 }
 
 // deno-lint-ignore no-explicit-any
-async function tokenDe(db: any, cfg: typeof CONFIGS[number]): Promise<string> {
+async function tokenDe(db: any, cfg: Config): Promise<string> {
   const { data, error } = await db.rpc("rdstation_segredo", { p_nome: cfg.secret });
   if (error) throw new Error(`cofre: ${error.message}`);
   if (!data) throw new Error(`token ausente no cofre (${cfg.secret})`);
@@ -43,8 +68,8 @@ async function tokenDe(db: any, cfg: typeof CONFIGS[number]): Promise<string> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function sync(db: any, cfg: typeof CONFIGS[number], since: string, until: string, dry: boolean) {
-  if (since < cfg.desde) since = cfg.desde;
+async function sync(db: any, cfg: Config, since: string, until: string, dry: boolean) {
+  if (cfg.desde && since < cfg.desde) since = cfg.desde;
   const token = await tokenDe(db, cfg);
   const { data: sellers, error: sErr } = await db.from("company_salespeople")
     .select("id, name, unit_id, team_id, sector_id").eq("company_id", cfg.company_id);
@@ -120,7 +145,15 @@ Deno.serve(async (req) => {
 
   const rodar = async () => {
     const results: Record<string, unknown> = {};
-    for (const cfg of CONFIGS) {
+    let configs: Config[];
+    try {
+      configs = await carregarConfigs(db, typeof body.company_id === "string" ? body.company_id : undefined);
+    } catch (e) {
+      const msg = String((e as Error)?.message || e);
+      console.error(`[rdstation-sync] ${msg}`);
+      return { ok: false, error: msg };
+    }
+    for (const cfg of configs) {
       try {
         if (body.action === "webhooks" || body.action === "setup") {
           const token = await tokenDe(db, cfg);
@@ -144,12 +177,21 @@ Deno.serve(async (req) => {
           }
           results[cfg.label] = { ok: !erros.length, ja_existiam: atuais.map((w) => ({ event_type: w.event_type, nosso: w.url === url })), criados, erros };
         } else {
-          results[cfg.label] = await sync(db, cfg, since, until, !!body.dry_run);
+          const r = await sync(db, cfg, since, until, !!body.dry_run);
+          results[cfg.label] = r;
+          if (!body.dry_run) {
+            await registrarFonte(db, cfg.company_id, true, undefined, { ganhos_contados: r.ganhos_contados, lancamentos: (r as { lancamentos?: number }).lancamentos ?? 0 });
+            await db.from("rdstation_sync_configs").update({ last_run_at: new Date().toISOString(), last_result: r, updated_at: new Date().toISOString() }).eq("id", cfg.id);
+          }
         }
       } catch (e) {
         const msg = String((e as Error)?.message || e);
         console.error(`[rdstation-sync] ${cfg.label}: ${msg}`);
         results[cfg.label] = { ok: false, error: msg };
+        if (!body.dry_run && body.action !== "webhooks" && body.action !== "setup") {
+          await registrarFonte(db, cfg.company_id, false, msg);
+          await db.from("rdstation_sync_configs").update({ last_run_at: new Date().toISOString(), last_result: { ok: false, error: msg } }).eq("id", cfg.id);
+        }
       }
     }
     console.log("[rdstation-sync]", body.event_name || body.action || "cron", JSON.stringify(results).slice(0, 500));

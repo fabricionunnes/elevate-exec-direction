@@ -19,6 +19,11 @@
 //   { action: "pipelines", company_id } → funis e etapas (pra montar o kpi_map)
 //   { action: "sync", company_id?, days?, since?, until?, dry_run? } → sincroniza (todas as
 //        empresas habilitadas sem company_id — é o que o cron chama)
+//
+// Cockpit do Diretor (24/12/2026): no fim de cada rodada grava o status da ligação em
+// cockpit_fontes (todas as empresas, com ou sem venda nova). Só para empresas com projeto do
+// Cockpit em andamento, lê também os negócios em aberto com valor e grava em cockpit_orcamentos
+// (sem nome do lead nem do comprador). Os KPIs importados não mudam.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -121,6 +126,73 @@ function tokenFor(cfg) {
   const t = Deno.env.get(cfg.secret_name);
   if (!t) throw new Error(`secret ${cfg.secret_name} não configurado (${cfg.label || cfg.company_id})`);
   return t.trim();
+}
+/** status da ligação pro Cockpit; falha aqui nunca derruba a sync */ async function registrarFonte(supabase, companyId, rotina, ok, erro = null, detalhe = null) {
+  try {
+    const { error } = await supabase.rpc("cockpit_fonte_registrar", {
+      p_company: companyId,
+      p_sistema: "kommo",
+      p_rotina: rotina,
+      p_ok: ok,
+      p_erro: erro ?? null,
+      p_detalhe: detalhe ?? null
+    });
+    if (error) console.error("[kommo-sync] cockpit_fonte_registrar:", error.message);
+  } catch (e) {
+    console.error("[kommo-sync] cockpit_fonte_registrar:", String(e));
+  }
+}
+/** Cockpit: negócios em aberto (todas as etapas que não são ganho/perdido, funis não arquivados) com valor.
+ * Grava só id, vendedor, valor, etapa e datas; nome do lead e contato ficam de fora. */ async function orcamentosCockpit(supabase, cfg, token, sellerOfLead) {
+  const p = await kommo(cfg, token, "/api/v4/leads/pipelines");
+  const etapas = [];
+  const nomeEtapa = new Map();
+  for (const x of p?._embedded?.pipelines || []){
+    if (x.is_archive) continue;
+    for (const st of x._embedded?.statuses || []){
+      if (Number(st.id) === WON || Number(st.id) === LOST) continue;
+      etapas.push([
+        Number(x.id),
+        Number(st.id)
+      ]);
+      nomeEtapa.set(`${x.id}|${st.id}`, String(st.name || ""));
+    }
+  }
+  const leads = [];
+  // filtro por etapa em lotes, pra URL não ficar grande demais
+  for(let i = 0; i < etapas.length; i += 40){
+    const qs = etapas.slice(i, i + 40).map(([pid, sid], j)=>`filter[statuses][${j}][pipeline_id]=${pid}&filter[statuses][${j}][status_id]=${sid}`).join("&");
+    leads.push(...await kommoList(cfg, token, `/api/v4/leads?${qs}`, "leads"));
+  }
+  const vistos = new Set();
+  const itens = [];
+  for (const l of leads){
+    const id = String(l.id);
+    if (vistos.has(id) || l.closed_at || !(Number(l.price) > 0)) continue;
+    vistos.add(id);
+    itens.push({
+      id,
+      salesperson_id: sellerOfLead(l).id || null,
+      vendedor_externo: l.responsible_user_id ? String(l.responsible_user_id) : null,
+      valor: Number(l.price) || 0,
+      situacao: nomeEtapa.get(`${l.pipeline_id}|${l.status_id}`) || null,
+      aberto: true,
+      criado_em: l.created_at ? new Date(Number(l.created_at) * 1000).toISOString() : null,
+      ultima_mudanca: l.updated_at ? new Date(Number(l.updated_at) * 1000).toISOString() : null
+    });
+  }
+  const { data, error } = await supabase.rpc("cockpit_orcamentos_gravar", {
+    p_company: cfg.company_id,
+    p_sistema: "kommo",
+    p_itens: itens,
+    p_desde: null
+  });
+  if (error) throw new Error(`orçamentos: ${error.message}`);
+  return {
+    lidos: leads.length,
+    com_valor: itens.length,
+    ...data || {}
+  };
 }
 async function syncCompany(supabase, cfg, opts) {
   const token = tokenFor(cfg);
@@ -382,9 +454,26 @@ async function syncCompany(supabase, cfg, opts) {
     if (error) console.error("[kommo-sync] upsert:", error.message);
     else written += lote.length;
   }
+  // Cockpit do Diretor: orçamentos em aberto (depois dos KPIs; erro aqui não desfaz a sync)
+  let orcamentos;
+  if (opts.cockpit) {
+    try {
+      orcamentos = await orcamentosCockpit(supabase, cfg, token, sellerOfLead);
+      await registrarFonte(supabase, cfg.company_id, "orcamentos", true, null, orcamentos);
+    } catch (e) {
+      const msg = String(e?.message || e);
+      console.error(`[kommo-sync] ${cfg.label} orçamentos:`, msg);
+      orcamentos = {
+        ok: false,
+        error: msg
+      };
+      await registrarFonte(supabase, cfg.company_id, "orcamentos", false, msg);
+    }
+  }
   const result = {
     ...resumo,
     lancamentos_gravados: written,
+    orcamentos,
     ms: Date.now() - t0
   };
   await supabase.from("kommo_sync_configs").update({
@@ -472,11 +561,21 @@ Deno.serve(async (req)=>{
     const results = {};
     for (const cfg of cfgs){
       try {
-        results[cfg.label || cfg.company_id] = await syncCompany(supabase, cfg, {
+        const { data: cockpit } = dryRun ? {
+          data: false
+        } : await supabase.rpc("cockpit_empresa_ativa", {
+          p_company: cfg.company_id
+        });
+        const r = await syncCompany(supabase, cfg, {
           days,
           dryRun,
           since: body.since || undefined,
-          until: body.until || undefined
+          until: body.until || undefined,
+          cockpit: cockpit === true
+        });
+        results[cfg.label || cfg.company_id] = r;
+        if (!dryRun) await registrarFonte(supabase, cfg.company_id, "vendas", true, null, {
+          lancamentos_gravados: r.lancamentos_gravados
         });
       } catch (err) {
         const msg = String(err?.message || err);
@@ -492,6 +591,7 @@ Deno.serve(async (req)=>{
             error: msg
           }
         }).eq("id", cfg.id);
+        if (!dryRun) await registrarFonte(supabase, cfg.company_id, "vendas", false, msg);
       }
     }
     return json({
