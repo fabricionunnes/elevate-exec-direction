@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { ProjectCustomDashboard } from "@/components/onboarding-tasks/ProjectCustomDashboard";
 import { AlphaProjeto, ehProjetoAlpha } from "@/components/alpha/AlphaProjeto";
+import { CockpitProjeto, ehProjetoCockpit } from "@/components/cockpit/CockpitProjeto";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -1245,6 +1246,18 @@ const OnboardingProjectPage = () => {
     );
   }
 
+  if (ehProjetoCockpit(project) && !alphaMenusEquipe) {
+    return (
+      <CockpitProjeto
+        projectId={projectId!}
+        empresa={project.onboarding_company?.name}
+        modo="staff"
+        onVoltar={() => navigate("/onboarding-tasks")}
+        onMenusEquipe={() => setAlphaMenusEquipe(true)}
+      />
+    );
+  }
+
   const completedTasks = tasks.filter((t) => t.status === "completed").length;
   const totalTasks = tasks.length;
 
@@ -1277,6 +1290,17 @@ const OnboardingProjectPage = () => {
             <Button size="sm" onClick={() => { setAlphaMenusEquipe(false); window.scrollTo(0, 0); }}>
               <ArrowLeft className="h-4 w-4 mr-1" />
               Voltar ao painel Alpha
+            </Button>
+          </div>
+        )}
+
+        {/* Projeto do Cockpit do Diretor: volta dos menus da equipe pro painel do Cockpit */}
+        {ehProjetoCockpit(project) && (
+          <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2">
+            <span className="text-xs sm:text-sm text-muted-foreground">Você está nos menus da equipe UNV deste projeto do Cockpit do Diretor.</span>
+            <Button size="sm" onClick={() => { setAlphaMenusEquipe(false); window.scrollTo(0, 0); }}>
+              <ArrowLeft className="h-4 w-4 mr-1" />
+              Voltar ao Cockpit
             </Button>
           </div>
         )}

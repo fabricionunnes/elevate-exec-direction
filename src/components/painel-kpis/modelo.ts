@@ -60,11 +60,14 @@ export type Pessoa = PessoaCad & {
   antF: number; antV: number;
 };
 
-/** números do mês para o recorte */
-export function calcMes(b: Bruto, mesIso: string, f: Filtro = {}, hoje = new Date()) {
+/** dias úteis do mês, no formato de diasUteis (painel-cliente/modelo) */
+export type DiasUteis = ReturnType<typeof diasUteis>;
+
+/** números do mês para o recorte. `duMes` (opcional) troca a regra padrão de dias úteis pela da empresa (Cockpit). */
+export function calcMes(b: Bruto, mesIso: string, f: Filtro = {}, hoje = new Date(), duMes?: DiasUteis) {
   const ok = passa(b, f);
   const chave = ym(mesIso), antIso = mesAnterior(mesIso), antChave = ym(antIso);
-  const du = diasUteis(mesIso, hoje);
+  const du = duMes ?? diasUteis(mesIso, hoje);
   const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
   const emAndamento = hojeIso.slice(0, 7) === chave;
   // comparação justa: mês anterior até o mesmo dia do mês (ou inteiro, se o mês já fechou)
@@ -153,9 +156,9 @@ export function calcMes(b: Bruto, mesIso: string, f: Filtro = {}, hoje = new Dat
 export type Calc = ReturnType<typeof calcMes>;
 
 /** meta acumulada por dia útil contra o realizado acumulado */
-export function serieRitmo(meta: number | null, porDia: number[], iso: string, hoje = new Date()) {
+export function serieRitmo(meta: number | null, porDia: number[], iso: string, hoje = new Date(), duMes?: DiasUteis) {
   if (!meta) return null;
-  const du = diasUteis(iso, hoje);
+  const du = duMes ?? diasUteis(iso, hoje);
   const dias: { d: number; util: boolean; meta: number; real: number | null }[] = [];
   let u = 0, r = 0;
   for (let d = 1; d <= du.fim; d++) {
@@ -243,9 +246,9 @@ export type Alerta = { gravidade: "alta" | "media" | "baixa"; titulo: string; de
 const brlK = (v: number) => (Math.abs(v) >= 1000 ? `R$ ${Math.round(v / 1000).toLocaleString("pt-BR")} mil` : `R$ ${Math.round(v).toLocaleString("pt-BR")}`);
 
 /** o que pede atenção da gestão neste mês */
-export function alertas(b: Bruto, c: Calc, agora = new Date()): Alerta[] {
+export function alertas(b: Bruto, c: Calc, agora = new Date(), duMes?: DiasUteis): Alerta[] {
   const out: Alerta[] = [];
-  const s = serieRitmo(c.metaF, c.dias.map((d) => d.fat), c.iso, agora);
+  const s = serieRitmo(c.metaF, c.dias.map((d) => d.fat), c.iso, agora, duMes);
   if (s && s.du.passados > 0 && s.dif < 0 && c.emAndamento)
     out.push({ gravidade: s.dif < -0.1 * s.meta ? "alta" : "media", titulo: `Time ${brlK(-s.dif)} abaixo do ritmo da meta`, detalhe: `${brlK(s.vendido)} faturados contra ${brlK(s.esperado)} esperados até hoje. Faltam ${brlK(s.falta)}, ${s.porDiaRestante != null ? brlK(s.porDiaRestante) : "-"} por dia útil`, abre: { view: "meta" } });
   if (c.emAndamento) {
@@ -255,7 +258,7 @@ export function alertas(b: Bruto, c: Calc, agora = new Date()): Alerta[] {
       if (p.ativo && p.metaF && p.diasSemVenda != null && p.diasSemVenda >= 2)
         out.push({ gravidade: p.diasSemVenda >= 4 ? "alta" : "media", titulo: `${primeiroNome(p.nome)} há ${p.diasSemVenda} dias úteis sem venda`, detalhe: p.ultimaVenda ? `última venda lançada em ${p.ultimaVenda.slice(8, 10)}/${p.ultimaVenda.slice(5, 7)}` : "nenhuma venda lançada no mês", abre: { view: "pessoa", id: p.id } });
     }
-    const v = serieRitmo(c.metaV, c.dias.map((d) => d.vendas), c.iso, agora);
+    const v = serieRitmo(c.metaV, c.dias.map((d) => d.vendas), c.iso, agora, duMes);
     if (v && v.du.passados > 0 && v.dif < -0.1 * v.meta)
       out.push({ gravidade: "media", titulo: `${Math.round(-v.dif)} vendas abaixo do ritmo`, detalhe: `${Math.round(v.vendido)} vendas contra ${Math.round(v.esperado)} esperadas até hoje · meta ${Math.round(v.meta)}`, abre: { view: "meta" } });
     if (c.ticket && c.ant.vendas && c.ant.fat / c.ant.vendas > 0 && c.ticket < 0.85 * (c.ant.fat / c.ant.vendas))
