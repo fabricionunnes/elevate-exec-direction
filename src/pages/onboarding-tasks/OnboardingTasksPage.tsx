@@ -1912,6 +1912,8 @@ const OnboardingTasksPage = () => {
   const TIME_IA_UNV_PATH = "/time-ia/30991de4-61d1-4261-af7e-d814b812c4ad";
   const appsDaBusca: AppDaBusca[] = [
     ...(isMaster ? [{ titulo: "Mini eventos", caminho: "/crm/mini-eventos", grupo: "Gestão", palavras: "evento workshop ingresso mastermind alpha funil painel tempo real" }] : []),
+    // Empresa de teste "UNV Holdings" (simuladora, projeto interno): não aparece na lista nem nas métricas, então o caminho é a busca
+    ...(isMaster ? [{ titulo: "UNV Holdings (empresa de teste)", caminho: "/onboarding-tasks/6dbfe2a5-a8f5-4125-bbba-2f68f75275e3", grupo: "Gestão", palavras: "cockpit do diretor teste simulador simuladora" }] : []),
     ...(isMaster ? [{ titulo: "Painel de Controle", caminho: "/painel-de-controle", grupo: "Gestão", palavras: "caixa vendas tráfego clientes atendimento ia dashboard" },
                     { titulo: "Painel ao vivo", caminho: "/painel-de-controle/ao-vivo", grupo: "Gestão", palavras: "gestão à vista tv tela" },
                     { titulo: "Planejamento", caminho: "/planejamento", grupo: "Gestão", palavras: "plano anual meta orçamento planejado realizado 2027 estratégico" }] : []),
