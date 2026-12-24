@@ -48,3 +48,10 @@
 .pc .cp-modal .al-btn { justify-self: start; }
 .pc .cp-texto { font-size: 15px; line-height: 1.55; max-width: 72ch; color: var(--ink); }
 @media (max-width: 560px) { .pc .cp-meses { gap: 3px; } .pc .cp-meses b { font-size: 9px; } }
+
+/* celular: o percentual do semáforo desce para a linha de baixo, ocupando a largura toda
+   (no grid de 2 colunas do Alpha ele caía na coluna estreita da bolinha) */
+@media (max-width: 900px)  {
+  .pc .cp-sem .num { grid-column: 1 / -1; text-align: left; display: flex; align-items: baseline; gap: 8px; }
+  .pc .cp-sem .num strong { order: -1; font-size: 28px; }
+}
