@@ -9,7 +9,11 @@
 //     período corrente (YYYY-MM, America/Sao_Paulo).
 //   {action:"batch"} — boletim dos projetos ativos com grade mais desatualizados
 //     (cron semanal de segunda).
+//
+// Cockpit do Diretor (etapa 4, 24/12/2026): projeto do Cockpit não tem grade nem boletim por IA. generate e
+// boletim respondem com o motivo (campo error, que a tela mostra) sem chamar a IA; o batch pula esses projetos.
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { MOTIVO_SEM_IA, projetoEhCockpit, projetosDoCockpit } from "../_cockpit/cockpit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -315,6 +319,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    if ((action === "generate" || action === "boletim") && body.projectId && await projetoEhCockpit(supabase, body.projectId)) {
+      return json({ error: MOTIVO_SEM_IA, cockpit: true }); // a tela mostra o motivo
+    }
+
     if (action === "generate") {
       if (!body.projectId) return json({ error: "projectId é obrigatório" }, 400);
       return json(await generateGrade(supabase, body.projectId, body.force === true));
@@ -350,7 +358,9 @@ Deno.serve(async (req) => {
         const prev = lastByProject.get(c.project_id);
         if (!prev || c.updated_at > prev) lastByProject.set(c.project_id, c.updated_at);
       }
+      const cockpit = await projetosDoCockpit(supabase);
       const ordered = (projects || [])
+        .filter((p: any) => !cockpit.has(p.id))
         .map((p: any) => ({ id: p.id, last: lastByProject.get(p.id) || "" }))
         .sort((a, b) => a.last.localeCompare(b.last))
         .slice(0, BATCH_LIMIT);

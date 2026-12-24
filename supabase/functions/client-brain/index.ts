@@ -5,7 +5,10 @@
 // Modos: {projectId, force?} = gera/retorna 1 (cache 12h);
 //        {batch: true}       = renova os mais antigos (cron da madrugada).
 // Alerta: termômetro virou "risco_alto" → WhatsApp pro Fabrício.
+// Cockpit do Diretor (etapa 4, 24/12/2026): projeto do Cockpit não tem cérebro por IA. O batch pula esses
+// projetos e o modo single responde com o motivo, sem chamar a IA. Os outros projetos da mesma empresa seguem.
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { MOTIVO_SEM_IA, projetoEhCockpit, projetosDoCockpit } from "../_cockpit/cockpit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -465,6 +468,7 @@ Deno.serve(async (req) => {
     // ── Modo BATCH (cron da madrugada): renova os cérebros mais antigos ──
     if (body.batch) {
       const staleBefore = new Date(Date.now() - BATCH_STALE_HOURS * 3600_000).toISOString();
+      const cockpit = await projetosDoCockpit(supabase);
       const { data: projects } = await supabase
         .from("onboarding_projects")
         .select("id, onboarding_company_id, client_brain(generated_at)")
@@ -475,7 +479,8 @@ Deno.serve(async (req) => {
           companyId: p.onboarding_company_id,
           g: p.client_brain?.generated_at ?? p.client_brain?.[0]?.generated_at ?? null,
         }))
-        .filter((p) => !p.g || p.g < staleBefore);
+        .filter((p) => !p.g || p.g < staleBefore)
+        .filter((p) => !cockpit.has(p.id));
 
       // Regerar dossiê custa caro (Sonnet, saída longa). Só vale a pena quando o
       // cliente TEVE MOVIMENTO desde o último dossiê: KPI lançado, conversa no
@@ -536,6 +541,7 @@ Deno.serve(async (req) => {
     // ── Modo single: {projectId, force?} ─────────────────────────────────
     const { projectId, force } = body;
     if (!projectId) return json({ error: "projectId obrigatório" }, 400);
+    if (await projetoEhCockpit(supabase, projectId)) return json({ error: MOTIVO_SEM_IA, cockpit: true });
 
     const { data: cached } = await supabase
       .from("client_brain")

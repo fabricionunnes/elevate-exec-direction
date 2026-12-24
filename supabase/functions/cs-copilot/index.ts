@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { empresasDoCockpit } from "../_cockpit/cockpit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -128,7 +129,10 @@ Deno.serve(async (req) => {
     if (onlyCompanyId) companyQuery = companyQuery.eq("id", onlyCompanyId);
     const { data: allCompanies, error: compErr } = await companyQuery;
     if (compErr) throw new Error(`companies: ${compErr.message}`);
-    let companies = (allCompanies || []).filter((c: any) => !c.is_simulator && !INTERNAL_COMPANY_IDS.has(c.id));
+    // Cockpit do Diretor (etapa 4, 24/12/2026): produto sem IA. Empresa com projeto do Cockpit não entra no copiloto.
+    const cockpit = await empresasDoCockpit(supabase);
+    let companies = (allCompanies || []).filter((c: any) => !c.is_simulator && !INTERNAL_COMPANY_IDS.has(c.id) && !cockpit.has(c.id));
+    diagnostics.cockpit_fora = (allCompanies || []).filter((c: any) => cockpit.has(c.id)).length;
 
     // Projetos ativos dessas empresas
     const companyIds = companies.map((c: any) => c.id);

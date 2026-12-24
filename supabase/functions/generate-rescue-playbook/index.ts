@@ -1,4 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Cockpit do Diretor (etapa 4, 24/12/2026): projeto do Cockpit não tem playbook de resgate por IA.
+import { MOTIVO_SEM_IA, projetoEhCockpit } from "../_cockpit/cockpit.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -74,6 +76,13 @@ Deno.serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    if (await projetoEhCockpit(supabase, projectId)) {
+      return new Response(
+        JSON.stringify({ skipped: true, cockpit: true, error: MOTIVO_SEM_IA }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Check for existing active playbook
     const { data: existingPlaybook } = await supabase

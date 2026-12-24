@@ -2,6 +2,9 @@
 // Só faz GET no Airys: nada é enviado nem alterado lá. A chave fica no Vault.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { registrarAnthropic, registrarChatCompletions } from "../_consumo/registroConsumo.ts";
+import { MOTIVO_SEM_IA, empresasDoCockpit } from "../_cockpit/cockpit.ts";
+// Cockpit do Diretor (etapa 4, 24/12/2026): empresa do Cockpit não tem classificação de conversa por IA
+// (nem na rodada das 8h, nem no botão Analisar). A lista de conversas continua aparecendo.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -181,7 +184,9 @@ async function analisarLote(companyId: string, base: string, token: string, cont
 async function rodadaAgendada() {
   const { data: contas } = await db.from("airys_contas").select("company_id, base_url, secret_name").eq("ativo", true);
   const resumo = [];
+  const cockpit = await empresasDoCockpit(db);
   for (const cfg of contas ?? []) {
+    if (cockpit.has(cfg.company_id)) { resumo.push({ company_id: cfg.company_id, pulada: "cockpit" }); continue; }
     try {
       const { data: token } = await db.rpc("airys_segredo", { p_nome: cfg.secret_name });
       if (!token) continue;
@@ -228,7 +233,10 @@ Deno.serve(async (req) => {
 
     const { conversas, tem_mais, porId, pendentes } = await situacao(company_id, cfg.base_url, token, conta);
 
-    if (action === "analisar") return json(await analisarLote(company_id, cfg.base_url, token, conta, pendentes));
+    if (action === "analisar") {
+      if ((await empresasDoCockpit(db)).has(company_id)) return json({ error: MOTIVO_SEM_IA, cockpit: true });
+      return json(await analisarLote(company_id, cfg.base_url, token, conta, pendentes));
+    }
 
     return json({
       conversas: conversas.map((c) => ({ ...c, lead: porId.get(c.id) ?? null })),
