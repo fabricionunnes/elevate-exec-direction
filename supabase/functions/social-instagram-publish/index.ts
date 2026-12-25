@@ -12,6 +12,7 @@ const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
 interface PublishRequest {
   cardId: string;
   projectId: string;
+  action?: "limite";
 }
 
 async function waitForContainer(
@@ -119,6 +120,25 @@ Deno.serve(async (req) => {
     const body: PublishRequest = await req.json();
     const { cardId, projectId } = body;
 
+    // Só leitura: limite diário de publicação da conta ligada (content_publishing_limit). Não publica nada.
+    if (body.action === "limite") {
+      if (!projectId) {
+        return new Response(JSON.stringify({ error: "projectId is required" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: conta } = await supabaseClient.from("social_instagram_accounts")
+        .select("access_token, instagram_user_id, instagram_username")
+        .eq("project_id", projectId).eq("is_connected", true).maybeSingle();
+      if (!conta?.access_token || !conta?.instagram_user_id) {
+        return new Response(JSON.stringify({ error: "Instagram account not connected for this project" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const r = await fetch(`${GRAPH_API_BASE}/${conta.instagram_user_id}/content_publishing_limit?fields=config,quota_usage&access_token=${conta.access_token}`);
+      const lim = await r.json();
+      return new Response(JSON.stringify({ conta: conta.instagram_username, limite: lim }),
+        { status: lim?.error ? 502 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (!cardId || !projectId) {
       return new Response(
         JSON.stringify({ error: "cardId and projectId are required" }),
@@ -151,6 +171,12 @@ Deno.serve(async (req) => {
     }
 
     // Guard against duplicate publishing
+    if (card.ig_publish_sent_at && !card.published_at) {
+      return new Response(
+        JSON.stringify({ error: "Pedido de publicação já enviado ao Instagram sem confirmação. Confira no perfil antes de repetir." }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
     if (card.instagram_post_id || card.published_at) {
       console.log(`Card ${cardId} already published (post_id: ${card.instagram_post_id}), skipping`);
       return new Response(
@@ -287,6 +313,9 @@ Deno.serve(async (req) => {
     }
 
     // 5. Publish the container
+    // Marca antes de pedir: se a resposta da Meta se perder, ninguém tenta de novo sozinho (evita post em dobro).
+    await supabaseClient.from("social_content_cards")
+      .update({ ig_publish_sent_at: new Date().toISOString() }).eq("id", cardId);
     console.log("Publishing container...");
     const publishResponse = await fetch(`${GRAPH_API_BASE}/${igUserId}/media_publish`, {
       method: "POST",
@@ -300,18 +329,28 @@ Deno.serve(async (req) => {
     const publishData = await publishResponse.json();
     console.log("Publish response:", publishData);
 
-    if (publishData.error) {
-      throw new Error(publishData.error.message || "Failed to publish media");
+    if (publishData.error || !publishData.id) {
+      // A Meta respondeu com erro: não publicou, pode tentar de novo.
+      await supabaseClient.from("social_content_cards").update({ ig_publish_sent_at: null }).eq("id", cardId);
+      throw new Error(publishData.error?.message || "Failed to publish media");
     }
 
     const mediaId = publishData.id;
+    // Grava o post já, antes de qualquer passo que possa falhar.
+    await supabaseClient.from("social_content_cards")
+      .update({ instagram_post_id: mediaId, published_at: new Date().toISOString() }).eq("id", cardId);
 
     // 6. Get the permalink
-    const permalinkResponse = await fetch(
-      `${GRAPH_API_BASE}/${mediaId}?fields=permalink&access_token=${accessToken}`
-    );
-    const permalinkData = await permalinkResponse.json();
-    const postUrl = permalinkData.permalink || `https://www.instagram.com/p/${mediaId}/`;
+    let postUrl = `https://www.instagram.com/p/${mediaId}/`;
+    try {
+      const permalinkResponse = await fetch(
+        `${GRAPH_API_BASE}/${mediaId}?fields=permalink&access_token=${accessToken}`
+      );
+      const permalinkData = await permalinkResponse.json();
+      if (permalinkData.permalink) postUrl = permalinkData.permalink;
+    } catch (e) {
+      console.error("Permalink fetch failed:", e);
+    }
 
     console.log("Post URL:", postUrl);
 
