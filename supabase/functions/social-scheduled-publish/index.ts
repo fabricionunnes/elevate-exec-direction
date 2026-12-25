@@ -9,6 +9,8 @@ const corsHeaders = {
 const MAX_ATTEMPTS = 3;
 // Cartão com mais de 30 min de atraso não é publicado sozinho (evita rajada depois de uma pausa).
 const MAX_ATRASO_MS = 30 * 60 * 1000;
+// Parada automática: 2 Reels seguidos com falha pausam o quadro.
+const MAX_FALHAS_SEGUIDAS = 2;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -125,7 +127,7 @@ Deno.serve(async (req) => {
       // Get project_id from board
       const { data: board } = await supabase
         .from("social_content_boards")
-        .select("project_id")
+        .select("project_id, falhas_seguidas")
         .eq("id", card.board_id)
         .single();
 
@@ -174,6 +176,9 @@ Deno.serve(async (req) => {
             .from("social_content_cards")
             .update({ publish_error: null })
             .eq("id", card.id);
+          if (board.falhas_seguidas) {
+            await supabase.from("social_content_boards").update({ falhas_seguidas: 0 }).eq("id", card.board_id);
+          }
         } else {
           failed++;
           const errorMsg =
@@ -216,6 +221,17 @@ Deno.serve(async (req) => {
           .eq("id", card.id);
       } finally {
         await supabase.from("social_content_cards").update({ publish_lock_at: null }).eq("id", card.id);
+      }
+
+      // Parada automática: conta Reels com falha (não tentativas). 2 seguidos pausam o quadro.
+      const { data: fim } = await supabase.from("social_content_cards")
+        .select("published_at").eq("id", card.id).single();
+      if (!fim?.published_at && !card.publish_error) {
+        const n = (board.falhas_seguidas || 0) + 1;
+        await supabase.from("social_content_boards")
+          .update({ falhas_seguidas: n, ...(n >= MAX_FALHAS_SEGUIDAS ? { auto_publish_paused: true } : {}) })
+          .eq("id", card.board_id);
+        if (n >= MAX_FALHAS_SEGUIDAS) console.error(`[Cron] Quadro ${card.board_id}: ${n} Reels seguidos com falha, quadro pausado`);
       }
     }
 

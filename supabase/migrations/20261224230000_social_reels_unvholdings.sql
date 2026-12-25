@@ -9,9 +9,11 @@
 --    - ig_publish_sent_at: marcado logo antes do media_publish. Se a resposta da Meta não voltar, o cartão
 --      NÃO é tentado de novo sozinho: fica com erro pedindo conferência no Instagram.
 -- 3. Pausa por quadro (auto_publish_paused): para tudo na hora, sem apagar nada.
+--    Parada automática: 2 Reels seguidos com falha pausam o quadro (falhas_seguidas; zera a cada post certo).
 -- 4. Cron social-scheduled-publish a cada minuto, criado desligado.
 
 alter table public.social_content_boards add column if not exists auto_publish_paused boolean not null default false;
+alter table public.social_content_boards add column if not exists falhas_seguidas int not null default 0;
 alter table public.social_content_cards add column if not exists ig_publish_sent_at timestamptz;
 alter table public.social_content_cards add column if not exists publish_lock_at timestamptz;
 
