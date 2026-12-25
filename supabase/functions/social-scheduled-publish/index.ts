@@ -61,6 +61,7 @@ Deno.serve(async (req) => {
       .select(`
         id, 
         board_id, 
+        publish_error, 
         creative_url, 
         final_caption, 
         hashtags, 
