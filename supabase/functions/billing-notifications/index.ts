@@ -222,7 +222,8 @@ Deno.serve(async (req) => {
     const { data: whatsappInstances } = await supabase
       .from("whatsapp_instances")
       .select("api_url, api_key, instance_name, is_default, status")
-      .eq("status", "connected");
+      .eq("status", "connected")
+      .eq("is_personal", false);
 
     diagnostics.whatsapp_instances_connected = (whatsappInstances || []).length;
     diagnostics.whatsapp_instances_detail = (whatsappInstances || []).map((i: any) => ({
