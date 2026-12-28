@@ -22,8 +22,6 @@ interface WhatsAppInstance {
   instance_name: string;
   display_name: string;
   status: string | null;
-  api_url: string | null;
-  api_key: string | null;
 }
 
 interface WhatsAppGroup {
@@ -81,7 +79,7 @@ export function HRWhatsAppConfig({ projectId }: Props) {
       const [instancesRes, configRes, projectRes] = await Promise.all([
         supabase
           .from("whatsapp_instances")
-          .select("id, instance_name, display_name, status, api_url, api_key")
+          .select("id, instance_name, display_name, status")
           .order("display_name"),
         supabase.functions.invoke("hr-whatsapp-config", {
           body: {
@@ -135,24 +133,19 @@ export function HRWhatsAppConfig({ projectId }: Props) {
 
   const fetchGroups = async (instanceId: string) => {
     const instance = instances.find((i) => i.id === instanceId);
-    if (!instance?.api_url || !instance?.api_key || !instance?.instance_name) {
+    if (!instance?.instance_name) {
       setGroups([]);
       return;
     }
 
     setLoadingGroups(true);
     try {
-      const baseUrl = instance.api_url.replace(/\/$/, "");
-      const response = await fetch(
-        `${baseUrl}/group/fetchAllGroups/${instance.instance_name}?getParticipants=false`,
-        {
-          headers: { apikey: instance.api_key },
-        }
-      );
+      // busca pelo servidor: a chave da instância não vem mais pro navegador
+      const { data, error: gruposErr } = await supabase.functions.invoke("evolution-api", {
+        body: { action: "fetchGroups", instanceId },
+      });
+      if (gruposErr || (data as any)?.error) throw new Error("Erro ao buscar grupos");
 
-      if (!response.ok) throw new Error("Erro ao buscar grupos");
-
-      const data = await response.json();
       const groupList: WhatsAppGroup[] = (Array.isArray(data) ? data : []).map((g: any) => ({
         id: g.id || g.jid,
         subject: g.subject || g.name || "Sem nome",
