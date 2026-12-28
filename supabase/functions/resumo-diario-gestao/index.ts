@@ -84,7 +84,7 @@ async function sendWhatsApp(supabase: SupabaseClient, number: string, text: stri
       const { data: fb } = await supabase
         .from("whatsapp_instances")
         .select("instance_name, api_url, api_key, status, provider_type")
-        .eq("status", "connected").limit(1).maybeSingle();
+        .eq("status", "connected").eq("is_personal", false).limit(1).maybeSingle();
       inst = fb;
     }
     if (!inst?.api_url || !inst?.api_key) return false;
