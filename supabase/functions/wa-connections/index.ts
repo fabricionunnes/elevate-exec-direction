@@ -171,6 +171,16 @@ Deno.serve(async (req)=>{
     allowedIds = new Set((acc || []).map((a)=>a.instance_id));
   }
   const canTouch = (rowId)=>!allowedIds || (rowId ? allowedIds.has(rowId) : false);
+  // Instância pessoal (regra de 28/12/2026): só o dono vê, conecta, reinicia ou exclui,
+  // mesmo sendo master ou admin. Sem conseguir ler o cadastro, ninguém passa.
+  const { data: pessoais, error: pessoaisErr } = await supabase.from("wa_instancias_pessoais").select("instance_name, dono_staff_id");
+  if (pessoaisErr) return json({
+    error: "não foi possível conferir o acesso"
+  }, 500);
+  const pessoalAlheia = (n)=>(pessoais || []).some((p)=>p.instance_name === n && p.dono_staff_id !== staff.id);
+  if (name && pessoalAlheia(name)) return json({
+    error: "instância pessoal: só o dono tem acesso"
+  }, 403);
   try {
     // ── status-all: estado ao vivo de todas as instâncias + sincroniza rows ──
     if (action === "status-all") {
@@ -188,7 +198,7 @@ Deno.serve(async (req)=>{
         }
       } catch  {}
       const out = [];
-      for (const r of (rows || []).filter((r)=>canTouch(r.id))){
+      for (const r of (rows || []).filter((r)=>canTouch(r.id) && !pessoalAlheia(r.instance_name))){
         // Migração pendente: row no Stevo mas a instância homônima JÁ conectou no
         // servidor próprio (QR escaneado com o diálogo fechado) → vira a row aqui.
         let apiUrl = r.api_url || WA_URL, apiKey = r.api_key || WA_KEY;
