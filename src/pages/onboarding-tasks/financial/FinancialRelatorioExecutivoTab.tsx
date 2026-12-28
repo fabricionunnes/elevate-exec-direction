@@ -125,7 +125,7 @@ export default function FinancialRelatorioExecutivoTab({ invoices, payables, for
         if (settingData?.setting_value) {
           const { data: instanceData } = await (supabase as any)
             .from("whatsapp_instances")
-            .select("*")
+            .select("id, instance_name")
             .eq("instance_name", settingData.setting_value)
             .maybeSingle();
           if (instanceData) setWhatsappInstance(instanceData);
@@ -270,19 +270,13 @@ export default function FinancialRelatorioExecutivoTab({ invoices, payables, for
     try {
       const message = buildWhatsAppMessage();
 
-      if (whatsappInstance?.api_url && whatsappInstance?.instance_name && whatsappInstance?.api_key) {
-        const resp = await fetch(
-          `${whatsappInstance.api_url}/message/sendText/${whatsappInstance.instance_name}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: whatsappInstance.api_key,
-            },
-            body: JSON.stringify({ number: masterPhone, text: message }),
-          }
-        );
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (whatsappInstance?.instance_name) {
+        // envio pelo servidor: a chave da instância não vem mais pro navegador
+        const { data: envio, error: envioErr } = await supabase.functions.invoke("evolution-api", {
+          body: { action: "send-text", instanceName: whatsappInstance.instance_name, number: masterPhone, text: message },
+        });
+        if (envioErr) throw envioErr;
+        if ((envio as any)?.error) throw new Error(String((envio as any).error));
         toast.success("Relatório enviado por WhatsApp!");
       } else {
         // Fallback: use edge function
