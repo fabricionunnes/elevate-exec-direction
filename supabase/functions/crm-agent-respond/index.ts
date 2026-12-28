@@ -1361,7 +1361,7 @@ function buildTools(agent, hasLead) {
   try {
     let { data: inst } = await supabase.from("whatsapp_instances").select("instance_name, api_url, api_key, status, provider_type").eq("instance_name", "fabricionunnes").eq("status", "connected").maybeSingle();
     if (!inst) {
-      const { data: fallback } = await supabase.from("whatsapp_instances").select("instance_name, api_url, api_key, status, provider_type").eq("status", "connected").limit(1).maybeSingle();
+      const { data: fallback } = await supabase.from("whatsapp_instances").select("instance_name, api_url, api_key, status, provider_type").eq("status", "connected").eq("is_personal", false).limit(1).maybeSingle();
       inst = fallback;
     }
     if (!inst?.api_url || !inst?.api_key) return false;
