@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
 // deno-lint-ignore no-explicit-any
 async function remetente(supabase: any, staff: any): Promise<{ instancia: Inst | null; numero?: string; motivo?: string }> {
   // número da própria pessoa: o que tem o telefone dela > padrão dela > o que ela criou
-  const { data: todas } = await supabase.from("whatsapp_instances").select(`${INST_COLS}, created_by`).is("tenant_id", null);
+  const { data: todas } = await supabase.from("whatsapp_instances").select(`${INST_COLS}, created_by`).is("tenant_id", null).eq("is_personal", false);
   const conectadas = ((todas || []) as (Inst & { created_by: string | null })[]).filter((i) => i.status === "connected");
   const minha = staff.phone ? conectadas.find((i) => chave(i.phone_number) === chave(staff.phone)) : undefined;
   const padrao = conectadas.find((i) => i.id === staff.default_whatsapp_instance_id);

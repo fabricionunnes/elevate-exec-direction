@@ -48,6 +48,7 @@ async function sendWhatsApp(supabase: any, text: string): Promise<boolean> {
         .from("whatsapp_instances")
         .select("instance_name, api_url, api_key, status, provider_type")
         .eq("status", "connected")
+        .eq("is_personal", false)
         .limit(1)
         .maybeSingle();
       inst = fb;

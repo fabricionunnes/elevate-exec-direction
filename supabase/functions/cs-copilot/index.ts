@@ -377,7 +377,7 @@ ${SUG_SCHEMA_HINT}`,
       return new Response(JSON.stringify({ generated: generated.length, sent: 0, diagnostics }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (!skipDispatch) {
-      const { data: whatsappInstances } = await supabase.from("whatsapp_instances").select("api_url, api_key, instance_name, is_default, status").eq("status", "connected");
+      const { data: whatsappInstances } = await supabase.from("whatsapp_instances").select("api_url, api_key, instance_name, is_default, status").eq("status", "connected").eq("is_personal", false);
       const usable = (whatsappInstances || []).map((i: any) => ({ ...i, api_url: normalizeBaseUrl(i.api_url || EVOLUTION_API_URL), api_key: i.api_key || EVOLUTION_API_KEY })).filter((i: any) => i.api_url && i.api_key);
       // Preferir a instância do Fabrício (não a do financeiro)
       const PREFERRED = (Deno.env.get("WHATSAPP_PREFERRED_INSTANCE") || "fabricionunnes").toLowerCase();

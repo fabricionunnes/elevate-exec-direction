@@ -1,3 +1,4 @@
+// 28/12/2026: republicada junto do shared.ts (reserva de envio nunca cai em instância pessoal).
 // ai-team-chat: conversa com o Max, coordenador do Time de IA da empresa.
 // O Max responde com os mesmos dados reais que o orquestrador lê (buildContext) e tem
 // ferramentas pra agir: rodar um agente, aprovar/rejeitar item da fila, ligar/desligar

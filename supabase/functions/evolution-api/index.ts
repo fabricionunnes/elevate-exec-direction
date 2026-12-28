@@ -705,6 +705,27 @@ Deno.serve(async (req) => {
 
     console.log(`[evolution-api] Action: ${action}`, JSON.stringify(body).substring(0, 200));
 
+    // Instância pessoal (regra de 28/12/2026): só o dono mexe nela ou envia por ela.
+    {
+      const alvoId = body?.instanceId ? String(body.instanceId) : '';
+      const alvoNome = String(url.searchParams.get('instanceName') || body?.instanceName || body?.instance_name || '').trim();
+      if (alvoId || alvoNome) {
+        let consulta = supabaseService.from('whatsapp_instances').select('id').eq('is_personal', true);
+        consulta = alvoId ? consulta.eq('id', alvoId) : consulta.eq('instance_name', alvoNome);
+        const { data: pessoal } = await consulta.maybeSingle();
+        if (pessoal) {
+          const { data: dono } = await supabaseService.rpc('wa_dono_instancia_pessoal', { p_instance_id: pessoal.id });
+          const staffAtual = await getStaffByUserId(supabaseService, user.id as string);
+          if (!dono || !staffAtual || staffAtual.id !== dono) {
+            return new Response(
+              JSON.stringify({ error: 'Instância pessoal: só o dono tem acesso' }),
+              { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            );
+          }
+        }
+      }
+    }
+
     switch (action) {
       case 'create-instance': {
         // Create a new WhatsApp instance

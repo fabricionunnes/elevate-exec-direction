@@ -46,7 +46,7 @@ async function zap(sb: any, texto: string) {
   }
   // sem instancia nenhuma: tenta qualquer uma conectada
   if (!res.some((x) => x.endsWith(": enviado"))) {
-    const { data } = await sb.from("whatsapp_instances").select(COLS).eq("status", "connected").limit(1).maybeSingle();
+    const { data } = await sb.from("whatsapp_instances").select(COLS).eq("status", "connected").eq("is_personal", false).limit(1).maybeSingle();
     if (data?.instance_name && !INSTANCIAS.includes(data.instance_name)) {
       try { res.push(await zapUma(sb, data.instance_name, texto)); } catch (e) { res.push(data.instance_name + ": erro " + String(e).slice(0, 80)); }
     }

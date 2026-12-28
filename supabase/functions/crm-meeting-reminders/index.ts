@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
       if (regra.instance_mode === "official" && regra.official_instance_id) inst = { official_instance_id: regra.official_instance_id };
       else if (regra.instance_id) inst = { instance_id: regra.instance_id };
       else {
-        const { data: c } = await supabase.from("whatsapp_instances").select("id").eq("status", "connected").order("is_default", { ascending: false }).limit(1).maybeSingle();
+        const { data: c } = await supabase.from("whatsapp_instances").select("id").eq("status", "connected").eq("is_personal", false).order("is_default", { ascending: false }).limit(1).maybeSingle();
         if (!c) return json({ error: "nenhuma instância conectada pro teste" }, 400);
         inst = { instance_id: c.id };
       }

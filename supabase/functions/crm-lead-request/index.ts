@@ -45,7 +45,7 @@ const mesmoNumero = (a, b)=>{
 };
 async function instanciaDe(staff) {
   if (!digits(staff?.phone || "")) return null;
-  let q = supabase.from("whatsapp_instances").select("instance_name, api_url, api_key, provider_type, phone_number").eq("status", "connected");
+  let q = supabase.from("whatsapp_instances").select("instance_name, api_url, api_key, provider_type, phone_number").eq("status", "connected").eq("is_personal", false);
   q = staff.tenant_id ? q.eq("tenant_id", staff.tenant_id) : q.is("tenant_id", null);
   const { data } = await q;
   return (data || []).find((i)=>mesmoNumero(i.phone_number, staff.phone)) || null;
