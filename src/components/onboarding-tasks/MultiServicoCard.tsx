@@ -145,7 +145,7 @@ export function MultiServicoCard() {
             <DialogTitle>Clientes com mais de um serviço</DialogTitle>
             <DialogDescription>
               {dados.multi} de {plural(dados.base, "cliente ativo", "clientes ativos")} ({pctBR(dados.pct)}) têm dois serviços ou mais.
-              Conta projeto em andamento e cobrança que nomeia o produto. Ingresso de evento não conta.
+              Conta só projeto ativo. CRM e IA entra quando o CRM é pago; cortesia não conta. Ingresso de evento não conta.
             </DialogDescription>
           </DialogHeader>
 
