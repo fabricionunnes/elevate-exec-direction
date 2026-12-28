@@ -433,33 +433,6 @@ Deno.serve(async (req) => {
         source: 'global-env',
       };
 
-      // PRIORITY OVERRIDE: known per-instance Manager V2 credentials not yet in DB.
-      // These take precedence over all other lookups so they're always used.
-      const KNOWN_INSTANCE_CREDENTIALS: Array<{ instanceName: string; apiUrl: string; apiKey: string }> = [
-        {
-          instanceName: 'fabricio-nunnes',
-          apiUrl: 'https://sm-linguado.stevo.chat',
-          apiKey: '1779364298398RzjL6rRHAa94HxVK',
-        },
-      ];
-      if (instanceName) {
-        const normalizedQuery = normalizeInstanceKey(instanceName);
-        const knownCred = KNOWN_INSTANCE_CREDENTIALS.find(
-          (k) => normalizeInstanceKey(k.instanceName) === normalizedQuery
-        );
-        if (knownCred) {
-          console.log(`[evolution-api] KNOWN_OVERRIDE: using hardcoded Manager V2 creds for ${instanceName}`);
-          const cleanUrl = normalizeBaseUrl(knownCred.apiUrl);
-          return {
-            baseUrl: cleanUrl,
-            headers: buildEvolutionHeaders(knownCred.apiKey),
-            apiKey: knownCred.apiKey,
-            providerType: 'manager_v2' as const,
-            source: `known-override:${instanceName}`,
-          };
-        }
-      }
-
       try {
         const { data: configuredInstances, error: configuredInstancesError } = await supabaseService
           .from('whatsapp_instances')
@@ -722,6 +695,92 @@ Deno.serve(async (req) => {
               { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
             );
           }
+        }
+      }
+    }
+
+    // Quem pode usar esta função (regra de 28/12/2026). Antes bastava estar logado, então um
+    // usuário do portal do cliente conseguia enviar pelos números da casa.
+    //  - equipe da casa (staff ativo, sem tenant): usa as instâncias; ações administrativas só master e admin;
+    //  - equipe de tenant: só instância do próprio tenant (ou credencial própria nas ações "-custom");
+    //  - usuário do portal do cliente: só instância do próprio projeto;
+    //  - qualquer outro caso: 403.
+    {
+      const jsonHeaders = { ...corsHeaders, 'Content-Type': 'application/json' };
+      const negar = (motivo: string) =>
+        new Response(JSON.stringify({ error: motivo }), { status: 403, headers: jsonHeaders });
+      const acao = String(action || '');
+      const ACOES_ADMIN = new Set([
+        'create-instance', 'delete-instance', 'setInstanceCredentials', 'set-webhook',
+        'list-instances', 'diagnose', 'debugInstance',
+      ]);
+      const ACOES_CREDENCIAL_PROPRIA = new Set(['list-instances-custom', 'set-webhook-custom']);
+
+      const { data: staffRows, error: staffErr } = await supabaseService
+        .from('onboarding_staff')
+        .select('id, role, tenant_id')
+        .eq('user_id', user.id as string)
+        .eq('is_active', true)
+        .limit(1);
+      if (staffErr) {
+        console.error('[evolution-api] não deu para validar o acesso:', staffErr.message);
+        return new Response(
+          JSON.stringify({ error: 'Não foi possível validar o acesso. Tente de novo.' }),
+          { status: 500, headers: jsonHeaders }
+        );
+      }
+      const staffAtual: any = staffRows?.[0] ?? null;
+      const papel = String(staffAtual?.role || '').toLowerCase();
+      const gestor = papel === 'master' || papel === 'admin';
+
+      if (staffAtual && !staffAtual.tenant_id) {
+        if (ACOES_ADMIN.has(acao) && !gestor) {
+          console.warn(`[evolution-api] 403 ação administrativa "${acao}" por staff ${staffAtual.id} (${papel})`);
+          return negar('Ação restrita a master e admin');
+        }
+      } else {
+        let liberado = false;
+        if (staffAtual?.tenant_id && ACOES_CREDENCIAL_PROPRIA.has(acao)) {
+          liberado = true;
+        } else {
+          try {
+            // instância alvo: por id, por nome, pela conversa ou pela mensagem
+            let alvoId = body?.instanceId ? String(body.instanceId) : '';
+            const alvoNome = String(url.searchParams.get('instanceName') || body?.instanceName || body?.instance_name || '').trim();
+            if (!alvoId && !alvoNome) {
+              let conversaId = body?.conversationId ? String(body.conversationId) : '';
+              if (!conversaId && body?.messageId) {
+                const { data: m } = await supabaseService.from('crm_whatsapp_messages')
+                  .select('conversation_id').eq('id', String(body.messageId)).limit(1);
+                conversaId = m?.[0]?.conversation_id ? String(m[0].conversation_id) : '';
+              }
+              if (conversaId) {
+                const { data: c } = await supabaseService.from('crm_whatsapp_conversations')
+                  .select('instance_id').eq('id', conversaId).limit(1);
+                alvoId = c?.[0]?.instance_id ? String(c[0].instance_id) : '';
+              }
+            }
+            if (alvoId || alvoNome) {
+              let q = supabaseService.from('whatsapp_instances').select('id, tenant_id, project_id');
+              q = alvoId ? q.eq('id', alvoId) : q.eq('instance_name', alvoNome);
+              const { data: alvos } = await q.limit(1);
+              const alvo: any = alvos?.[0] ?? null;
+              if (alvo && staffAtual?.tenant_id) {
+                liberado = alvo.tenant_id === staffAtual.tenant_id && (!ACOES_ADMIN.has(acao) || gestor);
+              } else if (alvo && !staffAtual && alvo.project_id && !ACOES_ADMIN.has(acao)) {
+                const { data: vinculo } = await supabaseService.from('onboarding_users')
+                  .select('id').eq('user_id', user.id as string).eq('project_id', alvo.project_id).limit(1);
+                liberado = !!vinculo?.[0];
+              }
+            }
+          } catch (e) {
+            console.error('[evolution-api] erro ao validar a instância alvo:', e);
+            liberado = false;
+          }
+        }
+        if (!liberado) {
+          console.warn(`[evolution-api] 403 ação "${acao}" por usuário ${user.id} (staff=${staffAtual?.id || 'não'}, tenant=${staffAtual?.tenant_id || 'não'})`);
+          return negar('Sem acesso a esta instância');
         }
       }
     }
