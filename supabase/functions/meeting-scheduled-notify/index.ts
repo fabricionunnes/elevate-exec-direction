@@ -92,7 +92,7 @@ async function pickInstance(createdBy: string | null, leadId: string | null, cre
   if (m) return { inst: m as Inst, origem: "Marcelo (fallback)" };
   const { data: fb } = await supabase.from("whatsapp_instances")
     .select("id, instance_name, display_name, api_url, api_key, provider_type, phone_number")
-    .eq("status", "connected").limit(1).maybeSingle();
+    .eq("status", "connected").eq("is_personal", false).limit(1).maybeSingle();
   return { inst: (fb as Inst | null) || null, origem: fb ? "qualquer conectada (fallback)" : "nenhuma" };
 }
 
