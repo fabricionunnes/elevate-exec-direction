@@ -198,7 +198,7 @@ const WhatsAppAdminPage = () => {
       if (currentUserRole === "master") {
         const { data, error } = await supabase
           .from("whatsapp_instances")
-          .select("*")
+          .select("id, instance_name, display_name, phone_number, status, qr_code, is_default, created_by, created_at, updated_at, sector_id, project_id, api_url, tenant_id, provider_type, show_in_inbox, failover_instance_id, is_personal, monitorar_conexao" as "*")
           .order("is_default", { ascending: false })
           .order("created_at", { ascending: false });
         
@@ -221,7 +221,7 @@ const WhatsAppAdminPage = () => {
         } else {
           const { data, error } = await supabase
             .from("whatsapp_instances")
-            .select("*")
+            .select("id, instance_name, display_name, phone_number, status, qr_code, is_default, created_by, created_at, updated_at, sector_id, project_id, api_url, tenant_id, provider_type, show_in_inbox, failover_instance_id, is_personal, monitorar_conexao" as "*")
             .in("id", instanceIds)
             .order("is_default", { ascending: false })
             .order("created_at", { ascending: false });

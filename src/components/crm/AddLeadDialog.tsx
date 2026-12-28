@@ -326,11 +326,11 @@ export const AddLeadDialog = ({ open, onOpenChange, pipelineId, onSuccess, initi
 
           const { data: instance } = await supabase
             .from("whatsapp_instances")
-            .select("instance_name, api_url, api_key")
+            .select("instance_name")
             .eq("instance_name", "fabricio-nunnes")
             .maybeSingle();
 
-          if (instance?.api_url && instance?.api_key && instance?.instance_name) {
+          if (instance?.instance_name) {
             // Get staff numbers to notify
             const { data: staffNumbers } = await supabase
               .from("onboarding_staff")

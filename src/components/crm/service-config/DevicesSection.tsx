@@ -62,7 +62,8 @@ interface WhatsAppInstance {
   sector_id: string | null;
   is_default: boolean;
   api_url: string | null;
-  api_key: string | null;
+  /** a chave não é mais lida pela tela */
+  api_key?: string | null;
   /** aparece nas conversas do Atendimento (config global) */
   show_in_inbox?: boolean;
 }
@@ -115,7 +116,7 @@ export const DevicesSection = ({ onBack }: DevicesSectionProps) => {
     setLoading(true);
     try {
       const [instancesRes, sectorsRes, defaultRes] = await Promise.all([
-        supabase.from("whatsapp_instances").select("*").order("created_at", { ascending: false }),
+        supabase.from("whatsapp_instances").select("id, instance_name, display_name, phone_number, status, qr_code, is_default, created_by, created_at, updated_at, sector_id, project_id, api_url, tenant_id, provider_type, show_in_inbox, failover_instance_id, is_personal, monitorar_conexao" as "*").order("created_at", { ascending: false }),
         supabase.from("crm_service_sectors").select("*").eq("is_active", true).order("sort_order"),
         supabase.from("whatsapp_default_config").select("setting_value").eq("setting_key", "default_instance").maybeSingle(),
       ]);
@@ -250,7 +251,8 @@ export const DevicesSection = ({ onBack }: DevicesSectionProps) => {
           phone_number: newPhone.trim() || null,
           sector_id: newSector || null,
           api_url: newApiUrl.trim() || null,
-          api_key: newApiKey.trim() || null,
+          // em branco mantém a chave que já está salva
+          ...(newApiKey.trim() ? { api_key: newApiKey.trim() } : {}),
         })
         .eq("id", selectedInstance.id);
 
@@ -324,7 +326,7 @@ export const DevicesSection = ({ onBack }: DevicesSectionProps) => {
     setNewPhone(instance.phone_number || "");
     setNewSector(instance.sector_id || "");
     setNewApiUrl(instance.api_url || "");
-    setNewApiKey(instance.api_key || "");
+    setNewApiKey("");
     setShowApiKey(false);
     setShowEditDevice(true);
   };
@@ -635,7 +637,7 @@ export const DevicesSection = ({ onBack }: DevicesSectionProps) => {
                       type={showApiKey ? "text" : "password"}
                       value={newApiKey}
                       onChange={(e) => setNewApiKey(e.target.value)}
-                      placeholder="Sua API Key do STEVO"
+                      placeholder="Em branco mantém a chave atual"
                       className="pr-10"
                     />
                     <Button

@@ -166,7 +166,7 @@ export default function FinancialNegativacaoTab({ invoices, payables, formatCurr
 
       const { data: instance } = await supabase
         .from("whatsapp_instances")
-        .select("instance_name, api_url, api_key")
+        .select("instance_name")
         .eq("instance_name", instanceName)
         .maybeSingle();
 
@@ -175,16 +175,12 @@ export default function FinancialNegativacaoTab({ invoices, payables, formatCurr
         return;
       }
 
-      const res = await fetch(`${(instance as any).api_url}/message/sendText/${(instance as any).instance_name}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: (instance as any).api_key,
-        },
-        body: JSON.stringify({ number: phone, text: message }),
+      // envio pelo servidor: a chave da instância não vem mais pro navegador
+      const { data: envio, error: envioErr } = await supabase.functions.invoke("evolution-api", {
+        body: { action: "send-text", instanceName: (instance as any).instance_name, number: phone, text: message },
       });
-
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (envioErr) throw envioErr;
+      if ((envio as any)?.error) throw new Error(String((envio as any).error));
       toast.success(`Mensagem enviada para ${company.company_name}`);
     } catch (err: any) {
       toast.error(`Erro ao enviar: ${err.message || "erro desconhecido"}`);
