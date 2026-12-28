@@ -54,14 +54,14 @@ export const EditInstanceCredentialsDialog = ({
     try {
       const { data, error } = await supabase
         .from("whatsapp_instances")
-        .select("api_url, api_key, provider_type")
+        .select("api_url, provider_type")
         .eq("id", instanceId)
         .single();
 
       if (error) throw error;
 
       setApiUrl((data as any)?.api_url || "");
-      setApiKey((data as any)?.api_key || "");
+      setApiKey(""); // a chave não é lida de volta: em branco mantém a que já está salva
       const pt = (data as any)?.provider_type;
       setProviderType(pt === "evolution" ? "evolution" : "manager_v2");
     } catch (err: any) {
@@ -76,8 +76,8 @@ export const EditInstanceCredentialsDialog = ({
     const cleanUrl = apiUrl.trim().replace(/\/+$/, "");
     const cleanKey = apiKey.trim();
 
-    if (!cleanUrl || !cleanKey) {
-      toast.error("Informe a URL da API e a API Key");
+    if (!cleanUrl) {
+      toast.error("Informe a URL da API");
       return;
     }
 
@@ -94,7 +94,7 @@ export const EditInstanceCredentialsDialog = ({
         .from("whatsapp_instances")
         .update({
           api_url: cleanUrl,
-          api_key: cleanKey,
+          ...(cleanKey ? { api_key: cleanKey } : {}),
           provider_type: providerType,
         } as any)
         .eq("id", instanceId);
@@ -203,7 +203,7 @@ export const EditInstanceCredentialsDialog = ({
                   type={showApiKey ? "text" : "password"}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Cole a chave da instância"
+                  placeholder="Em branco mantém a chave atual"
                   className="pr-10"
                 />
                 <Button
@@ -240,7 +240,7 @@ export const EditInstanceCredentialsDialog = ({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={handleSave} disabled={saving || loading || !apiUrl.trim() || !apiKey.trim()}>
+          <Button onClick={handleSave} disabled={saving || loading || !apiUrl.trim()}>
             {saving ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
