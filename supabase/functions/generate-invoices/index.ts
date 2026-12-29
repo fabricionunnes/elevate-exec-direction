@@ -970,23 +970,48 @@ Deno.serve(async (req) => {
 
       console.log(`Cleanup: signal_date=${signalDate.toISOString()}, cutoff=${cutoffStr}, recurring=${recurring_charge_id}`);
 
-      const { data: deleted, error: delError } = await supabase
+      // 29/12/2026 (caso Summit): a parcela saía do Nexus e a cobrança dela continuava aberta no Asaas,
+      // sem ninguém mais enxergar. Agora a cobrança do Asaas é removida antes. Se o Asaas recusar
+      // (cobrança já paga por lá, por exemplo), a parcela fica no Nexus pra alguém resolver.
+      const { data: futuras } = await supabase
         .from("company_invoices")
-        .delete()
+        .select("id, pagarme_charge_id, payment_link_url")
         .eq("recurring_charge_id", recurring_charge_id)
         .eq("status", "pending")
-        .gt("due_date", cutoffStr)
-        .select("id");
+        .gt("due_date", cutoffStr);
 
-      const deletedCount = deleted?.length || 0;
-      console.log(`Cleanup: deleted ${deletedCount} future invoices for recurring ${recurring_charge_id}`);
-
-      if (delError) {
-        console.error("Cleanup error:", delError);
+      const chaveAsaas = await resolveAsaasApiKey(supabase, recurring_charge_id, ASAAS_API_KEY);
+      const apagar: string[] = [];
+      const mantidas: { id: string; motivo: string }[] = [];
+      let removidasNoAsaas = 0;
+      for (const f of futuras || []) {
+        const doLink = String(f.payment_link_url || "").match(/asaas\.com\/i\/([A-Za-z0-9]+)/);
+        const pagamento = f.pagarme_charge_id || (doLink ? `pay_${doLink[1]}` : null);
+        if (!pagamento || !String(pagamento).startsWith("pay_") || !chaveAsaas) { apagar.push(f.id); continue; }
+        try {
+          const r = await fetch(`${ASAAS_BASE}/payments/${pagamento}`, { method: "DELETE", headers: { access_token: chaveAsaas } });
+          if (r.ok || r.status === 404) { apagar.push(f.id); if (r.ok) removidasNoAsaas++; }
+          else mantidas.push({ id: f.id, motivo: `Asaas ${r.status}: ${(await r.text()).slice(0, 160)}` });
+        } catch (e) {
+          mantidas.push({ id: f.id, motivo: String(e).slice(0, 160) });
+        }
       }
 
+      let deletedCount = 0;
+      if (apagar.length) {
+        const { data: deleted, error: delError } = await supabase
+          .from("company_invoices")
+          .delete()
+          .in("id", apagar)
+          .eq("status", "pending")
+          .select("id");
+        deletedCount = deleted?.length || 0;
+        if (delError) console.error("Cleanup error:", delError);
+      }
+      console.log(`Cleanup: deleted ${deletedCount} future invoices for recurring ${recurring_charge_id}; asaas=${removidasNoAsaas}; mantidas=${JSON.stringify(mantidas)}`);
+
       return new Response(
-        JSON.stringify({ success: true, deleted: deletedCount }),
+        JSON.stringify({ success: true, deleted: deletedCount, asaas_removed: removidasNoAsaas, kept: mantidas }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

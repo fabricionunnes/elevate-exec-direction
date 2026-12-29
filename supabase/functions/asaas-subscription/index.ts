@@ -337,6 +337,20 @@ Deno.serve(async (req) => {
       discount: { value: 5, type: "PERCENTAGE", dueDateLimitDays: 1 },
     };
 
+    // 29/12/2026: recorrência com número de parcelas fechado para na última. Sem isto a assinatura do
+    // Asaas seguia gerando cobrança depois da 12ª de um contrato de 12.
+    if (recurring_charge_id) {
+      const { data: rec } = await supabaseAdmin.from("company_recurring_charges")
+        .select("installments").eq("id", recurring_charge_id).maybeSingle();
+      const totalParcelas = Number((rec as any)?.installments) || 0;
+      if (totalParcelas > 0) {
+        // assinatura refeita no meio do contrato: conta só o que ainda falta pagar
+        const { count: jaPagas } = await supabaseAdmin.from("company_invoices")
+          .select("id", { count: "exact", head: true }).eq("recurring_charge_id", recurring_charge_id).eq("status", "paid");
+        subscriptionPayload.maxPayments = Math.max(1, totalParcelas - (jaPagas || 0));
+      }
+    }
+
     const subscription = await asaasRequest("/subscriptions", "POST", ASAAS_API_KEY, subscriptionPayload);
     console.log("Asaas subscription created:", subscription.id);
 
