@@ -12,6 +12,9 @@ import { Button, Card, Input, Select, Modal, Stat, Spinner, Empty, useToast } fr
 const CATS_DESPESA = ["Insumos", "Embalagens", "Gás / energia", "Entrega / combustível", "Marketing", "Equipamentos", "Taxas", "Outros"];
 const CATS_RECEITA = ["Vendas", "Encomenda especial", "Outros"];
 const TUDO = "tudo"; // valor do seletor pra "Todo o período"
+const INICIO = "2026-10"; // primeiro mês de operação da loja: antes disso não aparece no gráfico nem no seletor
+/** Últimos 6 meses (do mais antigo pro atual), sem os meses antes da loja abrir. */
+const ultimosMeses = () => Array.from({ length: 6 }, (_, k) => subMonths(new Date(), 5 - k)).filter((d) => format(d, "yyyy-MM") >= INICIO);
 
 export default function Financeiro() {
   const toast = useToast();
@@ -67,14 +70,10 @@ export default function Financeiro() {
   const receita = receitaBruta;
 
   const chart = useMemo(() => {
-    const months: { key: string; label: string; receita: number; despesa: number }[] = [];
-    for (let k = 5; k >= 0; k--) {
-      const d = subMonths(new Date(), k);
-      months.push({ key: format(d, "yyyy-MM"), label: format(d, "MMM", { locale: ptBR }), receita: 0, despesa: 0 });
-    }
+    const months = ultimosMeses().map((d) => ({ key: format(d, "yyyy-MM"), label: format(d, "MMM", { locale: ptBR }), receita: 0, despesa: 0 }));
     for (const t of tx ?? []) {
       const m = months.find((x) => t.occurred_on.startsWith(x.key));
-      if (m) m[t.type] += Number(t.amount);
+      if (m && (t.type === "receita" || t.type === "despesa")) m[t.type] += Number(t.amount);
     }
     return months;
   }, [tx]);
@@ -87,8 +86,10 @@ export default function Financeiro() {
 
   const save = async () => {
     if (!novo?.amount) return toast("Informe o valor.", "err");
+    const dia = novo.occurred_on ?? todayISO();
+    if (!/^20\d\d-\d\d-\d\d$/.test(dia)) return toast("Confira a data: o ano precisa ter 4 dígitos (ex.: 2026).", "err");
     setBusy(true);
-    const { error } = await supabase.from("transactions").insert({ type: novo.type ?? "despesa", category: novo.category ?? "Outros", amount: Number(novo.amount), occurred_on: novo.occurred_on ?? todayISO(), description: novo.description ?? "", payment_method: novo.payment_method ?? null });
+    const { error } = await supabase.from("transactions").insert({ type: novo.type ?? "despesa", category: novo.category ?? "Outros", amount: Number(novo.amount), occurred_on: dia, description: novo.description ?? "", payment_method: novo.payment_method ?? null });
     setBusy(false);
     if (error) return toast(friendlyError(error), "err");
     setNovo(null);
@@ -102,7 +103,7 @@ export default function Financeiro() {
     void load();
   };
 
-  const monthOptions = Array.from({ length: 6 }, (_, k) => { const d = subMonths(new Date(), k); const l = format(startOfMonth(d), "MMMM yyyy", { locale: ptBR }); return { v: format(d, "yyyy-MM"), l: l.charAt(0).toUpperCase() + l.slice(1) }; });
+  const monthOptions = ultimosMeses().reverse().map((d) => { const l = format(startOfMonth(d), "MMMM yyyy", { locale: ptBR }); return { v: format(d, "yyyy-MM"), l: l.charAt(0).toUpperCase() + l.slice(1) }; });
 
   return (
     <div className="space-y-4">
@@ -126,7 +127,7 @@ export default function Financeiro() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Últimos 6 meses" className="lg:col-span-2">
+        <Card title="Receitas e despesas por mês" className="lg:col-span-2">
           <div className="h-56">
             <ResponsiveContainer>
               <BarChart data={chart} barGap={4}>
@@ -185,7 +186,7 @@ export default function Financeiro() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Input label="Valor (R$)" type="number" step="0.01" value={novo.amount ?? ""} onChange={(e) => setNovo({ ...novo, amount: Number(e.target.value) })} autoFocus />
-              <Input label="Data" type="date" value={novo.occurred_on} onChange={(e) => setNovo({ ...novo, occurred_on: e.target.value })} />
+              <Input label="Data" type="date" min="2020-01-01" max="2099-12-31" value={novo.occurred_on} onChange={(e) => setNovo({ ...novo, occurred_on: e.target.value })} />
             </div>
             <Input label="Descrição" value={novo.description ?? ""} onChange={(e) => setNovo({ ...novo, description: e.target.value })} placeholder="Ex.: 5kg farinha + 30 ovos" />
             <Select label="Forma de pagamento" value={novo.payment_method ?? ""} onChange={(e) => setNovo({ ...novo, payment_method: e.target.value || null })}><option value="">—</option><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option></Select>
