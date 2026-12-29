@@ -10,7 +10,17 @@ import { MovementModal } from "@/pages/admin/Estoque";
 import { LancarNota } from "@/pages/admin/LancarNota";
 import { Button, Card, Input, Spinner, Empty, useToast } from "@/components/ui";
 
-const fmtQty = (n: number, unit: string) => `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
+export const fmtQty = (n: number, unit: string) => `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
+
+/** Quanto comprar de um insumo em falta (em embalagens, quando cadastrado). */
+export const suggestion = (n: IngredientNeed) => {
+  const short = Math.max(Number(n.shortage), Number(n.pack_size ?? 0), 1);
+  if (n.packs_to_buy && n.pack_size) return `${Math.max(n.packs_to_buy, 1)} ${n.pack_label}(s) de ${fmtQty(Number(n.pack_size), n.unit)}`;
+  return fmtQty(short, n.unit);
+};
+
+/** Insumos que precisam ser comprados: falta pros pedidos ou estoque no mínimo. */
+export const emFalta = (needs: IngredientNeed[]) => needs.filter((n) => Number(n.shortage) > 0 || Number(n.qty_on_hand) <= Number(n.min_qty));
 
 export default function Compras() {
   const toast = useToast();
@@ -42,15 +52,9 @@ export default function Compras() {
   useEffect(() => { void load(); }, [load]);
 
   // automáticos: falta pra pedidos ou abaixo do mínimo, e sem item manual pendente pro mesmo insumo
-  const auto = useMemo(() => (needs ?? []).filter((n) => Number(n.shortage) > 0 || Number(n.qty_on_hand) <= Number(n.min_qty)), [needs]);
+  const auto = useMemo(() => emFalta(needs ?? []), [needs]);
   const pendingManual = items.filter((i) => !i.done);
   const doneItems = items.filter((i) => i.done);
-
-  const suggestion = (n: IngredientNeed) => {
-    const short = Math.max(Number(n.shortage), Number(n.pack_size ?? 0), 1);
-    if (n.packs_to_buy && n.pack_size) return `${Math.max(n.packs_to_buy, 1)} ${n.pack_label}(s) de ${fmtQty(Number(n.pack_size), n.unit)}`;
-    return fmtQty(short, n.unit);
-  };
 
   const add = async () => {
     if (!name.trim()) return;

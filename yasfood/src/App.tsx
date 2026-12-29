@@ -22,6 +22,7 @@ import Clientes from "@/pages/admin/Clientes";
 import Recompras from "@/pages/admin/Recompras";
 import Estoque from "@/pages/admin/Estoque";
 import Compras from "@/pages/admin/Compras";
+import Mercado from "@/pages/admin/Mercado";
 import Financeiro from "@/pages/admin/Financeiro";
 import Avaliacoes from "@/pages/admin/Avaliacoes";
 import Sugestoes from "@/pages/admin/Sugestoes";
@@ -56,6 +57,7 @@ export default function App() {
                 <Route path="clientes/recompras" element={<Recompras />} />
                 <Route path="estoque" element={<Estoque />} />
                 <Route path="compras" element={<Compras />} />
+                <Route path="mercado" element={<Mercado />} />
                 <Route path="financeiro" element={<Financeiro />} />
                 <Route path="avaliacoes" element={<Avaliacoes />} />
                 <Route path="sugestoes" element={<Sugestoes />} />
