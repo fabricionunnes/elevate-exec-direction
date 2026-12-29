@@ -124,7 +124,9 @@ Deno.serve(async (req) => {
     diagnostics.agente_cobranca_ativo = agenteCobra;
     diagnostics.ia_do_agente_fora_desde = agentCfg?.ia_fora_desde || null;
 
-    let rules = (allRules || []).filter((r: any) => !(agenteCobra && r.trigger_type === "after"));
+    // Regra marcada somente_negativacao (véspera do envio ao Serasa) sai mesmo com o agente ligado, e só
+    // para parcela com negativação ativa no Asaas.
+    let rules = (allRules || []).filter((r: any) => !(agenteCobra && r.trigger_type === "after" && !r.somente_negativacao));
     // so_atraso: chamada do agente na hora em que ele percebe a IA fora. Roda só as regras de atraso, sem
     // esperar o horário, uma por dia de atraso (a de horário mais cedo). O que já saiu hoje não repete.
     if (soAtraso) {
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
           { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
       const porDia = new Map<number, any>();
-      for (const r of rules.filter((x: any) => x.trigger_type === "after")) {
+      for (const r of rules.filter((x: any) => x.trigger_type === "after" && !x.somente_negativacao)) {
         const atual = porDia.get(r.days_offset);
         if (!atual || (r.send_hour ?? 8) < (atual.send_hour ?? 8)) porDia.set(r.days_offset, r);
       }
@@ -448,6 +450,7 @@ Deno.serve(async (req) => {
       const matchingInvoices = invoices.filter((inv: any) => inv.due_date === targetDate);
 
       for (const invoice of matchingInvoices) {
+        if (rule.somente_negativacao && !invoice.negativacao_ativa) continue;
         const key = `${rule.id}:${invoice.id}`;
 
         if (sentKeys.has(key)) {
