@@ -159,3 +159,27 @@ jobs:
                        'Content-Type': 'application/json'})
           print(urllib.request.urlopen(req, timeout=60).read().decode()[:200])
           PYEOF
+
+      # Deixa registrado no Nexus que o backup do dia foi feito. O vigia do meio-dia (rotina backup-vigia)
+      # avisa no WhatsApp quando esse registro nao existe: backup que nem rodou ou que parou no meio.
+      - name: Registrar backup feito
+        if: success()
+        continue-on-error: true
+        env:
+          DRIVE_ACCESS_URL: ${{ secrets.BACKUP_DRIVE_ACCESS_URL }}
+          SHARED_SECRET: ${{ secrets.BACKUP_SHARED_SECRET }}
+          ANON_KEY: ${{ secrets.BACKUP_ANON_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, json, urllib.request
+          arquivo = os.environ.get('FILE', '')
+          try: mb = round(os.path.getsize(arquivo) / 1024 / 1024, 1)
+          except Exception: mb = None
+          url = os.environ['DRIVE_ACCESS_URL'].replace('drive-access-token', 'backup-alerta')
+          req = urllib.request.Request(url, method='POST',
+              data=json.dumps({'ok': True, 'arquivo': arquivo, 'tamanho_mb': mb, 'run_url': os.environ['RUN_URL']}).encode(),
+              headers={'x-backup-secret': os.environ['SHARED_SECRET'], 'Authorization': 'Bearer ' + os.environ['ANON_KEY'],
+                       'Content-Type': 'application/json'})
+          print(urllib.request.urlopen(req, timeout=60).read().decode()[:200])
+          PYEOF
