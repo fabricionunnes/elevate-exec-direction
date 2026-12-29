@@ -125,7 +125,7 @@ const CRMMiniEventosPage = () => {
   const filtro = (
     <div className="flex items-center gap-2">
       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Evento</span>
-      <SearchableSelect value={slug || ""} onValueChange={escolher} options={opcoesEvento} placeholder="Escolha o evento" emptyMessage="Nenhum evento com esse nome" className="h-9 w-[300px] bg-white" />
+      <SearchableSelect value={slug || ""} onValueChange={escolher} options={opcoesEvento} placeholder="Escolha o evento" emptyMessage="Nenhum evento com esse nome" className="h-9 w-[300px] border-slate-300 bg-white text-[#082B48] hover:bg-slate-50 hover:text-[#082B48]" />
     </div>
   );
 
