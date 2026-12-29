@@ -985,7 +985,7 @@ Deno.serve(async (req) => {
       const mantidas: { id: string; motivo: string }[] = [];
       let removidasNoAsaas = 0;
       for (const f of futuras || []) {
-        const doLink = String(f.payment_link_url || "").match(/asaas\.com\/i\/([A-Za-z0-9]+)/);
+        const doLink = String(f.payment_link_url || "").match(/asaas\.com\/i\/([A-Za-z0-9_]+)/);
         const pagamento = f.pagarme_charge_id || (doLink ? `pay_${doLink[1]}` : null);
         if (!pagamento || !String(pagamento).startsWith("pay_") || !chaveAsaas) { apagar.push(f.id); continue; }
         try {
