@@ -285,7 +285,8 @@ Deno.serve(async (req) => {
         await waitForContainer(containerId, accessToken, false);
       }
     } else if (isVideo) {
-      console.log("Creating video container...");
+      const capa = typeof card.cover_url === "string" && /^https:\/\//i.test(card.cover_url.trim()) ? card.cover_url.trim() : null;
+      console.log(`Creating video container...${capa ? " (com capa)" : ""}`);
       const containerResponse = await fetch(`${GRAPH_API_BASE}/${igUserId}/media`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -293,6 +294,8 @@ Deno.serve(async (req) => {
           media_type: "REELS",
           video_url: card.creative_url,
           caption: caption,
+          // Capa (29/12/2026): só vai quando o cartão tem cover_url https. Sem ela, nada muda.
+          ...(capa ? { cover_url: capa } : {}),
           access_token: accessToken,
         }),
       });
