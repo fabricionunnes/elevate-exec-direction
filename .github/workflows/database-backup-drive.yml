@@ -23,6 +23,7 @@ jobs:
       RETENTION_DAYS: '30'
     steps:
       - name: Instalar cliente Postgres 17
+        id: instalar
         run: |
           curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg
           echo "deb https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
@@ -31,6 +32,7 @@ jobs:
           /usr/lib/postgresql/17/bin/pg_dump --version
 
       - name: pg_dump (schema public completo, formato custom comprimido)
+        id: dump
         env:
           DB_URL: ${{ secrets.NEXUS_BACKUP_DB_URL }}
         run: |
@@ -42,10 +44,11 @@ jobs:
             --schema=public \
             --no-owner \
             --no-privileges \
-            --file="$FILE"
+            --file="$FILE" 2> /tmp/pgdump_err.txt || { tail -c 400 /tmp/pgdump_err.txt > /tmp/motivo_backup.txt; cat /tmp/pgdump_err.txt; exit 1; }
           ls -lh "$FILE"
 
       - name: Enviar pro  Google Drive + retencao
+        id: drive
         env:
           DRIVE_ACCESS_URL: ${{ secrets.BACKUP_DRIVE_ACCESS_URL }}
           SHARED_SECRET: ${{ secrets.BACKUP_SHARED_SECRET }}
@@ -53,7 +56,18 @@ jobs:
           FOLDER_ID: ${{ secrets.BACKUP_DRIVE_FOLDER_ID }}
         run: |
           python3 - << 'PYEOF'
-          import os, json, urllib.request, urllib.parse, datetime
+          import os, json, urllib.request, urllib.parse, datetime, sys
+
+          # guarda o motivo da falha pro aviso no WhatsApp (passo final)
+          def _guarda_motivo(t, e, tb):
+              msg = f'{t.__name__}: {e}'
+              try:
+                  if hasattr(e, 'read'): msg += ' | ' + e.read().decode('utf-8', 'replace')[:300]
+              except Exception:
+                  pass
+              open('/tmp/motivo_backup.txt', 'w').write(msg)
+              sys.__excepthook__(t, e, tb)
+          sys.excepthook = _guarda_motivo
 
           # 1. access token do Drive via edge function (credenciais Google ficam no Supabase)
           req = urllib.request.Request(os.environ['DRIVE_ACCESS_URL'], method='POST', headers={
@@ -117,4 +131,31 @@ jobs:
               api(f"https://www.googleapis.com/drive/v3/files/{fo['id']}?supportsAllDrives=true", 'PATCH', {'trashed': True})
               print('Removido (retencao):', fo['name'])
           print(f'Retencao: {len(old.get("files", []))} arquivo(s) antigos removidos')
+          PYEOF
+
+      - name: Avisar no WhatsApp se falhou
+        if: failure()
+        env:
+          DRIVE_ACCESS_URL: ${{ secrets.BACKUP_DRIVE_ACCESS_URL }}
+          SHARED_SECRET: ${{ secrets.BACKUP_SHARED_SECRET }}
+          ANON_KEY: ${{ secrets.BACKUP_ANON_KEY }}
+          OUT_INSTALAR: ${{ steps.instalar.outcome }}
+          OUT_DUMP: ${{ steps.dump.outcome }}
+          OUT_DRIVE: ${{ steps.drive.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, json, urllib.request
+          if os.environ.get('OUT_INSTALAR') == 'failure': etapa = 'instalacao do cliente Postgres'
+          elif os.environ.get('OUT_DUMP') == 'failure': etapa = 'copia do banco (pg_dump)'
+          elif os.environ.get('OUT_DRIVE') == 'failure': etapa = 'envio pro Google Drive'
+          else: etapa = 'nao identificada'
+          try: motivo = open('/tmp/motivo_backup.txt').read().strip()
+          except Exception: motivo = 'sem detalhe (ver a execucao)'
+          url = os.environ['DRIVE_ACCESS_URL'].replace('drive-access-token', 'backup-alerta')
+          req = urllib.request.Request(url, method='POST',
+              data=json.dumps({'etapa': etapa, 'motivo': motivo, 'run_url': os.environ['RUN_URL']}).encode(),
+              headers={'x-backup-secret': os.environ['SHARED_SECRET'], 'Authorization': 'Bearer ' + os.environ['ANON_KEY'],
+                       'Content-Type': 'application/json'})
+          print(urllib.request.urlopen(req, timeout=60).read().decode()[:200])
           PYEOF
