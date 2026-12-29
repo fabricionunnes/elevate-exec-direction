@@ -87,8 +87,10 @@ export default function Financeiro() {
 
   const save = async () => {
     if (!novo?.amount) return toast("Informe o valor.", "err");
+    const dia = novo.occurred_on ?? todayISO();
+    if (!/^20\d\d-\d\d-\d\d$/.test(dia)) return toast("Confira a data: o ano precisa ter 4 dígitos (ex.: 2026).", "err");
     setBusy(true);
-    const { error } = await supabase.from("transactions").insert({ type: novo.type ?? "despesa", category: novo.category ?? "Outros", amount: Number(novo.amount), occurred_on: novo.occurred_on ?? todayISO(), description: novo.description ?? "", payment_method: novo.payment_method ?? null });
+    const { error } = await supabase.from("transactions").insert({ type: novo.type ?? "despesa", category: novo.category ?? "Outros", amount: Number(novo.amount), occurred_on: dia, description: novo.description ?? "", payment_method: novo.payment_method ?? null });
     setBusy(false);
     if (error) return toast(friendlyError(error), "err");
     setNovo(null);
@@ -185,7 +187,7 @@ export default function Financeiro() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Input label="Valor (R$)" type="number" step="0.01" value={novo.amount ?? ""} onChange={(e) => setNovo({ ...novo, amount: Number(e.target.value) })} autoFocus />
-              <Input label="Data" type="date" value={novo.occurred_on} onChange={(e) => setNovo({ ...novo, occurred_on: e.target.value })} />
+              <Input label="Data" type="date" min="2020-01-01" max="2099-12-31" value={novo.occurred_on} onChange={(e) => setNovo({ ...novo, occurred_on: e.target.value })} />
             </div>
             <Input label="Descrição" value={novo.description ?? ""} onChange={(e) => setNovo({ ...novo, description: e.target.value })} placeholder="Ex.: 5kg farinha + 30 ovos" />
             <Select label="Forma de pagamento" value={novo.payment_method ?? ""} onChange={(e) => setNovo({ ...novo, payment_method: e.target.value || null })}><option value="">—</option><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option></Select>

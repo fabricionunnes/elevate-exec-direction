@@ -1,4 +1,4 @@
-import { format, parseISO, isToday, isTomorrow, differenceInCalendarDays } from "date-fns";
+import { format, parseISO, isToday, isTomorrow, differenceInCalendarDays, isValid } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { OrderStatus, PaymentMethod } from "./types";
 
@@ -21,7 +21,8 @@ export function waNumber(p: string) {
   return d.startsWith("55") && d.length >= 12 ? d : `55${d}`;
 }
 
-export const dateBR = (iso: string) => format(parseISO(iso), "dd/MM/yyyy", { locale: ptBR });
+/** dd/MM/aaaa; se a data vier inválida (ex.: ano digitado errado), mostra o texto cru em vez de quebrar a tela. */
+export const dateBR = (iso: string) => { const d = parseISO(iso ?? ""); return isValid(d) ? format(d, "dd/MM/yyyy", { locale: ptBR }) : String(iso ?? ""); };
 export const dateTimeBR = (iso: string) => format(parseISO(iso), "dd/MM 'às' HH:mm", { locale: ptBR });
 export const weekdayBR = (iso: string) => format(parseISO(iso), "EEEE", { locale: ptBR });
 export const dayLabel = (iso: string) => {
