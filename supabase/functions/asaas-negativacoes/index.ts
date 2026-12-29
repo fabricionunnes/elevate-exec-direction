@@ -83,7 +83,7 @@ async function asaasPost(path: string, apiKey: string, form?: FormData): Promise
 const erroAsaas = (d: any) => String(d?.errors?.[0]?.description || (typeof d === "string" ? d : JSON.stringify(d)) || "").slice(0, 240);
 const pagamentoDaParcela = (inv: any): string | null => {
   if (String(inv.pagarme_charge_id || "").startsWith("pay_")) return inv.pagarme_charge_id;
-  const m = String(inv.payment_link_url || "").match(/asaas\.com\/i\/([A-Za-z0-9]+)/);
+  const m = String(inv.payment_link_url || "").match(/asaas\.com\/i\/([A-Za-z0-9_]+)/);
   return m ? `pay_${m[1]}` : null;
 };
 async function todasNegativacoes(apiKey: string): Promise<any[]> {
@@ -263,7 +263,7 @@ Deno.serve(async (req) => {
 
     if (body?.action === "simular") {
       const pid = String(body.payment || "");
-      if (!/^pay_[A-Za-z0-9]+$/.test(pid)) return json({ ok: false, error: "payment inválido" }, 400);
+      if (!/^pay_[A-Za-z0-9_]+$/.test(pid)) return json({ ok: false, error: "payment inválido" }, 400);
       const sim = await asaasPost(`/paymentDunnings/simulate?payment=${pid}`, ASAAS_API_KEY);
       return json({ ok: sim.ok, status: sim.status, simulacao: sim.d });
     }
