@@ -290,6 +290,22 @@ Deno.serve(async (req) => {
 
     if (invError) throw invError;
 
+    // Parcelas com negativação ligada no Asaas (rotina asaas-negativacoes): a mensagem da véspera avisa.
+    if (invoices?.length) {
+      try {
+        const idsInv = invoices.map((i: any) => i.id);
+        const comNegativacao = new Set<string>();
+        for (let i = 0; i < idsInv.length; i += 100) {
+          const { data: neg } = await supabase.from("asaas_negativacao_auto").select("invoice_id")
+            .eq("status", "ativada").in("invoice_id", idsInv.slice(i, i + 100));
+          for (const n of neg || []) comNegativacao.add((n as any).invoice_id);
+        }
+        for (const i of invoices as any[]) i.negativacao_ativa = comNegativacao.has(i.id);
+      } catch (e) {
+        console.error("[billing-notifications] negativação:", e);
+      }
+    }
+
     diagnostics.invoices_found = invoices?.length ?? 0;
 
     if (!invoices || invoices.length === 0) {
@@ -682,6 +698,11 @@ function buildMessage(rule: any, invoice: any, company: any, today: Date): strin
   msg = msg.replace(/\{\{desconto\}\}/g, formatBRL(discountAmount));
   msg = msg.replace(/\{\{total_com_desconto\}\}/g, formatBRL(totalWithDiscount));
   msg = msg.replace(/\{\{parcela\}\}/g, parcela);
+  // 29/12/2026: parcela com negativação ligada no Asaas vai ao Serasa no 5º dia de atraso. A regra do
+  // dia anterior leva {{aviso_negativacao}}; em parcela sem negativação a linha some.
+  msg = invoice.negativacao_ativa
+    ? msg.replace(/\{\{aviso_negativacao\}\}/g, "Aviso importante: amanhã esta parcela será enviada ao Serasa e o CPF/CNPJ fica negativado. Pagando hoje, isso não acontece.")
+    : msg.replace(/[ \t]*\{\{aviso_negativacao\}\}[ \t]*\n?\n?/g, "");
 
   return msg;
 }
