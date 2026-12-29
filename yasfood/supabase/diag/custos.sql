@@ -54,5 +54,17 @@ select json_build_object(
                  from (select o.scheduled_date, count(*) as n, sum(o.total) as t
                        from yasfood.orders o
                        where o.status <> 'cancelado' and o.scheduled_date >= current_date - 150
-                       group by 1) x)
+                       group by 1) x),
+  -- financeiro "todo o período": só contagens e campos vazios (tela some ao filtrar)
+  'fin_tudo', json_build_object(
+     'tx', (select json_build_object('n', count(*), 'min', min(occurred_on), 'max', max(occurred_on),
+              'tipos', (select json_agg(distinct type) from yasfood.transactions),
+              'sem_cat', count(*) filter (where category is null), 'sem_valor', count(*) filter (where amount is null)) from yasfood.transactions),
+     'itens', (select json_build_object('n', count(*), 'min', min(scheduled_date), 'max', max(scheduled_date),
+              'sem_nome', count(*) filter (where product_name is null), 'sem_qtd', count(*) filter (where qty is null),
+              'sem_total', count(*) filter (where line_total is null), 'sem_custo', count(*) filter (where total_cost is null),
+              'sem_dia', count(*) filter (where scheduled_date is null)) from yasfood.order_item_costs where status <> 'cancelado'),
+     'pedidos', (select json_build_object('n', count(*), 'sem_total', count(*) filter (where total is null),
+              'sem_dia', count(*) filter (where scheduled_date is null), 'pag', (select json_agg(distinct payment_status) from yasfood.orders))
+              from yasfood.orders where status <> 'cancelado'))
 ) as diag;
