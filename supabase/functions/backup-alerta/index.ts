@@ -1,11 +1,16 @@
 // backup-alerta — avisa o Fabrício no WhatsApp quando o backup diário do Nexus falha (29/12/2026).
 // Chamado pelo workflow .github/workflows/database-backup-drive.yml no passo "if: failure()".
-// Protegido pelo mesmo segredo do drive-access-token (x-backup-secret). Envia pela instância
-// Fabrício Nunnes (2bd0ee05) para o número pessoal dele.
+// Protegido pelo mesmo segredo do drive-access-token (x-backup-secret). Envia para o número pessoal
+// dele pela primeira instância conectada da lista: Fabrício Nunnes, Financeiro UNV, Marcelo Almeida
+// (em 29/12 a Fabrício Nunnes estava desconectada; o pessoal não serve, cai na conversa "Você").
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SHARED_SECRET = Deno.env.get("BACKUP_SHARED_SECRET")!;
-const INSTANCIA_ID = "2bd0ee05-accb-4d85-b3a4-f48047ef54f5";
+const INSTANCIAS = [
+  "2bd0ee05-accb-4d85-b3a4-f48047ef54f5", // Fabrício Nunnes
+  "b9973889-9bb1-4e51-8766-64c268f5f5f0", // Financeiro UNV
+  "a56216ef-5b93-4ed0-8faa-d60638ac8bc9", // Marcelo Almeida
+];
 const DESTINO = "5531989840003";
 
 function explicar(etapa: string, motivo: string): string {
@@ -40,20 +45,33 @@ Deno.serve(async (req) => {
       `Detalhe técnico: ${motivo}` +
       (runUrl ? `\n\nExecução: ${runUrl}` : "");
 
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/whatsapp_instances?id=eq.${INSTANCIA_ID}&select=instance_name,api_url,api_key`, {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/whatsapp_instances?id=in.(${INSTANCIAS.join(",")})&select=id,display_name,instance_name,api_url,api_key`, {
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
     });
-    const inst = (await r.json())?.[0];
-    if (!inst?.api_url) throw new Error("instância Fabrício Nunnes não encontrada");
-
-    const envio = await fetch(`${String(inst.api_url).replace(/\/$/, "")}/message/sendText/${inst.instance_name}`, {
-      method: "POST",
-      headers: { apikey: inst.api_key, "Content-Type": "application/json" },
-      body: JSON.stringify({ number: DESTINO, text: texto }),
-    });
-    const corpo = await envio.text();
-    if (!envio.ok) throw new Error(`envio falhou (${envio.status}): ${corpo.slice(0, 200)}`);
-    return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } });
+    const lista: any[] = await r.json();
+    const falhas: string[] = [];
+    for (const id of INSTANCIAS) {
+      const inst = lista.find((x) => x.id === id);
+      if (!inst?.api_url) continue;
+      const base = String(inst.api_url).replace(/\/$/, "");
+      try {
+        const est = await fetch(`${base}/instance/connectionState/${inst.instance_name}`, { headers: { apikey: inst.api_key } });
+        const estado = (await est.json().catch(() => ({})))?.instance?.state;
+        if (estado !== "open") { falhas.push(`${inst.display_name}: ${estado ?? "sem estado"}`); continue; }
+        const envio = await fetch(`${base}/message/sendText/${inst.instance_name}`, {
+          method: "POST",
+          headers: { apikey: inst.api_key, "Content-Type": "application/json" },
+          body: JSON.stringify({ number: DESTINO, text: texto }),
+        });
+        if (envio.ok) {
+          return new Response(JSON.stringify({ ok: true, por: inst.display_name }), { headers: { "Content-Type": "application/json" } });
+        }
+        falhas.push(`${inst.display_name}: envio ${envio.status}`);
+      } catch (e) {
+        falhas.push(`${inst.display_name}: ${String(e).slice(0, 80)}`);
+      }
+    }
+    throw new Error(`nenhum número conseguiu enviar (${falhas.join("; ")})`);
   } catch (e) {
     return new Response(JSON.stringify({ error: String(e) }), { status: 500 });
   }
