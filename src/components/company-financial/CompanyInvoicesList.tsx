@@ -129,6 +129,9 @@ export function CompanyInvoicesList({ companyId }: Props) {
   const alternarNegativacao = async (inv: Invoice) => {
     const ligada = negativacao[inv.id]?.status === "ativada";
     if (ligada && !window.confirm("Desligar a negativação desta parcela? Se ela já foi enviada ao Serasa, o envio é cancelado.")) return;
+    // Parcela já vencida: o Asaas envia ao Serasa assim que ela completa 5 dias de atraso, o que pode ser na hora.
+    if (!ligada && inv.due_date < format(new Date(), "yyyy-MM-dd") &&
+      !window.confirm("Esta parcela já está vencida. Ligando agora, ela vai ao Serasa quando completar 5 dias de atraso, o que pode ser hoje mesmo, e a taxa é cobrada nesse envio. Continuar?")) return;
     setNegLoadingId(inv.id);
     try {
       const { data, error } = await supabase.functions.invoke("asaas-negativacoes", {
