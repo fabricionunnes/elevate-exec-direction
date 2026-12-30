@@ -1197,9 +1197,9 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
         <Metric tone={TONE.amber} label="Ligações (via discador)" value={callStats.discador} />
         <Metric tone={TONE.amber} label="Realizadas (via discador)" value={dialerOutcomes.realized} color="#34d399" />
         <Metric tone={TONE.amber} label="Agendadas (via discador)" value={dialerOutcomes.scheduled} color={TONE.blue} />
-        <Metric tone={TONE.amber} label="CAC" value={dialerOutcomes.sales > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.sales) : "—"} color="#f87171" />
-        <Metric tone={TONE.amber} label="Custo / Reunião Realizada" value={dialerOutcomes.realized > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.realized) : "—"} />
-        <Metric tone={TONE.amber} label="Custo / Reunião Agendada" value={dialerOutcomes.scheduled > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.scheduled) : "—"} />
+        <Metric tone={TONE.amber} label="CAC (via discador)" value={dialerOutcomes.sales > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.sales) : "—"} color="#f87171" />
+        <Metric tone={TONE.amber} label="Custo / realizada (via discador)" value={dialerOutcomes.realized > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.realized) : "—"} />
+        <Metric tone={TONE.amber} label="Custo / agendada (via discador)" value={dialerOutcomes.scheduled > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.scheduled) : "—"} />
       </Section>
 
     </>
@@ -1704,7 +1704,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
   const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v || 0);
   const heroEscala = Math.max(metrics.hiperMeta, metrics.superMeta, metrics.metaReceita, metrics.receita, 1);
   const heroMarcos = [
-    { label: "Meta", valor: metrics.metaReceita, pct: metaPercent, falta: metrics.faltaReceita },
+    { label: "Meta do mês", valor: metrics.metaReceita, pct: metaPercent, falta: metrics.faltaReceita },
     { label: "Super meta", valor: metrics.superMeta, pct: superPercent, falta: metrics.faltaSuper },
     { label: "Hiper meta", valor: metrics.hiperMeta, pct: hiperPercent, falta: metrics.faltaHiper },
   ].filter((m) => m.valor > 0);
@@ -1748,7 +1748,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
             </div>
             <div className="rounded-xl bg-white/10 p-4 min-w-0">
               <p className="text-[10px] uppercase tracking-wide text-white/60">Vender por dia</p>
-              <p className="text-2xl font-semibold tabular-nums mt-1">{reais(dailyGoal.dailyTarget)}</p>
+              <p className="text-2xl font-semibold tabular-nums mt-1">{metrics.metaReceita > 0 && dailyGoal.remaining <= 0 ? "Meta batida" : reais(dailyGoal.dailyTarget)}</p>
               <p className="text-[11px] text-white/75">{dailyGoal.businessDaysLeft} dia{dailyGoal.businessDaysLeft !== 1 ? "s" : ""} úte{dailyGoal.businessDaysLeft !== 1 ? "is" : "il"} restante{dailyGoal.businessDaysLeft !== 1 ? "s" : ""} no mês</p>
             </div>
           </div>
