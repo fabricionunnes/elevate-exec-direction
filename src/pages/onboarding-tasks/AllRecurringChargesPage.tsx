@@ -830,6 +830,9 @@ export default function AllRecurringChargesPage() {
       if (selectedStatuses.length > 0) {
         const effectiveStatus = isEffectivelyOverdue(inv.status, inv.due_date) ? "overdue" : inv.status;
         if (!selectedStatuses.includes(effectiveStatus)) return false;
+      } else if (inv.status === "cancelled") {
+        // Cancelada só aparece quando o filtro de status pede "Cancelado" (Fabrício, 30/12/2026).
+        return false;
       }
       if (dateFrom) { if (inv.due_date < format(dateFrom, "yyyy-MM-dd")) return false; }
       if (dateTo) { if (inv.due_date > format(dateTo, "yyyy-MM-dd")) return false; }
@@ -877,6 +880,8 @@ export default function AllRecurringChargesPage() {
       if (selectedStatuses.length > 0) {
         const effectiveStatus = isOverdue ? "overdue" : p.status;
         if (!selectedStatuses.includes(effectiveStatus)) return false;
+      } else if (p.status === "cancelled") {
+        return false;
       }
       if (payableDateFrom && p.due_date) { if (p.due_date < format(payableDateFrom, "yyyy-MM-dd")) return false; }
       if (payableDateTo && p.due_date) { if (p.due_date > format(payableDateTo, "yyyy-MM-dd")) return false; }
