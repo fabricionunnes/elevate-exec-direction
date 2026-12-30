@@ -2,8 +2,6 @@ import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { SalesIndicatorsTab } from "@/components/crm/indicators/SalesIndicatorsTab";
-import { PreSalesIndicatorsTab } from "@/components/crm/indicators/PreSalesIndicatorsTab";
 import { FunnelsOverviewTab } from "@/components/crm/indicators/FunnelsOverviewTab";
 import { CRMTrafficTab } from "@/components/crm/traffic/CRMTrafficTab";
 import { LeadRevenueTab } from "@/components/crm/indicators/LeadRevenueTab";
@@ -20,7 +18,8 @@ export const CRMIndicatorsPage = () => {
   const { staffRole, staffId } = useOutletContext<{ staffRole: string; isAdmin: boolean; staffId: string | null }>();
   const isMaster = staffRole === "master";
   const isAdmin = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
-  // Closer: só a aba Comercial. SDR/pré-vendas: só a aba Pré vendas. Gestão: tudo.
+  // Comercial e Pré vendas deixaram de ser abas (Fabrício, 30/12/2026): os blocos das duas moram
+  // na Visão geral. Closer não vê os de pré-vendas; SDR não vê os de vendas. Gestão: tudo.
   const isCloserUser = staffRole === "closer";
   const isSdrUser = staffRole === "sdr" || staffRole === "social_setter" || staffRole === "bdr";
   const showSales = !isSdrUser;      // comercial: todos menos SDR
@@ -87,22 +86,6 @@ export const CRMIndicatorsPage = () => {
             >
               <LayoutDashboard className="h-3.5 w-3.5" /> Visão geral
             </TabsTrigger>
-            {showSales && (
-              <TabsTrigger
-                value="sales"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6"
-              >
-                Comercial
-              </TabsTrigger>
-            )}
-            {showPresales && (
-              <TabsTrigger
-                value="presales"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6"
-              >
-                Pré vendas
-              </TabsTrigger>
-            )}
             <TabsTrigger
               value="negocios"
               className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
@@ -171,22 +154,14 @@ export const CRMIndicatorsPage = () => {
 
         <div className="flex-1 overflow-auto">
           <TabsContent value="visao" className="m-0 h-full">
-            <VisaoGeralTab staffId={staffId} lockedStaffId={lockedStaffId} onNavigate={(tab) => {
-              // só abre abas que o papel do usuário enxerga
-              const ok = tab === "sales" ? showSales : tab === "presales" ? showPresales : ["funnels", "traffic", "leadrevenue", "formularios", "percurso"].includes(tab) ? isAdmin : true;
-              setActiveTab(ok ? tab : "negocios");
-            }} />
+            <VisaoGeralTab staffId={staffId} lockedStaffId={lockedStaffId} staffRole={staffRole}
+              mostrarComercial={showSales} mostrarPreVendas={showPresales}
+              onNavigate={(tab) => {
+                // só abre abas que o papel do usuário enxerga (vendas e pré-vendas a Visão geral resolve sozinha)
+                const ok = ["funnels", "traffic", "leadrevenue", "formularios", "percurso"].includes(tab) ? isAdmin : true;
+                setActiveTab(ok ? tab : "negocios");
+              }} />
           </TabsContent>
-          {showSales && (
-            <TabsContent value="sales" className="m-0 h-full">
-              <SalesIndicatorsTab staffId={staffId} staffRole={staffRole} />
-            </TabsContent>
-          )}
-          {showPresales && (
-            <TabsContent value="presales" className="m-0 h-full">
-              <PreSalesIndicatorsTab staffId={staffId} staffRole={staffRole} />
-            </TabsContent>
-          )}
           <TabsContent value="negocios" className="m-0 h-full">
             <NegociosDashboardTab staffId={staffId} lockedStaffId={lockedStaffId} />
           </TabsContent>
