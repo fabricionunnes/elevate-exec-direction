@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -62,9 +62,32 @@ interface SaleBySDR {
   closer: string;
 }
 
+/** Blocos da antiga aba Pré vendas, na ordem em que apareciam. A Visão geral distribui cada um. */
+export const CHAVES_PREVENDAS = ["destaques", "detalhamento", "funil3d", "atividades", "metasProjecao", "abordagem", "tabelaSdrs", "graficos", "agendadasRealizadas", "vendasGeradas", "tabelaVendas"] as const;
+export type ChavePreVendas = (typeof CHAVES_PREVENDAS)[number];
+export type SecoesPreVendas = Record<ChavePreVendas, ReactNode> & {
+  carregando: boolean;
+  /** filtros que só valem pros blocos de pré-vendas (SDRs e funis, seleção múltipla) */
+  filtros: ReactNode;
+  importar: ReactNode;
+  estrategia: ReactNode;
+};
+const PREVENDAS_CARREGANDO = {
+  ...(Object.fromEntries(CHAVES_PREVENDAS.map((k) => [k, null])) as Record<ChavePreVendas, ReactNode>),
+  carregando: true, filtros: null, importar: null, estrategia: null,
+} as SecoesPreVendas;
+
 interface PreSalesIndicatorsTabProps {
   staffId?: string | null;
   staffRole?: string | null;
+  /** Período mandado pela Visão geral: quando vem, o filtro de data daqui some. */
+  periodoExterno?: { start: Date; end: Date } | null;
+  /** Pessoa escolhida no filtro de equipe da Visão geral. */
+  sdrExterno?: string | null;
+  /** Funil escolhido no filtro da Visão geral. */
+  funilExterno?: string | null;
+  /** Com children, o componente não desenha a própria tela: entrega os blocos pra quem chamou. */
+  children?: (secoes: SecoesPreVendas) => ReactNode;
 }
 
 // Filtro com seleção múltipla (vazio = todos) + busca por nome.
@@ -121,23 +144,33 @@ const MultiFilter = ({ label, options, selected, onChange }: { label: string; op
   );
 };
 
-export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicatorsTabProps = {}) => {
+export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrExterno, funilExterno, children }: PreSalesIndicatorsTabProps = {}) => {
   const isSDRUser = staffRole === "sdr" || staffRole === "social_setter" || staffRole === "bdr";
   const isAdmin = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const [loading, setLoading] = useState(true);
   const [sdrs, setSDRs] = useState<SDRMetrics[]>([]);
   const [salesBySDR, setSalesBySDR] = useState<SaleBySDR[]>([]);
   // filtros multi-seleção: array vazio = todos
-  const [selectedSDRs, setSelectedSDRs] = useState<string[]>(isSDRUser && staffId ? [staffId] : []);
-  const [selectedPipelines, setSelectedPipelines] = useState<string[]>([]);
+  const [selectedSDRsLocal, setSelectedSDRs] = useState<string[]>(isSDRUser && staffId ? [staffId] : []);
+  const [selectedPipelinesLocal, setSelectedPipelines] = useState<string[]>([]);
+  // SDR travado no próprio usuário continua travado; fora isso, o filtro da Visão geral manda
+  const selectedSDRs = useMemo(() => (!isSDRUser && sdrExterno ? [sdrExterno] : selectedSDRsLocal), [isSDRUser, sdrExterno, selectedSDRsLocal]);
+  const selectedPipelines = useMemo(() => (funilExterno ? [funilExterno] : selectedPipelinesLocal), [funilExterno, selectedPipelinesLocal]);
   const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [leadListType, setLeadListType] = useState<"scheduled" | "realized" | "no_show" | "sem_desfecho" | null>(null);
   const [markingKey, setMarkingKey] = useState<string | null>(null);
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+  const [dateRangeLocal, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date()),
   });
+  // Período da Visão geral: guardado por milissegundo pra não recarregar em laço.
+  const extIni = periodoExterno ? periodoExterno.start.getTime() : null;
+  const extFim = periodoExterno ? periodoExterno.end.getTime() : null;
+  const dateRange = useMemo<DateRange | undefined>(
+    () => (extIni != null && extFim != null ? { from: new Date(extIni), to: new Date(extFim) } : dateRangeLocal),
+    [extIni, extFim, dateRangeLocal],
+  );
   const [dateOpen, setDateOpen] = useState(false);
 
   // Main metrics
@@ -699,6 +732,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
     return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: decimals }).format(value);
   };
 
+  if (loading && children) return <>{children(PREVENDAS_CARREGANDO)}{null}</>;
   if (loading) {
     return (
       <div className="p-4 md:p-6 space-y-6">
@@ -892,9 +926,8 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
     </div>
   );
 
-  return (
-    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
-      <style>{VG_CSS}</style>
+  const cabecalho = (
+    <>
       <div>
         <h2 className="text-lg font-bold" style={{ color: VG_NAVY }}>Pré vendas</h2>
         <p className="text-xs text-muted-foreground">Leads, agendamentos, reuniões e desempenho dos SDRs no período.</p>
@@ -938,7 +971,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
           )}
         </div>
       </div>
+    </>
+  );
 
+  const sec_destaques = (
+    <>
       {/* ── Destaques (azul) ── */}
       <Section tone={TONE.blue} label="Destaques" cols="grid-cols-2 sm:grid-cols-5">
         <Metric tone={TONE.blue} label="Leads" value={leadsCount} color="#a78bfa" big />
@@ -948,12 +985,22 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         <Metric tone={TONE.blue} label="No Show" value={`${visibleMetrics.noShowPercent.toFixed(0)}%`} color={visibleMetrics.noShowPercent > 30 ? "#f87171" : undefined} big />
       </Section>
 
+    </>
+  );
+
+  const sec_detalhamento = (
+    <>
       {/* ── Detalhamento de Reuniões ── */}
       <div className="space-y-2.5">
         <h3 className="text-sm font-semibold">Detalhamento das reuniões</h3>
         <MeetingDetailCards events={selectedSDRs.length ? meetingEventDetails.filter(e => e.attributed_sdr_id && selectedSDRs.includes(e.attributed_sdr_id)) : meetingEventDetails} />
       </div>
 
+    </>
+  );
+
+  const sec_funil3d = (
+    <>
       {/* ── Funil de Conversão 3D: Leads → Agendamentos → Realizadas → Vendas ── */}
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="flex items-center gap-2 text-sm font-semibold mb-2" style={{ color: VG_NAVY }}>
@@ -1017,6 +1064,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         <p className="text-[11px] text-muted-foreground mt-1">Leads dos funis de entrada real no período · conversão etapa a etapa até a venda.</p>
       </div>
 
+    </>
+  );
+
+  const sec_atividades = (
+    <>
       {/* ── Atividades (âmbar) ── */}
       <Section tone={TONE.amber} label="Atividades" cols="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
         <Metric tone={TONE.amber} label="Agendamentos" value={visibleMetrics.agendamentos} color={TONE.amber} onClick={leadsForType("scheduled").length > 0 ? () => setLeadListType("scheduled") : undefined} />
@@ -1029,6 +1081,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         <Metric tone={TONE.amber} label="% da Meta" value={`${visibleMetrics.metaPercent.toFixed(1)}%`} color={visibleMetrics.metaPercent >= 100 ? "#34d399" : "#fbbf24"} />
       </Section>
 
+    </>
+  );
+
+  const sec_metasProjecao = (
+    <>
       {/* ── Metas & Projeção (verde) ── */}
       <Section tone={TONE.green} label="Metas & Projeção" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         <Metric tone={TONE.green} label="Meta Agend." value={visibleMetrics.metaAgendamentos > 0 ? visibleMetrics.metaAgendamentos : "—"} />
@@ -1039,6 +1096,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         <Metric tone={TONE.green} label="% Projetado" value={visibleMetrics.metaReunioes > 0 ? `${visibleMetrics.projecaoPercent.toFixed(0)}%` : "—"} color={visibleMetrics.projecaoPercent >= 100 ? "#34d399" : "#fbbf24"} />
       </Section>
 
+    </>
+  );
+
+  const sec_abordagem = (
+    <>
       {/* ── Funil de Abordagem (roxo) ── */}
       <Section tone={TONE.violet} label="Funil de Abordagem" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         <Metric tone={TONE.violet} label="Abordagens" value={formatNumber(approachMetrics.abordagens)} color={TONE.violet} />
@@ -1049,6 +1111,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         <Metric tone={TONE.violet} label="Diária Reuniões" value={approachMetrics.diariaReunioes.toFixed(1)} />
       </Section>
 
+    </>
+  );
+
+  const sec_tabelaSdrs = (
+    <>
       {/* ── Tabela SDRs ── */}
       <GlowCard glowColor="shadow-violet-500/10">
         <div className="p-5 pb-0">
@@ -1113,6 +1180,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const sec_graficos = (
+    <>
       {/* ── Gráficos ── */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Reuniões por Dia */}
@@ -1165,6 +1237,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         </GlowCard>
       </div>
 
+    </>
+  );
+
+  const sec_agendadasRealizadas = (
+    <>
       {/* Agendadas vs Realizadas */}
       <GlowCard glowColor="shadow-sky-500/10">
         <div className="p-5">
@@ -1191,6 +1268,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const sec_vendasGeradas = (
+    <>
       {/* ── Vendas Geradas (verde) ── */}
       <div className="space-y-2.5">
         <Section tone={TONE.green} label="Vendas Geradas" cols="grid-cols-3">
@@ -1200,6 +1282,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         </Section>
       </div>
 
+    </>
+  );
+
+  const sec_tabelaVendas = (
+    <>
       {/* ── Tabela de Vendas ── */}
       <GlowCard glowColor="shadow-amber-500/10">
         <div className="p-5 pb-0">
@@ -1249,6 +1336,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const dialogos = (
+    <>
       <ImportPreSalesDialog
         open={importDialogOpen}
         onOpenChange={setImportDialogOpen}
@@ -1320,6 +1412,33 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole }: PreSalesIndicators
           )}
         </DialogContent>
       </Dialog>
+    </>
+  );
+
+  const secoes: SecoesPreVendas = {
+    carregando: false, destaques: sec_destaques, detalhamento: sec_detalhamento, funil3d: sec_funil3d, atividades: sec_atividades, metasProjecao: sec_metasProjecao, abordagem: sec_abordagem, tabelaSdrs: sec_tabelaSdrs, graficos: sec_graficos, agendadasRealizadas: sec_agendadasRealizadas, vendasGeradas: sec_vendasGeradas, tabelaVendas: sec_tabelaVendas,
+    filtros: (
+      <>
+        {!isSDRUser && !sdrExterno && <MultiFilter label="Todos os SDRs" options={sdrs} selected={selectedSDRs} onChange={setSelectedSDRs} />}
+        {!funilExterno && <MultiFilter label="Todos os Funis" options={pipelines} selected={selectedPipelines} onChange={setSelectedPipelines} />}
+      </>
+    ),
+    importar: (
+      <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(true)} className="h-9 text-xs gap-1.5">
+        <Upload className="h-3.5 w-3.5" /> Importar pré-vendas
+      </Button>
+    ),
+    estrategia: <CRMGoalStrategyDialog />,
+  };
+  // Dentro da Visão geral (30/12/2026): quem monta a tela é ela; aqui só saem os blocos.
+  if (children) return <>{children(secoes)}{dialogos}</>;
+
+  return (
+    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
+      <style>{VG_CSS}</style>
+      {cabecalho}
+      {CHAVES_PREVENDAS.map((k) => <Fragment key={k}>{secoes[k]}</Fragment>)}
+      {dialogos}
     </div>
   );
 };
