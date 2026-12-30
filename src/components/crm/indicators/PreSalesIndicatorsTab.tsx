@@ -62,8 +62,8 @@ interface SaleBySDR {
   closer: string;
 }
 
-/** Blocos da antiga aba Pré vendas, na ordem em que apareciam. A Visão geral distribui cada um. */
-export const CHAVES_PREVENDAS = ["destaques", "detalhamento", "funil3d", "atividades", "metasProjecao", "abordagem", "tabelaSdrs", "graficos", "agendadasRealizadas", "vendasGeradas", "tabelaVendas"] as const;
+/** Blocos de pré-vendas que a Visão geral distribui. Um número aparece num bloco só. */
+export const CHAVES_PREVENDAS = ["resumoPre", "metasProjecao", "abordagem", "detalhamento", "funil3d", "tabelaSdrs", "graficos", "agendadasRealizadas", "vendasGeradas", "tabelaVendas"] as const;
 export type ChavePreVendas = (typeof CHAVES_PREVENDAS)[number];
 export type SecoesPreVendas = Record<ChavePreVendas, ReactNode> & {
   carregando: boolean;
@@ -86,6 +86,8 @@ interface PreSalesIndicatorsTabProps {
   sdrExterno?: string | null;
   /** Funil escolhido no filtro da Visão geral. */
   funilExterno?: string | null;
+  /** Leads do período por SDR (id do staff), calculados pela Visão geral. */
+  leadsPorSdr?: Record<string, number> | null;
   /** Com children, o componente não desenha a própria tela: entrega os blocos pra quem chamou. */
   children?: (secoes: SecoesPreVendas) => ReactNode;
 }
@@ -144,7 +146,7 @@ const MultiFilter = ({ label, options, selected, onChange }: { label: string; op
   );
 };
 
-export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrExterno, funilExterno, children }: PreSalesIndicatorsTabProps = {}) => {
+export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrExterno, funilExterno, leadsPorSdr, children }: PreSalesIndicatorsTabProps = {}) => {
   const isSDRUser = staffRole === "sdr" || staffRole === "social_setter" || staffRole === "bdr";
   const isAdmin = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const [loading, setLoading] = useState(true);
@@ -974,27 +976,18 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
     </>
   );
 
-  const sec_destaques = (
-    <>
-      {/* ── Destaques (azul) ── */}
-      <Section tone={TONE.blue} label="Destaques" cols="grid-cols-2 sm:grid-cols-5">
-        <Metric tone={TONE.blue} label="Leads" value={leadsCount} color="#a78bfa" big />
-        <Metric tone={TONE.blue} label="Agendamentos" value={visibleMetrics.agendamentos} color="#fbbf24" big />
-        <Metric tone={TONE.blue} label="Reuniões" value={visibleMetrics.reunioes} color={TONE.blue} big />
-        <Metric tone={TONE.blue} label="Show Up" value={`${visibleMetrics.showUpPercent.toFixed(0)}%`} color="#34d399" big />
-        <Metric tone={TONE.blue} label="No Show" value={`${visibleMetrics.noShowPercent.toFixed(0)}%`} color={visibleMetrics.noShowPercent > 30 ? "#f87171" : undefined} big />
-      </Section>
-
-    </>
-  );
-
   const sec_detalhamento = (
     <>
       {/* ── Detalhamento de Reuniões ── */}
-      <div className="space-y-2.5">
-        <h3 className="text-sm font-semibold">Detalhamento das reuniões</h3>
+      <details className="group rounded-lg border border-border/60 bg-card">
+        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold flex items-center justify-between gap-2">
+          <span>Lista das reuniões: agendadas, realizadas, no-show e fora do ICP</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="px-4 pb-4">
         <MeetingDetailCards events={selectedSDRs.length ? meetingEventDetails.filter(e => e.attributed_sdr_id && selectedSDRs.includes(e.attributed_sdr_id)) : meetingEventDetails} />
-      </div>
+        </div>
+      </details>
 
     </>
   );
@@ -1067,20 +1060,20 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
     </>
   );
 
-  const sec_atividades = (
+  // Um bloco só pras reuniões da pré-venda (30/12/2026): Destaques e Atividades repetiam
+  // agendamentos, reuniões e no-show; "Leads" e "% da Meta" já aparecem em outro lugar da tela.
+  const sec_resumoPre = (
     <>
-      {/* ── Atividades (âmbar) ── */}
-      <Section tone={TONE.amber} label="Atividades" cols="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
+      <Section label="Reuniões e atividades" sub="Creditadas a quem agendou. Os números com seta abrem a lista de leads." cols="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
         <Metric tone={TONE.amber} label="Agendamentos" value={visibleMetrics.agendamentos} color={TONE.amber} onClick={leadsForType("scheduled").length > 0 ? () => setLeadListType("scheduled") : undefined} />
         <Metric tone={TONE.amber} label="Reuniões" value={visibleMetrics.reunioes} onClick={leadsForType("realized").length > 0 ? () => setLeadListType("realized") : undefined} />
+        <Metric label="Show Up" value={`${visibleMetrics.showUpPercent.toFixed(0)}%`} />
+        <Metric label="No Show" value={`${visibleMetrics.noShow} (${visibleMetrics.noShowPercent.toFixed(0)}%)`} color={visibleMetrics.noShowPercent > 30 ? "#f87171" : undefined} onClick={leadsForType("no_show").length > 0 ? () => setLeadListType("no_show") : undefined} />
+        <Metric tone={TONE.amber} label="Sem Desfecho" value={visibleMetrics.semDesfecho} color={visibleMetrics.semDesfecho > 0 ? "#fb923c" : undefined} onClick={semDesfechoLeads.length > 0 ? () => setLeadListType("sem_desfecho") : undefined} />
         <Metric tone={TONE.amber} label="Qualificações" value={visibleMetrics.qualificacoes} />
         <Metric tone={TONE.amber} label="Cancelamentos" value={visibleMetrics.cancelamentos} />
         <Metric tone={TONE.amber} label="Reagendamentos" value={visibleMetrics.reagendamentos} />
-        <Metric tone={TONE.amber} label="No Show" value={visibleMetrics.noShow} color={visibleMetrics.noShow > 0 ? "#f87171" : undefined} onClick={leadsForType("no_show").length > 0 ? () => setLeadListType("no_show") : undefined} />
-        <Metric tone={TONE.amber} label="Sem Desfecho" value={visibleMetrics.semDesfecho} color={visibleMetrics.semDesfecho > 0 ? "#fb923c" : undefined} onClick={semDesfechoLeads.length > 0 ? () => setLeadListType("sem_desfecho") : undefined} />
-        <Metric tone={TONE.amber} label="% da Meta" value={`${visibleMetrics.metaPercent.toFixed(1)}%`} color={visibleMetrics.metaPercent >= 100 ? "#34d399" : "#fbbf24"} />
       </Section>
-
     </>
   );
 
@@ -1131,6 +1124,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
             <TableHeader>
               <TableRow className="text-xs border-border/50">
                 <TableHead>SDR</TableHead>
+                {leadsPorSdr && <TableHead className="text-center">Leads</TableHead>}
                 <TableHead className="text-center">Abord.</TableHead>
                 <TableHead className="text-center">Conexões</TableHead>
                 <TableHead className="text-center">Agend.</TableHead>
@@ -1146,6 +1140,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
               {filteredSdrs.map(sdr => (
                 <TableRow key={sdr.id} className="text-sm border-border/50 hover:bg-muted/40">
                   <TableCell className="font-semibold">{sdr.name}</TableCell>
+                  {leadsPorSdr && <TableCell className="text-center">{leadsPorSdr[sdr.id] ?? "-"}</TableCell>}
                   <TableCell className="text-center">{formatNumber(sdr.approaches)}</TableCell>
                   <TableCell className="text-center">{sdr.connections}</TableCell>
                   <TableCell className="text-center">{sdr.callsScheduled}</TableCell>
@@ -1164,6 +1159,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
               {filteredSdrs.length > 1 && (
                 <TableRow className="font-semibold text-sm bg-muted/30 border-border/50">
                   <TableCell>Total</TableCell>
+                  {leadsPorSdr && <TableCell className="text-center">{filteredSdrs.reduce((s, c) => s + (leadsPorSdr[c.id] || 0), 0)}</TableCell>}
                   <TableCell className="text-center">{formatNumber(filteredSdrs.reduce((s, c) => s + c.approaches, 0))}</TableCell>
                   <TableCell className="text-center">{filteredSdrs.reduce((s, c) => s + c.connections, 0)}</TableCell>
                   <TableCell className="text-center">{filteredSdrs.reduce((s, c) => s + c.callsScheduled, 0)}</TableCell>
@@ -1416,7 +1412,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
   );
 
   const secoes: SecoesPreVendas = {
-    carregando: false, destaques: sec_destaques, detalhamento: sec_detalhamento, funil3d: sec_funil3d, atividades: sec_atividades, metasProjecao: sec_metasProjecao, abordagem: sec_abordagem, tabelaSdrs: sec_tabelaSdrs, graficos: sec_graficos, agendadasRealizadas: sec_agendadasRealizadas, vendasGeradas: sec_vendasGeradas, tabelaVendas: sec_tabelaVendas,
+    carregando: false, resumoPre: sec_resumoPre, metasProjecao: sec_metasProjecao, abordagem: sec_abordagem, detalhamento: sec_detalhamento, funil3d: sec_funil3d, tabelaSdrs: sec_tabelaSdrs, graficos: sec_graficos, agendadasRealizadas: sec_agendadasRealizadas, vendasGeradas: sec_vendasGeradas, tabelaVendas: sec_tabelaVendas,
     filtros: (
       <>
         {!isSDRUser && !sdrExterno && <MultiFilter label="Todos os SDRs" options={sdrs} selected={selectedSDRs} onChange={setSelectedSDRs} />}
