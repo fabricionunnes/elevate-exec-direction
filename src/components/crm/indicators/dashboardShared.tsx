@@ -10,9 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/crm/traffic/SearchableSelect";
-import { CalendarIcon, Download } from "lucide-react";
+import { CalendarIcon, ChevronDown, Download } from "lucide-react";
 import { ResponsiveContainer } from "recharts";
-import { format } from "date-fns";
+import { endOfMonth, endOfQuarter, endOfWeek, format, startOfQuarter, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { exportarXlsx } from "@/lib/exportXlsx";
@@ -53,6 +53,29 @@ export function BlocoVG({ titulo, sub, children, acao, dica, className }: { titu
   );
 }
 
+/** Seção da Visão geral: agrupa os blocos por assunto. Abre e fecha no título (a escolha fica
+ *  guardada no navegador); fechada, os blocos continuam montados, só escondidos. */
+export function SecaoVG({ id, titulo, sub, acoes, children }: { id: string; titulo: string; sub?: string; acoes?: ReactNode; children: ReactNode }) {
+  const chave = `vg-secao-${id}`;
+  const [aberta, setAberta] = useState<boolean>(() => { try { return localStorage.getItem(chave) !== "0"; } catch { return true; } });
+  const alternar = () => setAberta((a) => { try { localStorage.setItem(chave, a ? "0" : "1"); } catch { /* sem armazenamento */ } return !a; });
+  return (
+    <section id={chave} className="scroll-mt-4 pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-2 mb-3">
+        <button type="button" onClick={alternar} aria-expanded={aberta} className="flex items-start gap-2 text-left min-w-0">
+          <ChevronDown className={cn("h-4 w-4 mt-1 shrink-0 transition-transform", !aberta && "-rotate-90")} style={{ color: VG_NAVY }} />
+          <span className="min-w-0">
+            <span className="block text-base font-bold leading-tight" style={{ color: VG_NAVY }}>{titulo}</span>
+            {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
+          </span>
+        </button>
+        {acoes && aberta && <div className="ml-auto flex flex-wrap items-center gap-2">{acoes}</div>}
+      </div>
+      <div className={cn("space-y-4", !aberta && "hidden")}>{children}</div>
+    </section>
+  );
+}
+
 /** Card de número da Visão geral: rótulo em caixa alta, valor navy. Vermelho/verde só pra alerta. */
 export function KpiVG({ label, valor, sub, cor, dica, onClick, big }: { label: string; valor: string | number; sub?: string; cor?: string; dica?: string; onClick?: () => void; big?: boolean }) {
   const Tag: any = onClick ? "button" : "div";
@@ -78,11 +101,14 @@ export const dataHora = (v: string | null | undefined) =>
   v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
 
 // ------------------------------------------------------------------ período
-export type PeriodoKey = "hoje" | "ontem" | "7" | "30" | "90" | "mes" | "mes_passado" | "custom";
+export type PeriodoKey = "hoje" | "ontem" | "semana" | "semana_passada" | "7" | "30" | "90" | "mes" | "mes_passado" | "trimestre" | "custom";
 export const PERIODOS: { value: PeriodoKey; label: string }[] = [
   { value: "hoje", label: "Hoje" }, { value: "ontem", label: "Ontem" },
+  // semana e trimestre vieram do filtro da antiga aba Comercial (30/12/2026)
+  { value: "semana", label: "Esta semana" }, { value: "semana_passada", label: "Semana passada" },
   { value: "7", label: "Últimos 7 dias" }, { value: "30", label: "Últimos 30 dias" }, { value: "90", label: "Últimos 90 dias" },
-  { value: "mes", label: "Este mês" }, { value: "mes_passado", label: "Mês passado" }, { value: "custom", label: "Intervalo" },
+  { value: "mes", label: "Este mês" }, { value: "mes_passado", label: "Mês passado" }, { value: "trimestre", label: "Este trimestre" },
+  { value: "custom", label: "Intervalo" },
 ];
 
 export interface Periodo { key: PeriodoKey; from?: Date; to?: Date }
@@ -101,10 +127,24 @@ export function intervalo(p: Periodo): { from: Date; to: Date; texto: string } {
   // hoje e ontem comparam com o dia anterior (a janela "anterior" tem o mesmo tamanho: 1 dia)
   if (p.key === "hoje") return { from: hoje, to: amanha, texto: "hoje" };
   if (p.key === "ontem") { const ontem = new Date(hoje); ontem.setDate(ontem.getDate() - 1); return { from: ontem, to: hoje, texto: "ontem" }; }
+  if (p.key === "semana") return { from: startOfWeek(hoje, { locale: ptBR }), to: amanha, texto: "esta semana" };
+  if (p.key === "semana_passada") { const ini = startOfWeek(hoje, { locale: ptBR }); const antes = new Date(ini); antes.setDate(antes.getDate() - 7); return { from: antes, to: ini, texto: "semana passada" }; }
+  if (p.key === "trimestre") return { from: startOfQuarter(hoje), to: amanha, texto: "este trimestre" };
   if (p.key === "mes") return { from: new Date(hoje.getFullYear(), hoje.getMonth(), 1), to: amanha, texto: "este mês" };
   if (p.key === "mes_passado") return { from: new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1), to: new Date(hoje.getFullYear(), hoje.getMonth(), 1), texto: "mês passado" };
   const from = new Date(hoje); from.setDate(from.getDate() - (Number(p.key) - 1));
   return { from, to: amanha, texto: `últimos ${p.key} dias` };
+}
+
+/** Mesmo período, mas indo até o último instante dele (fim da semana, do mês ou do trimestre em
+ *  curso). É a régua das antigas abas Comercial e Pré vendas: reunião marcada pra depois de hoje,
+ *  dentro do mês, conta como agendada. */
+export function intervaloCheio(p: Periodo): { start: Date; end: Date } {
+  const { from, to } = intervalo(p);
+  if (p.key === "mes") return { start: from, end: endOfMonth(from) };
+  if (p.key === "semana") return { start: from, end: endOfWeek(from, { locale: ptBR }) };
+  if (p.key === "trimestre") return { start: from, end: endOfQuarter(from) };
+  return { start: from, end: new Date(to.getTime() - 1) };
 }
 
 /** Seletor de período: presets pesquisáveis e, no "Intervalo", dois calendários. */
