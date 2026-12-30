@@ -30,7 +30,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Receipt, Calendar, CheckCircle2, AlertTriangle, Clock, XCircle, RefreshCw, Copy, ExternalLink, Plus, Undo2, Trash2, Pencil, ChevronLeft, ChevronRight, Filter } from "lucide-react";
+import { Loader2, Receipt, Calendar, CheckCircle2, AlertTriangle, Clock, XCircle, RefreshCw, Copy, ExternalLink, Plus, Undo2, Trash2, Pencil, ChevronLeft, ChevronRight, Filter, Scale } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -101,6 +101,11 @@ export function CompanyInvoicesList({ companyId }: Props) {
   const [companyName, setCompanyName] = useState("");
   const [payInvoice, setPayInvoice] = useState<Invoice | null>(null);
   const [isPayDialogOpen, setIsPayDialogOpen] = useState(false);
+  // Negativação por parcela (30/12/2026): situação vinda da função asaas-negativacoes.
+  // negPodeVer fica falso para quem não tem acesso ao Financeiro, e aí o botão não aparece.
+  const [negativacao, setNegativacao] = useState<Record<string, { status: string; motivo: string | null }>>({});
+  const [negPodeVer, setNegPodeVer] = useState(false);
+  const [negLoadingId, setNegLoadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (companyId) {
@@ -119,6 +124,27 @@ export function CompanyInvoicesList({ companyId }: Props) {
     }
   }, [companyId]);
 
+  // Liga ou desliga a negativação de uma parcela. Ligada, o Asaas envia ao Serasa no 5º dia de atraso
+  // e só então cobra a taxa; paga antes disso, nada acontece.
+  const alternarNegativacao = async (inv: Invoice) => {
+    const ligada = negativacao[inv.id]?.status === "ativada";
+    if (ligada && !window.confirm("Desligar a negativação desta parcela? Se ela já foi enviada ao Serasa, o envio é cancelado.")) return;
+    setNegLoadingId(inv.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", {
+        body: { action: ligada ? "desativar_parcela" : "ativar_parcela", invoice_id: inv.id },
+      });
+      if (error) throw error;
+      if (data?.status) setNegativacao((prev) => ({ ...prev, [inv.id]: { status: data.status, motivo: data.motivo || null } }));
+      if (data?.ok) toast.success(ligada ? "Negativação desligada nesta parcela" : "Negativação ligada: se atrasar, a parcela vai ao Serasa no 5º dia de atraso");
+      else toast.error(data?.motivo || "Não foi possível mudar a negativação desta parcela");
+    } catch (e: any) {
+      toast.error("Erro ao falar com o Asaas" + (e?.message ? `: ${e.message}` : ""));
+    } finally {
+      setNegLoadingId(null);
+    }
+  };
+
   const fetchInvoices = async () => {
     setLoading(true);
 
@@ -131,6 +157,19 @@ export function CompanyInvoicesList({ companyId }: Props) {
 
     if (!error) setInvoices((data as any) || []);
     setLoading(false);
+
+    const abertas = ((data as any[]) || []).filter((i) => i.status === "pending" || i.status === "overdue").map((i) => i.id);
+    if (abertas.length) {
+      supabase.functions.invoke("asaas-negativacoes", { body: { action: "estado_parcelas", invoice_ids: abertas } })
+        .then(({ data: neg, error: negErr }) => {
+          if (negErr || !neg?.ok) { setNegPodeVer(false); return; }
+          const mapa: Record<string, { status: string; motivo: string | null }> = {};
+          for (const n of (neg.itens || []) as any[]) mapa[n.invoice_id] = { status: n.status, motivo: n.motivo || null };
+          setNegativacao(mapa);
+          setNegPodeVer(true);
+        })
+        .catch(() => setNegPodeVer(false));
+    }
 
     // Update fees in background, then refresh if needed
     supabase.functions.invoke("generate-invoices", {
@@ -725,6 +764,25 @@ export function CompanyInvoicesList({ companyId }: Props) {
                               {inv.send_whatsapp ? "📲 WhatsApp ✓" : "📲 WhatsApp ✗"}
                             </Badge>
                           )}
+                          {negPodeVer && (inv.status === "pending" || inv.status === "overdue") && (() => {
+                            const neg = negativacao[inv.id];
+                            const ligada = neg?.status === "ativada";
+                            const pendencia = !!neg && ["sem_dados", "sem_cobranca", "erro", "nao_permitida"].includes(neg.status);
+                            return (
+                              <Badge
+                                variant={ligada ? "default" : pendencia ? "outline" : "secondary"}
+                                className={cn("text-xs cursor-pointer gap-1", pendencia && "border-amber-500 text-amber-700", negLoadingId === inv.id && "opacity-60 pointer-events-none")}
+                                title={ligada
+                                  ? "Se esta parcela atrasar, vai ao Serasa no 5º dia de atraso. Clique para desligar."
+                                  : pendencia ? `${neg?.motivo || "Não foi possível ligar"}. Clique para tentar de novo.`
+                                  : "Clique para negativar esta parcela se ela atrasar. A taxa só é cobrada se for de fato ao Serasa."}
+                                onClick={(e) => { e.stopPropagation(); alternarNegativacao(inv); }}
+                              >
+                                {negLoadingId === inv.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scale className="h-3 w-3" />}
+                                {ligada ? "Negativa se atrasar ✓" : pendencia ? "Negativação: pendência" : "Negativar se atrasar ✗"}
+                              </Badge>
+                            );
+                          })()}
                         </div>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
                           <span className="flex items-center gap-1">

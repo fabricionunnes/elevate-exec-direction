@@ -14,6 +14,10 @@
 //                                    cobra a taxa) no 5º dia de atraso; pagando antes, nada acontece.
 //                                    { dry_run: true } mostra o que faria. A rotina agendada entra com o
 //                                    cabeçalho x-rotina-token (segredo NEGATIVACAO_ROTINA_TOKEN no Vault).
+// 30/12/2026, Fabrício: opção na tela de faturas da empresa para marcar a parcela que negativa se atrasar.
+//   { action: "estado_parcelas", invoice_ids }   situação de cada parcela
+//   { action: "ativar_parcela", invoice_id }     liga na hora, vale para parcela antiga também
+//   { action: "desativar_parcela", invoice_id }  cancela no Asaas e a rotina não religa
 import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
@@ -102,9 +106,108 @@ async function emPedacos<T>(ids: string[], fn: (parte: string[]) => Promise<T[]>
 }
 
 // Liga a negativação nas parcelas novas. Uma linha por parcela em asaas_negativacao_auto.
+const CAMPOS_PARCELA = "id, company_id, description, due_date, status, pagarme_charge_id, payment_link_url";
+const CAMPOS_EMPRESA = "id, name, cnpj, phone, owner_phone, address, address_number, address_neighborhood, address_zipcode";
+type Resultado = { status: string; motivo: string | null; dunning_id?: string | null; origem?: string; taxa?: number | null; semNovaTentativa?: boolean };
+
+// Liga a negativação de UMA parcela no Asaas. Devolve o que gravar em asaas_negativacao_auto.
+// jaLa: negativação que o Asaas já tem para a cobrança, se houver.
+async function negativarUma(apiKey: string, inv: any, emp: any, jaLa: any | null, dry: boolean): Promise<Resultado> {
+  const pid = pagamentoDaParcela(inv);
+  if (!pid) return { status: "sem_cobranca", motivo: "Parcela ainda sem cobrança no Asaas. Gere o link de pagamento e tente de novo." };
+  if (jaLa && !["CANCELLED", "DENIED"].includes(jaLa.status)) return { status: "ativada", motivo: null, dunning_id: jaLa.id, origem: "painel" };
+  const sim = await asaasPost(`/paymentDunnings/simulate?payment=${pid}`, apiKey);
+  if (!sim.ok) {
+    const fora = sim.status === 404;
+    return { status: fora ? "nao_permitida" : "erro", semNovaTentativa: fora,
+      motivo: fora ? "Cobrança não encontrada nesta conta do Asaas" : `Simulação recusada (${sim.status}): ${erroAsaas(sim.d)}` };
+  }
+  const serasa = (sim.d?.typeSimulations || []).find((t: any) => t.type === "CREDIT_BUREAU");
+  if (!serasa?.isAllowed) return { status: "nao_permitida", motivo: String(serasa?.notAllowedReason || "O Asaas não permite negativar esta cobrança").slice(0, 240) };
+  const p = await asaas(`/payments/${pid}`, apiKey);
+  const c = p?.customer ? await asaas(`/customers/${p.customer}`, apiKey) : null;
+  let fone = soNumeros(c?.mobilePhone || c?.phone || emp.phone || emp.owner_phone);
+  if (fone.length > 11 && fone.startsWith("55")) fone = fone.slice(2);
+  const endereco = String(c?.address || emp.address || "").trim();
+  const dados: Record<string, string> = {
+    customerName: String(c?.name || emp.name || "").trim(),
+    customerCpfCnpj: soNumeros(c?.cpfCnpj || emp.cnpj),
+    customerPrimaryPhone: fone,
+    customerPostalCode: soNumeros(c?.postalCode || emp.address_zipcode),
+    customerAddress: endereco,
+    customerAddressNumber: String(c?.addressNumber || emp.address_number || (endereco ? "S/N" : "")).trim(),
+    customerProvince: String(c?.province || emp.address_neighborhood || "").trim(),
+  };
+  const ROTULO: Record<string, string> = { customerName: "nome", customerCpfCnpj: "CPF/CNPJ", customerPrimaryPhone: "telefone", customerPostalCode: "CEP", customerAddress: "endereço", customerAddressNumber: "número", customerProvince: "bairro" };
+  const faltam = Object.keys(dados).filter((k) => !dados[k]).map((k) => ROTULO[k]);
+  if (faltam.length) return { status: "sem_dados", motivo: `Falta no cadastro: ${faltam.join(", ")}` };
+  if (dry) return { status: "ativaria", motivo: null, taxa: serasa.feeValue ?? null };
+  const form = new FormData();
+  form.append("payment", pid);
+  form.append("type", "CREDIT_BUREAU");
+  form.append("description", String(inv.description || "Parcela em aberto").slice(0, 200));
+  for (const [k, v] of Object.entries(dados)) form.append(k, v);
+  const cri = await asaasPost("/paymentDunnings", apiKey, form);
+  if (!cri.ok) return { status: "erro", motivo: `Asaas recusou (${cri.status}): ${erroAsaas(cri.d)}` };
+  return { status: "ativada", motivo: null, dunning_id: cri.d?.id || null };
+}
+
+// Negativação que o Asaas já tem para uma cobrança (a mais recente que não foi cancelada, senão a última).
+async function negativacaoDaCobranca(apiKey: string, pid: string): Promise<any | null> {
+  const d = await asaas(`/paymentDunnings?payment=${pid}&limit=100`, apiKey);
+  const dela = ((d?.data || []) as any[]).filter((x) => x.payment === pid);
+  return dela.find((x) => !["CANCELLED", "DENIED"].includes(x.status)) || dela[0] || null;
+}
+
+// Botão "Negativar se atrasar" da tela de faturas: liga a negativação de uma parcela, nova ou antiga.
+async function ativarParcela(supabase: any, apiKey: string, invoiceId: string) {
+  const { data: inv } = await supabase.from("company_invoices").select(CAMPOS_PARCELA).eq("id", invoiceId).maybeSingle();
+  if (!inv) return { ok: false, status: "erro", motivo: "Parcela não encontrada" };
+  if (!["pending", "overdue"].includes(inv.status)) return { ok: false, status: "nao_permitida", motivo: "Só dá para negativar parcela em aberto" };
+  const { data: emp } = await supabase.from("onboarding_companies").select(CAMPOS_EMPRESA).eq("id", inv.company_id).maybeSingle();
+  const { data: ant } = await supabase.from("asaas_negativacao_auto").select("tentativas").eq("invoice_id", invoiceId).maybeSingle();
+  const pid = pagamentoDaParcela(inv);
+  let r: Resultado;
+  try {
+    r = await negativarUma(apiKey, inv, emp || {}, pid ? await negativacaoDaCobranca(apiKey, pid) : null, false);
+  } catch (e) {
+    r = { status: "erro", motivo: String((e as any)?.message || e).slice(0, 240) };
+  }
+  const { error } = await supabase.from("asaas_negativacao_auto").upsert({
+    invoice_id: invoiceId, payment_id: pid, status: r.status, motivo: r.motivo, origem: "manual",
+    tentativas: (ant?.tentativas || 0) + 1, atualizado_em: new Date().toISOString(),
+    ...(r.dunning_id !== undefined ? { dunning_id: r.dunning_id } : {}),
+  }, { onConflict: "invoice_id" });
+  if (error) console.error("[negativacao-auto] gravar", error.message);
+  return { ok: r.status === "ativada", status: r.status, motivo: r.motivo };
+}
+
+// Desliga a negativação de uma parcela: cancela no Asaas, se existir, e marca para a rotina não religar.
+async function desativarParcela(supabase: any, apiKey: string, invoiceId: string, quem: string) {
+  const { data: inv } = await supabase.from("company_invoices").select(CAMPOS_PARCELA).eq("id", invoiceId).maybeSingle();
+  if (!inv) return { ok: false, status: "erro", motivo: "Parcela não encontrada" };
+  const pid = pagamentoDaParcela(inv);
+  const viva = pid ? await negativacaoDaCobranca(apiKey, pid) : null;
+  if (viva && !["CANCELLED", "DENIED"].includes(viva.status)) {
+    const can = await asaasPost(`/paymentDunnings/${viva.id}/cancel`, apiKey);
+    if (!can.ok) return { ok: false, status: "erro", motivo: `O Asaas não cancelou a negativação (${can.status}): ${erroAsaas(can.d)}` };
+  }
+  const { error } = await supabase.from("asaas_negativacao_auto").upsert({
+    invoice_id: invoiceId, payment_id: pid, status: "cancelada", motivo: `Desligada na tela de faturas (${quem})`,
+    origem: "manual", atualizado_em: new Date().toISOString(), ...(viva ? { dunning_id: viva.id } : {}),
+  }, { onConflict: "invoice_id" });
+  if (error) return { ok: false, status: "erro", motivo: error.message };
+  return { ok: true, status: "cancelada", motivo: null };
+}
+
+// Liga a negativação nas parcelas novas e tenta de novo as marcadas à mão que ficaram com pendência.
 async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: number) {
   const { data: cfg } = await supabase.from("asaas_negativacao_config").select("ativo, desde").eq("id", true).maybeSingle();
-  if (!cfg?.ativo) return { ok: true, ligado: false };
+  const ligado = !!cfg?.ativo;
+  const { data: pedidas } = await supabase.from("asaas_negativacao_auto").select("invoice_id")
+    .eq("origem", "manual").in("status", ["sem_cobranca", "sem_dados", "erro"]).limit(200);
+  const idsPedidas = ((pedidas || []) as any[]).map((x) => x.invoice_id);
+  if (!ligado && !idsPedidas.length) return { ok: true, ligado: false };
   const agora = new Date().toISOString();
   const resumo = { ativadas: 0, sem_dados: 0, nao_permitidas: 0, erros: 0, do_painel: 0, canceladas: 0 };
   const detalhes: any[] = [];
@@ -147,14 +250,16 @@ async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: 
     }
   }
 
-  // 2. Parcelas novas em aberto que ainda não têm negativação
-  const { data: novas } = await supabase.from("company_invoices")
-    .select("id, company_id, description, due_date, pagarme_charge_id, payment_link_url")
-    .gte("created_at", cfg.desde).in("status", ["pending", "overdue"]).order("created_at", { ascending: true }).limit(600);
-  const candidatas = ((novas || []) as any[]).filter((i) => pagamentoDaParcela(i));
+  // 2. Parcelas novas em aberto que ainda não têm negativação, mais as marcadas à mão com pendência
+  const { data: novas } = ligado ? await supabase.from("company_invoices").select(CAMPOS_PARCELA)
+    .gte("created_at", cfg.desde).in("status", ["pending", "overdue"]).order("created_at", { ascending: true }).limit(600) : { data: [] };
+  const marcadas = await emPedacos<any>(idsPedidas, async (p) => (await supabase.from("company_invoices").select(CAMPOS_PARCELA)
+    .in("id", p).in("status", ["pending", "overdue"])).data || []);
+  const vistas = new Set<string>();
+  const candidatas = [...marcadas, ...((novas || []) as any[])].filter((i) => !vistas.has(i.id) && !!vistas.add(i.id) && pagamentoDaParcela(i));
   const estado = new Map<string, any>();
   for (const e of await emPedacos<any>(candidatas.map((i) => i.id), async (p) => (await supabase.from("asaas_negativacao_auto")
-    .select("invoice_id, status, tentativas, atualizado_em").in("invoice_id", p)).data || [])) estado.set(e.invoice_id, e);
+    .select("invoice_id, status, tentativas, atualizado_em, origem").in("invoice_id", p)).data || [])) estado.set(e.invoice_id, e);
   const fila = candidatas.filter((i) => {
     const e = estado.get(i.id);
     if (!e) return true;
@@ -165,85 +270,35 @@ async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: 
 
   const empresas = new Map<string, any>();
   const idsEmp = [...new Set(fila.map((i) => i.company_id).filter(Boolean))] as string[];
-  for (const e of await emPedacos<any>(idsEmp, async (p) => (await supabase.from("onboarding_companies")
-    .select("id, name, cnpj, phone, owner_phone, address, address_number, address_neighborhood, address_zipcode").in("id", p)).data || [])) empresas.set(e.id, e);
+  for (const e of await emPedacos<any>(idsEmp, async (p) => (await supabase.from("onboarding_companies").select(CAMPOS_EMPRESA).in("id", p)).data || [])) empresas.set(e.id, e);
 
   for (const inv of fila) {
     const pid = pagamentoDaParcela(inv)!;
-    const tentativas = (estado.get(inv.id)?.tentativas || 0) + 1;
-    const base = { invoice_id: inv.id, payment_id: pid, tentativas, origem: "rotina" };
+    const ant = estado.get(inv.id);
+    const emp = empresas.get(inv.company_id) || {};
+    let r: Resultado;
     try {
-      const jaLa = porPagamento.get(pid);
-      if (jaLa && !["CANCELLED", "DENIED"].includes(jaLa.status)) {
-        await gravar({ ...base, status: "ativada", dunning_id: jaLa.id, origem: "painel", motivo: null });
-        continue;
-      }
-      const sim = await asaasPost(`/paymentDunnings/simulate?payment=${pid}`, apiKey);
-      if (!sim.ok) {
-        const fora = sim.status === 404;
-        if (fora) resumo.nao_permitidas++; else resumo.erros++;
-        const motivo = fora ? "Cobrança não encontrada nesta conta do Asaas" : `Simulação recusada (${sim.status}): ${erroAsaas(sim.d)}`;
-        detalhes.push({ parcela: inv.id, resultado: fora ? "nao_permitida" : "erro", motivo });
-        await gravar({ ...base, status: fora ? "nao_permitida" : "erro", motivo, ...(fora ? { tentativas: 10 } : {}) });
-        continue;
-      }
-      const serasa = (sim.d?.typeSimulations || []).find((t: any) => t.type === "CREDIT_BUREAU");
-      if (!serasa?.isAllowed) {
-        resumo.nao_permitidas++;
-        const motivo = String(serasa?.notAllowedReason || "O Asaas não permite negativar esta cobrança").slice(0, 240);
-        detalhes.push({ parcela: inv.id, resultado: "nao_permitida", motivo });
-        await gravar({ ...base, status: "nao_permitida", motivo });
-        continue;
-      }
-      const p = await asaas(`/payments/${pid}`, apiKey);
-      const c = p?.customer ? await asaas(`/customers/${p.customer}`, apiKey) : null;
-      const emp = empresas.get(inv.company_id) || {};
-      let fone = soNumeros(c?.mobilePhone || c?.phone || emp.phone || emp.owner_phone);
-      if (fone.length > 11 && fone.startsWith("55")) fone = fone.slice(2);
-      const endereco = String(c?.address || emp.address || "").trim();
-      const dados: Record<string, string> = {
-        customerName: String(c?.name || emp.name || "").trim(),
-        customerCpfCnpj: soNumeros(c?.cpfCnpj || emp.cnpj),
-        customerPrimaryPhone: fone,
-        customerPostalCode: soNumeros(c?.postalCode || emp.address_zipcode),
-        customerAddress: endereco,
-        customerAddressNumber: String(c?.addressNumber || emp.address_number || (endereco ? "S/N" : "")).trim(),
-        customerProvince: String(c?.province || emp.address_neighborhood || "").trim(),
-      };
-      const ROTULO: Record<string, string> = { customerName: "nome", customerCpfCnpj: "CPF/CNPJ", customerPrimaryPhone: "telefone", customerPostalCode: "CEP", customerAddress: "endereço", customerAddressNumber: "número", customerProvince: "bairro" };
-      const faltam = Object.keys(dados).filter((k) => !dados[k]).map((k) => ROTULO[k]);
-      if (faltam.length) {
-        resumo.sem_dados++;
-        const motivo = `Falta no cadastro: ${faltam.join(", ")}`;
-        detalhes.push({ parcela: inv.id, empresa: emp.name || null, resultado: "sem_dados", motivo });
-        await gravar({ ...base, status: "sem_dados", motivo });
-        continue;
-      }
-      if (dry) { resumo.ativadas++; detalhes.push({ parcela: inv.id, empresa: emp.name || null, resultado: "ativaria", vencimento: inv.due_date, taxa: serasa.feeValue ?? null }); continue; }
-      const form = new FormData();
-      form.append("payment", pid);
-      form.append("type", "CREDIT_BUREAU");
-      form.append("description", String(inv.description || "Parcela em aberto").slice(0, 200));
-      for (const [k, v] of Object.entries(dados)) form.append(k, v);
-      const cri = await asaasPost("/paymentDunnings", apiKey, form);
-      if (!cri.ok) {
-        resumo.erros++;
-        const motivo = `Asaas recusou (${cri.status}): ${erroAsaas(cri.d)}`;
-        detalhes.push({ parcela: inv.id, empresa: emp.name || null, resultado: "erro", motivo });
-        await gravar({ ...base, status: "erro", motivo });
-        continue;
-      }
-      resumo.ativadas++;
-      detalhes.push({ parcela: inv.id, empresa: emp.name || null, resultado: "ativada", vencimento: inv.due_date });
-      await gravar({ ...base, status: "ativada", dunning_id: cri.d?.id || null, motivo: null });
+      r = await negativarUma(apiKey, inv, emp, porPagamento.get(pid) || null, dry);
     } catch (e) {
-      resumo.erros++;
-      const motivo = String((e as any)?.message || e).slice(0, 240);
-      detalhes.push({ parcela: inv.id, resultado: "erro", motivo });
-      await gravar({ ...base, status: "erro", motivo });
+      r = { status: "erro", motivo: String((e as any)?.message || e).slice(0, 240) };
     }
+    const doPainel = r.status === "ativada" && r.origem === "painel";
+    if (!doPainel) {
+      if (r.status === "ativada" || r.status === "ativaria") resumo.ativadas++;
+      else if (r.status === "sem_dados") resumo.sem_dados++;
+      else if (r.status === "nao_permitida") resumo.nao_permitidas++;
+      else resumo.erros++;
+      detalhes.push({ parcela: inv.id, empresa: emp.name || null, resultado: r.status, ...(r.motivo ? { motivo: r.motivo } : { vencimento: inv.due_date }), ...(r.taxa != null ? { taxa: r.taxa } : {}) });
+    }
+    if (r.status === "ativaria") continue;
+    await gravar({
+      invoice_id: inv.id, payment_id: pid, status: r.status, motivo: r.motivo,
+      tentativas: r.semNovaTentativa ? 10 : (ant?.tentativas || 0) + 1,
+      origem: ant?.origem === "manual" ? "manual" : (r.origem || "rotina"),
+      ...(r.dunning_id !== undefined ? { dunning_id: r.dunning_id } : {}),
+    });
   }
-  return { ok: true, ligado: true, simulacao: dry, desde: cfg.desde, na_fila: fila.length, ...resumo, detalhes: detalhes.slice(0, 60) };
+  return { ok: true, ligado, simulacao: dry, desde: cfg?.desde || null, na_fila: fila.length, ...resumo, detalhes: detalhes.slice(0, 60) };
 }
 
 Deno.serve(async (req) => {
@@ -266,6 +321,20 @@ Deno.serve(async (req) => {
       if (!/^pay_[A-Za-z0-9_]+$/.test(pid)) return json({ ok: false, error: "payment inválido" }, 400);
       const sim = await asaasPost(`/paymentDunnings/simulate?payment=${pid}`, ASAAS_API_KEY);
       return json({ ok: sim.ok, status: sim.status, simulacao: sim.d });
+    }
+    // Tela de faturas da empresa: situação, ligar e desligar por parcela. Só gente do time, nunca a rotina.
+    if (body?.action === "estado_parcelas") {
+      const ids = (Array.isArray(body.invoice_ids) ? body.invoice_ids : []).filter((x: any) => typeof x === "string").slice(0, 400);
+      const itens = await emPedacos<any>(ids, async (p) => (await supabase.from("asaas_negativacao_auto")
+        .select("invoice_id, status, motivo, origem").in("invoice_id", p)).data || []);
+      return json({ ok: true, itens });
+    }
+    if (body?.action === "ativar_parcela" || body?.action === "desativar_parcela") {
+      const id = String(body.invoice_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ ok: false, error: "invoice_id inválido" }, 400);
+      const r = body.action === "ativar_parcela" ? await ativarParcela(supabase, ASAAS_API_KEY, id) : await desativarParcela(supabase, ASAAS_API_KEY, id, quem);
+      console.log(`[asaas-negativacoes] ${body.action} por=${quem} parcela=${id} ${r.status}`);
+      return json(r);
     }
     if (body?.action === "ativar_novas") {
       const r = await ativarNovas(supabase, ASAAS_API_KEY, body.dry_run === true, Math.min(Math.max(Number(body.limite) || 25, 1), 60));
