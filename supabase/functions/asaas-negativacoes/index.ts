@@ -18,6 +18,7 @@
 //   { action: "estado_parcelas", invoice_ids }   situação de cada parcela
 //   { action: "ativar_parcela", invoice_id }     liga na hora, vale para parcela antiga também
 //   { action: "desativar_parcela", invoice_id }  cancela no Asaas e a rotina não religa
+//   { action: "ignorar", chave, ignorar }        esconde a linha do painel (some da visão padrão; a rotina não liga)
 import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
@@ -123,7 +124,12 @@ async function negativarUma(apiKey: string, inv: any, emp: any, jaLa: any | null
       motivo: fora ? "Cobrança não encontrada nesta conta do Asaas" : `Simulação recusada (${sim.status}): ${erroAsaas(sim.d)}` };
   }
   const serasa = (sim.d?.typeSimulations || []).find((t: any) => t.type === "CREDIT_BUREAU");
-  if (!serasa?.isAllowed) return { status: "nao_permitida", motivo: String(serasa?.notAllowedReason || "O Asaas não permite negativar esta cobrança").slice(0, 240) };
+  if (!serasa?.isAllowed) {
+    const razao = String(serasa?.notAllowedReason || "O Asaas não permite negativar esta cobrança");
+    // "Não é possível recuperar cobranças canceladas" = a cobrança desta parcela foi removida no Asaas
+    const removida = /cobran[çc]as? (cancelad|removid|exclu)/i.test(razao);
+    return { status: "nao_permitida", motivo: (removida ? "A cobrança desta parcela foi removida no Asaas, então não dá para negativar. Restaure a cobrança no Asaas ou ignore esta parcela." : razao).slice(0, 240) };
+  }
   const p = await asaas(`/payments/${pid}`, apiKey);
   const c = p?.customer ? await asaas(`/customers/${p.customer}`, apiKey) : null;
   let fone = soNumeros(c?.mobilePhone || c?.phone || emp.phone || emp.owner_phone);
@@ -200,6 +206,12 @@ async function desativarParcela(supabase: any, apiKey: string, invoiceId: string
   return { ok: true, status: "cancelada", motivo: null };
 }
 
+// Linhas que o Fabrício mandou ignorar no painel (30/12/2026): "p:<parcela>" ou "n:<negativação do Asaas>".
+async function chavesIgnoradas(supabase: any): Promise<Set<string>> {
+  const { data } = await supabase.from("asaas_negativacao_ignorados").select("chave").limit(2000);
+  return new Set(((data || []) as any[]).map((x) => x.chave));
+}
+
 // Liga a negativação nas parcelas novas e tenta de novo as marcadas à mão que ficaram com pendência.
 async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: number) {
   const { data: cfg } = await supabase.from("asaas_negativacao_config").select("ativo, desde").eq("id", true).maybeSingle();
@@ -256,7 +268,8 @@ async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: 
   const marcadas = await emPedacos<any>(idsPedidas, async (p) => (await supabase.from("company_invoices").select(CAMPOS_PARCELA)
     .in("id", p).in("status", ["pending", "overdue"])).data || []);
   const vistas = new Set<string>();
-  const candidatas = [...marcadas, ...((novas || []) as any[])].filter((i) => !vistas.has(i.id) && !!vistas.add(i.id) && pagamentoDaParcela(i));
+  const ignoradas = await chavesIgnoradas(supabase);
+  const candidatas = [...marcadas, ...((novas || []) as any[])].filter((i) => !vistas.has(i.id) && !!vistas.add(i.id) && pagamentoDaParcela(i) && !ignoradas.has(`p:${i.id}`));
   const estado = new Map<string, any>();
   for (const e of await emPedacos<any>(candidatas.map((i) => i.id), async (p) => (await supabase.from("asaas_negativacao_auto")
     .select("invoice_id, status, tentativas, atualizado_em, origem").in("invoice_id", p)).data || [])) estado.set(e.invoice_id, e);
@@ -323,6 +336,16 @@ Deno.serve(async (req) => {
       return json({ ok: sim.ok, status: sim.status, simulacao: sim.d });
     }
     // Tela de faturas da empresa: situação, ligar e desligar por parcela. Só gente do time, nunca a rotina.
+    if (body?.action === "ignorar") {
+      const chave = String(body.chave || "");
+      if (!/^(p|n):[A-Za-z0-9_-]{1,64}$/.test(chave)) return json({ ok: false, error: "chave inválida" }, 400);
+      const { error } = body.ignorar === false
+        ? await supabase.from("asaas_negativacao_ignorados").delete().eq("chave", chave)
+        : await supabase.from("asaas_negativacao_ignorados").upsert({ chave, ignorado_por: quem }, { onConflict: "chave" });
+      if (error) return json({ ok: false, error: error.message }, 500);
+      console.log(`[asaas-negativacoes] ignorar=${body.ignorar !== false} por=${quem} ${chave}`);
+      return json({ ok: true, chave, ignorado: body.ignorar !== false });
+    }
     if (body?.action === "estado_parcelas") {
       const ids = (Array.isArray(body.invoice_ids) ? body.invoice_ids : []).filter((x: any) => typeof x === "string").slice(0, 400);
       const itens = await emPedacos<any>(ids, async (p) => (await supabase.from("asaas_negativacao_auto")
@@ -417,6 +440,7 @@ Deno.serve(async (req) => {
     const pedidoDe = new Map<string, any>();
     for (const e of await emPedacos<any>(semNeg.map((i) => i.id), async (p) => (await supabase.from("asaas_negativacao_auto")
       .select("invoice_id, status, motivo").in("invoice_id", p)).data || [])) pedidoDe.set(e.invoice_id, e);
+    const ignoradas = await chavesIgnoradas(supabase);
     const atrasadas = semNeg.map((i) => {
       const emp = empresaDe.get(i.company_id) || null;
       const ped = pedidoDe.get(i.id) || null;
@@ -430,6 +454,8 @@ Deno.serve(async (req) => {
         tem_cobranca: !!pagamentoDaParcela(i),
         link: i.payment_link_url || null,
         // só interessa o pedido que ficou com pendência; "cancelada" e "ativada" antigas não dizem nada aqui
+        chave_ignorar: `p:${i.id}`,
+        ignorado: ignoradas.has(`p:${i.id}`),
         pendencia: ped && ["sem_dados", "sem_cobranca", "erro", "nao_permitida"].includes(ped.status) ? { status: ped.status, motivo: ped.motivo || null } : null,
       };
     });
@@ -456,6 +482,8 @@ Deno.serve(async (req) => {
         empresa: emp ? { id: emp.id, nome: emp.name, status: emp.status } : null,
         parcela_id: inv?.id || null,
         parcela_situacao: inv?.status || null,
+        chave_ignorar: inv?.id ? `p:${inv.id}` : `n:${d.id}`,
+        ignorado: ignoradas.has(inv?.id ? `p:${inv.id}` : `n:${d.id}`),
       };
     });
     console.log(`[asaas-negativacoes] por=${quem} itens=${itens.length}`);
