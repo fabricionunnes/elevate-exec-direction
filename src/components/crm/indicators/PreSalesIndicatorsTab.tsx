@@ -1062,13 +1062,15 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
 
   // Um bloco só pras reuniões da pré-venda (30/12/2026): Destaques e Atividades repetiam
   // agendamentos, reuniões e no-show; "Leads" e "% da Meta" já aparecem em outro lugar da tela.
+  // No-show sobre as reuniões com desfecho (realizadas + no-show): a mesma conta dos Pontos de atenção.
+  const noShowDesfecho = visibleMetrics.reunioes + visibleMetrics.noShow > 0 ? (visibleMetrics.noShow / (visibleMetrics.reunioes + visibleMetrics.noShow)) * 100 : 0;
   const sec_resumoPre = (
     <>
-      <Section label="Reuniões e atividades" sub="Creditadas a quem agendou. Os números com seta abrem a lista de leads." cols="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
+      <Section label="Reuniões e atividades" sub="Show up sobre as agendadas, no-show sobre as que tiveram desfecho. Os números com seta abrem a lista de leads." cols="grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
         <Metric tone={TONE.amber} label="Agendamentos" value={visibleMetrics.agendamentos} color={TONE.amber} onClick={leadsForType("scheduled").length > 0 ? () => setLeadListType("scheduled") : undefined} />
         <Metric tone={TONE.amber} label="Reuniões" value={visibleMetrics.reunioes} onClick={leadsForType("realized").length > 0 ? () => setLeadListType("realized") : undefined} />
         <Metric label="Show Up" value={`${visibleMetrics.showUpPercent.toFixed(0)}%`} />
-        <Metric label="No Show" value={`${visibleMetrics.noShow} (${visibleMetrics.noShowPercent.toFixed(0)}%)`} color={visibleMetrics.noShowPercent > 30 ? "#f87171" : undefined} onClick={leadsForType("no_show").length > 0 ? () => setLeadListType("no_show") : undefined} />
+        <Metric label="No Show" value={`${visibleMetrics.noShow} (${noShowDesfecho.toFixed(0)}%)`} color={noShowDesfecho > 30 ? "#f87171" : undefined} onClick={leadsForType("no_show").length > 0 ? () => setLeadListType("no_show") : undefined} />
         <Metric tone={TONE.amber} label="Sem Desfecho" value={visibleMetrics.semDesfecho} color={visibleMetrics.semDesfecho > 0 ? "#fb923c" : undefined} onClick={semDesfechoLeads.length > 0 ? () => setLeadListType("sem_desfecho") : undefined} />
         <Metric tone={TONE.amber} label="Qualificações" value={visibleMetrics.qualificacoes} />
         <Metric tone={TONE.amber} label="Cancelamentos" value={visibleMetrics.cancelamentos} />
