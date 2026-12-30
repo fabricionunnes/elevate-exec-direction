@@ -394,6 +394,46 @@ Deno.serve(async (req) => {
       return lista.find((e) => e.status === "active") || lista.find((e) => simples(e.name) === nome) || lista[0];
     };
 
+    // 4. Parcelas em atraso no Nexus sem negativação viva: entram no painel com o botão de negativar (30/12/2026).
+    const VIVAS = ["PENDING", "AWAITING_APPROVAL", "PROCESSED", "AWAITING_CANCELLATION"];
+    const hojeBr = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    const pagComNeg = new Set<string>();
+    const parcelaComNeg = new Set<string>();
+    for (const d of lista) {
+      if (!VIVAS.includes(d.status)) continue;
+      if (d.payment) pagComNeg.add(d.payment);
+      const inv = parcelaDe.get(d.payment);
+      if (inv?.id) parcelaComNeg.add(inv.id);
+    }
+    const { data: vencidas } = await supabase.from("company_invoices")
+      .select("id, company_id, description, due_date, status, amount_cents, pagarme_charge_id, payment_link_url")
+      .in("status", ["pending", "overdue"]).lt("due_date", hojeBr).order("due_date", { ascending: false }).limit(300);
+    const semNeg = ((vencidas || []) as any[]).filter((i) => {
+      const pid = pagamentoDaParcela(i);
+      return !parcelaComNeg.has(i.id) && !(pid && pagComNeg.has(pid));
+    });
+    const faltaEmp = [...new Set(semNeg.map((i) => i.company_id).filter((x) => x && !empresaDe.has(x)))] as string[];
+    for (const e of await emPedacos<any>(faltaEmp, async (p) => (await supabase.from("onboarding_companies").select("id, name, status").in("id", p)).data || [])) empresaDe.set(e.id, e);
+    const pedidoDe = new Map<string, any>();
+    for (const e of await emPedacos<any>(semNeg.map((i) => i.id), async (p) => (await supabase.from("asaas_negativacao_auto")
+      .select("invoice_id, status, motivo").in("invoice_id", p)).data || [])) pedidoDe.set(e.invoice_id, e);
+    const atrasadas = semNeg.map((i) => {
+      const emp = empresaDe.get(i.company_id) || null;
+      const ped = pedidoDe.get(i.id) || null;
+      return {
+        parcela_id: i.id,
+        empresa: emp ? { id: emp.id, nome: emp.name, status: emp.status } : null,
+        descricao: i.description || null,
+        vencimento: i.due_date,
+        valor: (Number(i.amount_cents) || 0) / 100,
+        dias_atraso: Math.max(0, Math.round((Date.parse(hojeBr) - Date.parse(i.due_date)) / 86400000)),
+        tem_cobranca: !!pagamentoDaParcela(i),
+        link: i.payment_link_url || null,
+        // só interessa o pedido que ficou com pendência; "cancelada" e "ativada" antigas não dizem nada aqui
+        pendencia: ped && ["sem_dados", "sem_cobranca", "erro", "nao_permitida"].includes(ped.status) ? { status: ped.status, motivo: ped.motivo || null } : null,
+      };
+    });
+
     const itens = lista.map((d) => {
       const p = pagamentos.get(d.payment) || null;
       const c = p ? clientes.get(p.customer) || null : null;
@@ -419,7 +459,7 @@ Deno.serve(async (req) => {
       };
     });
     console.log(`[asaas-negativacoes] por=${quem} itens=${itens.length}`);
-    return json({ ok: true, atualizado_em: new Date().toISOString(), total: itens.length, itens, bruto: quem === "service" && body.bruto === true ? lista.slice(0, 2) : undefined });
+    return json({ ok: true, atualizado_em: new Date().toISOString(), total: itens.length, itens, atrasadas, bruto: quem === "service" && body.bruto === true ? lista.slice(0, 2) : undefined });
   } catch (err: any) {
     return json({ ok: false, error: String(err?.message || err).slice(0, 300) }, 500);
   }
