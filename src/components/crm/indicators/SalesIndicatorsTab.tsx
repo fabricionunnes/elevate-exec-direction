@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, lazy, Suspense } from "react";
+import { Fragment, useEffect, useMemo, useState, lazy, Suspense, type ReactNode } from "react";
 
 // Card 3D das flags do time (three.js) — lazy pra não pesar o bundle do CRM
 const CRMTeamFlags3D = lazy(() => import("@/components/crm/CRMTeamFlags3D"));
 import { CRMGoalStrategyDialog } from "@/components/crm/CRMGoalStrategyDialog";
+import { SearchableSelect } from "@/components/crm/traffic/SearchableSelect";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,7 +41,7 @@ import { cn } from "@/lib/utils";
 import { getRemainingBusinessDaysInMonth } from "@/lib/businessDays";
 import { ImportSalesDialog } from "@/components/crm/ImportSalesDialog";
 import { TermVisionChart } from "@/components/crm/reports/TermVisionChart";
-import { ExportarDialog, BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_AZ_HEX, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
+import { ExportarDialog, type BlocoDashboard, BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_AZ_HEX, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
 import { CRMMarketingCostsDialog } from "@/components/crm/indicators/CRMMarketingCostsDialog";
 
 interface CloserMetrics {
@@ -81,9 +82,33 @@ interface ForecastRecord {
 
 type DateFilterType = "today" | "week" | "lastweek" | "month" | "lastmonth" | "quarter" | "custom";
 
+/** Blocos da antiga aba Comercial, na ordem em que apareciam. A Visão geral distribui cada um. */
+export const CHAVES_COMERCIAL = ["ranking", "resultados", "pipelineFuturo", "performance", "investimento", "discador", "entradasFunil", "quandoVende", "flags", "metas", "metaDiaria", "reunioes", "termVision", "graficos", "evolucao", "acumulado", "tabelaClosers", "forecast", "vendasPeriodo"] as const;
+export type ChaveComercial = (typeof CHAVES_COMERCIAL)[number];
+export type SecoesComercial = Record<ChaveComercial, ReactNode> & {
+  carregando: boolean;
+  /** filtros que só valem pros blocos de vendas (closer e produto) */
+  filtros: ReactNode;
+  importar: ReactNode;
+  estrategia: ReactNode;
+  blocosExport: BlocoDashboard[];
+};
+const COMERCIAL_CARREGANDO = {
+  ...(Object.fromEntries(CHAVES_COMERCIAL.map((k) => [k, null])) as Record<ChaveComercial, ReactNode>),
+  carregando: true, filtros: null, importar: null, estrategia: null, blocosExport: [],
+} as SecoesComercial;
+
 interface SalesIndicatorsTabProps {
   staffId?: string | null;
   staffRole?: string | null;
+  /** Período mandado pela Visão geral: quando vem, o filtro de data daqui some. */
+  periodoExterno?: { start: Date; end: Date } | null;
+  /** Pessoa escolhida no filtro de equipe da Visão geral. */
+  closerExterno?: string | null;
+  /** Produto (nome) escolhido no filtro da Visão geral. */
+  produtoExterno?: string | null;
+  /** Com children, o componente não desenha a própria tela: entrega os blocos pra quem chamou. */
+  children?: (secoes: SecoesComercial) => ReactNode;
 }
 
 // Busca TODAS as linhas paginando de 1000 em 1000. Sem isso o PostgREST corta
@@ -104,19 +129,29 @@ async function fetchAllRows<T = any>(buildQuery: () => any): Promise<T[]> {
   return all;
 }
 
-export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabProps = {}) => {
+export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerExterno, produtoExterno, children }: SalesIndicatorsTabProps = {}) => {
   const isCloserUser = staffRole === "closer";
   const isAdmin = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const [loading, setLoading] = useState(true);
-  const [selectedCloser, setSelectedCloser] = useState<string>(isCloserUser && staffId ? staffId : "all");
-  const [selectedProduct, setSelectedProduct] = useState<string>("all");
+  const [selectedCloserLocal, setSelectedCloser] = useState<string>(isCloserUser && staffId ? staffId : "all");
+  const [selectedProductLocal, setSelectedProduct] = useState<string>("all");
+  // closer travado no próprio usuário continua travado; fora isso, o filtro da Visão geral manda
+  const selectedCloser = !isCloserUser && closerExterno ? closerExterno : selectedCloserLocal;
+  const selectedProduct = produtoExterno || selectedProductLocal;
   const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   
   // Date filter state
-  const [dateFilter, setDateFilter] = useState<DateFilterType>("month");
-  const [customDateFrom, setCustomDateFrom] = useState<Date | undefined>(undefined);
-  const [customDateTo, setCustomDateTo] = useState<Date | undefined>(undefined);
+  const [dateFilterLocal, setDateFilter] = useState<DateFilterType>("month");
+  const [customDateFromLocal, setCustomDateFrom] = useState<Date | undefined>(undefined);
+  const [customDateToLocal, setCustomDateTo] = useState<Date | undefined>(undefined);
+  // Período da Visão geral entra como "personalizado". Guardado por milissegundo pra a data
+  // não ganhar identidade nova a cada render e recarregar tudo em laço.
+  const extIni = periodoExterno ? periodoExterno.start.getTime() : null;
+  const extFim = periodoExterno ? periodoExterno.end.getTime() : null;
+  const dateFilter: DateFilterType = extIni != null ? "custom" : dateFilterLocal;
+  const customDateFrom = useMemo(() => (extIni != null ? new Date(extIni) : customDateFromLocal), [extIni, customDateFromLocal]);
+  const customDateTo = useMemo(() => (extFim != null ? new Date(extFim) : customDateToLocal), [extFim, customDateToLocal]);
   
   // Raw data state (fetched from DB, unfiltered)
   const [rawSalesData, setRawSalesData] = useState<any[]>([]);
@@ -979,6 +1014,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metrics, callsMetrics, dailyGoal, closers, sales, forecasts, funnelTable, revenueEvolution, productDistribution, timingCharts, investimento, invest, callStats, callsByCloser, selectedCloser, selectedProduct, dateFilter, customDateFrom, customDateTo]);
 
+  if (loading && children) return <>{children(COMERCIAL_CARREGANDO)}{null}</>;
   if (loading) {
     return (
       <div className="p-4 md:p-6 space-y-6">
@@ -1022,10 +1058,8 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
     </div>
   );
 
-  return (
+  const cabecalho = (
     <>
-    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
-      <style>{VG_CSS}</style>
       <div>
         <h2 className="text-lg font-bold" style={{ color: VG_NAVY }}>Comercial</h2>
         <p className="text-xs text-muted-foreground">Receita contra a meta, pipeline, custo de aquisição e desempenho dos closers no período.</p>
@@ -1111,7 +1145,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
           </Button>
         </div>
       </div>
+    </>
+  );
 
+  const sec_ranking = (
+    <>
       {/* ── Ranking dos Closers (Top 3) ── */}
       {closers.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1133,6 +1171,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       )}
 
+    </>
+  );
+
+  const sec_resultados = (
+    <>
       {/* ── Resultados (verde) ── */}
       <Section tone={TONE.green} label="Resultados" cols="grid-cols-1 sm:grid-cols-3">
         <div className="rounded-lg border border-border/60 bg-card p-3">
@@ -1145,12 +1188,22 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         <Metric tone={TONE.green} label="Faltam" value={formatCurrency(metrics.faltaReceita)} color={metrics.faltaReceita > 0 ? "#fbbf24" : TONE.green} />
       </Section>
 
+    </>
+  );
+
+  const sec_pipelineFuturo = (
+    <>
       {/* ── Pipeline futuro (azul) ── */}
       <Section tone={TONE.blue} label="Pipeline futuro" cols="grid-cols-2">
         <Metric tone={TONE.blue} label="Forecast" value={formatCurrency(metrics.forecast)} color={TONE.blue} />
         <Metric tone={TONE.blue} label="Em negociação" value={formatCurrency(metrics.emNegociacao)} color={TONE.blue} />
       </Section>
 
+    </>
+  );
+
+  const sec_performance = (
+    <>
       {/* ── Performance (roxo) ── */}
       <Section tone={TONE.violet} label="Performance" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         <Metric tone={TONE.violet} label="% Meta" value={`${metaPercent.toFixed(1)}%`} color={metaPercent >= 100 ? "#34d399" : metaPercent >= 70 ? undefined : "#f87171"} />
@@ -1161,6 +1214,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         <Metric tone={TONE.violet} label="% Projetado" value={`${metrics.projecaoPercent.toFixed(0)}%`} />
       </Section>
 
+    </>
+  );
+
+  const sec_investimento = (
+    <>
       {/* ── Investimento e CAC (âmbar): tráfego Meta + discador + outros custos sobre o resultado do CRM ── */}
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -1194,6 +1252,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </div>
 
+    </>
+  );
+
+  const sec_discador = (
+    <>
       {/* ── Discador — reuniões e custos (âmbar) — SÓ do discador, não o total ── */}
       <Section tone={TONE.amber} label="Discador — Reuniões e Custos (só via discador)" cols="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
         <Metric tone={TONE.amber} label="Ligações (via discador)" value={callStats.discador} />
@@ -1204,6 +1267,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         <Metric tone={TONE.amber} label="Custo / Reunião Agendada" value={dialerOutcomes.scheduled > 0 && dialerCostBrl > 0 ? formatCurrency(dialerCostBrl / dialerOutcomes.scheduled) : "—"} />
       </Section>
 
+    </>
+  );
+
+  const sec_entradasFunil = (
+    <>
       {/* ── Entradas de leads por funil (verde) — tabela ── */}
       {funnelTable.length > 0 && (
         <div className="rounded-lg border border-border/60 bg-card p-4">
@@ -1266,6 +1334,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       )}
 
+    </>
+  );
+
+  const sec_quandoVende = (
+    <>
       {/* ── Quando vende: dia da semana + semana do mês + dia do mês (heatmap) ── */}
       <div className="grid gap-4">
         <div className="rounded-lg border border-border/60 bg-card p-4">
@@ -1342,11 +1415,21 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </div>
 
+    </>
+  );
+
+  const sec_flags = (
+    <>
       {/* ── Flags do time (3D): performance vs meta dos 3 últimos meses fechados ── */}
       <Suspense fallback={null}>
         <CRMTeamFlags3D />
       </Suspense>
 
+    </>
+  );
+
+  const sec_metas = (
+    <>
       {/* ── Metas (Meta / Super / Hiper) ── */}
       <GlowCard glowColor="shadow-primary/10">
         <div className="relative p-5 space-y-5">
@@ -1372,6 +1455,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const sec_metaDiaria = (
+    <>
       {/* ── Meta Diária ── */}
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="flex flex-col lg:flex-row lg:items-center gap-4">
@@ -1411,6 +1499,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </div>
 
+    </>
+  );
+
+  const sec_reunioes = (
+    <>
       {/* ── Reuniões (azul) — TOTAL real (todas as origens) ── */}
       <Section tone={TONE.blue} label="Reuniões (total — todas as origens)" cols="grid-cols-3">
         <Metric tone={TONE.blue} label="Agendadas" value={callsMetrics.agendadas} color={TONE.blue} />
@@ -1418,9 +1511,19 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         <Metric tone={TONE.blue} label="No Show" value={`${callsMetrics.noShowPercent.toFixed(0)}%`} color={callsMetrics.noShowPercent > 30 ? "#f87171" : undefined} />
       </Section>
 
+    </>
+  );
+
+  const sec_termVision = (
+    <>
       {/* ── Term Vision Chart ── */}
       <TermVisionChart />
 
+    </>
+  );
+
+  const sec_graficos = (
+    <>
       {/* ── Gráficos ── */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Receita por Produto */}
@@ -1499,6 +1602,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </GlowCard>
       </div>
 
+    </>
+  );
+
+  const sec_evolucao = (
+    <>
       {/* ── Evolução de Receita ── */}
       <GlowCard glowColor="shadow-emerald-500/10">
         <div className="p-5">
@@ -1542,6 +1650,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const sec_acumulado = (
+    <>
       {/* ── Acumulado por Closer ── */}
       {dailyRevenueData.length > 0 && closers.length > 0 && (
         <GlowCard glowColor="shadow-sky-500/10">
@@ -1573,6 +1686,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </GlowCard>
       )}
 
+    </>
+  );
+
+  const sec_tabelaClosers = (
+    <>
       {/* ── Tabela: Desempenho dos Closers ── */}
       <GlowCard glowColor="shadow-amber-500/10">
         <div className="p-5 pb-0">
@@ -1634,6 +1752,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </div>
       </GlowCard>
 
+    </>
+  );
+
+  const sec_forecast = (
+    <>
       {/* ── Forecast ── */}
       {forecasts.length > 0 && (
         <GlowCard glowColor="shadow-cyan-500/10">
@@ -1675,6 +1798,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
         </GlowCard>
       )}
 
+    </>
+  );
+
+  const sec_vendasPeriodo = (
+    <>
       {/* ── Vendas do Período ── */}
       <GlowCard glowColor="shadow-emerald-500/10">
         <div className="p-5 pb-0">
@@ -1723,8 +1851,11 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
           </Table>
         </div>
       </GlowCard>
-    </div>
+    </>
+  );
 
+  const dialogos = (
+    <>
     <ImportSalesDialog
       open={importDialogOpen}
       onOpenChange={setImportDialogOpen}
@@ -1736,6 +1867,40 @@ export const SalesIndicatorsTab = ({ staffId, staffRole }: SalesIndicatorsTabPro
     <ExportarDialog open={exportOpen} onOpenChange={setExportOpen} blocos={blocosExport} nomeArquivo={`vendas-${format(getDateRange().start, "yyyy-MM-dd")}`} />
     <CRMMarketingCostsDialog open={costsDialogOpen} onOpenChange={setCostsDialogOpen} mesInicial={getDateRange().start}
       podeEditar={staffRole === "master" || staffRole === "admin"} onChanged={() => setInvestTick(t => t + 1)} />
+    </>
+  );
+
+  const secoes: SecoesComercial = {
+    carregando: false, ranking: sec_ranking, resultados: sec_resultados, pipelineFuturo: sec_pipelineFuturo, performance: sec_performance, investimento: sec_investimento, discador: sec_discador, entradasFunil: sec_entradasFunil, quandoVende: sec_quandoVende, flags: sec_flags, metas: sec_metas, metaDiaria: sec_metaDiaria, reunioes: sec_reunioes, termVision: sec_termVision, graficos: sec_graficos, evolucao: sec_evolucao, acumulado: sec_acumulado, tabelaClosers: sec_tabelaClosers, forecast: sec_forecast, vendasPeriodo: sec_vendasPeriodo,
+    filtros: (
+      <>
+        {!isCloserUser && !closerExterno && (
+          <div className="w-[190px]"><SearchableSelect value={selectedCloser} onChange={setSelectedCloser} options={[{ value: "all", label: "Todos os closers" }, ...closers.map(c => ({ value: c.id, label: c.name }))]} /></div>
+        )}
+        {!produtoExterno && (
+          <div className="w-[190px]"><SearchableSelect value={selectedProduct} onChange={setSelectedProduct} options={[{ value: "all", label: "Todos os produtos (vendas)" }, ...productOptions.map(name => ({ value: name, label: name }))]} /></div>
+        )}
+      </>
+    ),
+    importar: (
+      <Button variant="outline" size="sm" onClick={() => setImportDialogOpen(true)} className="h-9 text-xs gap-1.5">
+        <Upload className="h-3.5 w-3.5" /> Importar vendas
+      </Button>
+    ),
+    estrategia: <CRMGoalStrategyDialog />,
+    blocosExport,
+  };
+  // Dentro da Visão geral (30/12/2026): quem monta a tela é ela; aqui só saem os blocos.
+  if (children) return <>{children(secoes)}{dialogos}</>;
+
+  return (
+    <>
+    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
+      <style>{VG_CSS}</style>
+      {cabecalho}
+      {CHAVES_COMERCIAL.map((k) => <Fragment key={k}>{secoes[k]}</Fragment>)}
+    </div>
+    {dialogos}
     </>
   );
 };
