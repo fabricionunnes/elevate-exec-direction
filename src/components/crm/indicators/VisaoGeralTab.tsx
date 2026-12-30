@@ -544,13 +544,13 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
     const itens: { texto: string; detalhe: string; nivel: "alto" | "medio" | "ok"; onClick: () => void }[] = [];
     if (noShowPct != null) itens.push({ texto: `No-show em ${Math.round(noShowPct * 100)}% das reuniões`, detalhe: `${n(A.no_show)} não realizadas de ${n(A.realizados) + n(A.no_show)}`, nivel: noShowPct > 0.3 ? "alto" : noShowPct > 0.15 ? "medio" : "ok", onClick: () => navegar("presales") });
     if (atend) itens.push({ texto: `${inteiro(ak.aguardando)} atendimentos aguardando resposta`, detalhe: `meta: zero na fila. ${inteiro(ak.sem_resposta)} sem nenhuma resposta`, nivel: n(ak.aguardando) > 20 ? "alto" : n(ak.aguardando) > 0 ? "medio" : "ok", onClick: () => navegar("atendimento") });
-    if (metaProrata > 0) { const falta = Math.max(0, metaProrata - n(A.receita)); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} pra meta do período` : "Meta do período batida", detalhe: `${moeda(A.receita)} de ${moeda(metaProrata)} (${pct(n(A.receita), metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => navegar("sales") }); }
+    if (metaProrata > 0 && !mostrarComercial) { const falta = Math.max(0, metaProrata - n(A.receita)); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} pra meta do período` : "Meta do período batida", detalhe: `${moeda(A.receita)} de ${moeda(metaProrata)} (${pct(n(A.receita), metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => navegar("sales") }); }
     itens.push({ texto: `${inteiro(dados.leads_sem_dono_total)} leads do período sem dono`, detalhe: "abertos e sem responsável", nivel: n(dados.leads_sem_dono_total) > 10 ? "alto" : n(dados.leads_sem_dono_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads sem dono", sub: `${inteiro(dados.leads_sem_dono_total)} no total, os 30 mais recentes`, itens: dados.leads_sem_dono || [] }) });
     itens.push({ texto: `${inteiro(dados.leads_parados_total)} leads parados há mais de 7 dias na etapa`, detalhe: "base viva: abertos, criados nos últimos 120 dias", nivel: n(dados.leads_parados_total) > 50 ? "alto" : n(dados.leads_parados_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads parados na etapa", sub: `${inteiro(dados.leads_parados_total)} no total, os 30 de maior valor`, itens: dados.leads_parados || [] }) });
     const caras = campanhas.filter((c) => c.cpl != null && cplMedio > 0 && (c.cpl as number) > cplMedio * 1.3);
     if (campanhas.some((c) => c.cpl != null)) itens.push({ texto: caras.length ? `${caras.length} campanha(s) com CPL acima da média` : "Nenhuma campanha com CPL fora da média", detalhe: caras.length ? caras.map((c) => `${c.nome}: ${moedaCheia(c.cpl)}`).join(", ") : `CPL médio ${moedaCheia(cplMedio)}`, nivel: caras.length ? "medio" : "ok", onClick: () => navegar("traffic") });
     return itens;
-  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, navegar]);
+  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, navegar, mostrarComercial]);
 
   const blocosExport = useMemo(() => {
     const kv = (k: keyof typeof kpis) => ({ atual: kpis[k][0] ?? "", anterior: kpis[k][1] ?? "" });
@@ -580,7 +580,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
       <div className="flex flex-wrap items-start gap-2">
         <div>
           <h2 className="text-lg font-bold" style={{ color: NAVY }}>Visão geral</h2>
-          <p className="text-xs text-muted-foreground">Da aquisição à receita, em um só lugar. {texto}{dados?.periodo ? `, comparado com os ${n(dados.periodo.dias)} dias anteriores` : ""}.</p>
+          <p className="text-xs text-muted-foreground">Da aquisição à receita, em um só lugar. {texto.charAt(0).toUpperCase() + texto.slice(1)}{dados?.periodo ? `, comparado com os ${n(dados.periodo.dias)} dias anteriores` : ""}.</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="w-[180px]"><SearchableSelect value={funilSel} onChange={setFunilSel} options={[{ value: "all", label: "Todos os funis" }, ...funis.map((f) => ({ value: f.id, label: f.name }))]} /></div>
