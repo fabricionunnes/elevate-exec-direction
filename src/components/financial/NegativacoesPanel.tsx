@@ -11,12 +11,13 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ExternalLink, Loader2, RefreshCw, Scale, Search, ShieldAlert, ShieldOff } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Loader2, RefreshCw, Scale, Search, ShieldAlert, ShieldOff } from "lucide-react";
 
 // Negativações (Serasa) da conta Asaas, lidas na hora pela função asaas-negativacoes (23/12/2026).
 // 30/12/2026, Fabrício: a tela mostra só quem está negativado de fato ou já em atraso (com ou sem negativação
 // ligada), e a parcela em atraso tem o botão de negativar aqui mesmo. Negativação ligada em parcela que ainda
 // não venceu fica fora da visão padrão (filtro "Ligada, ainda não venceu").
+// Botão Ignorar: a linha some de todas as visões e só aparece no filtro "Ignorados".
 
 interface Negativacao {
   id: string;
@@ -33,6 +34,8 @@ interface Negativacao {
   cliente: { id: string; nome: string | null; documento: string | null } | null;
   empresa: { id: string; nome: string; status: string | null } | null;
   parcela_id: string | null;
+  chave_ignorar?: string;
+  ignorado?: boolean;
 }
 
 interface Atrasada {
@@ -45,6 +48,8 @@ interface Atrasada {
   tem_cobranca: boolean;
   link: string | null;
   pendencia: { status: string; motivo: string | null } | null;
+  chave_ignorar?: string;
+  ignorado?: boolean;
 }
 
 type Grupo = "negativado" | "prazo" | "sem" | "futura" | "encerrada";
@@ -69,6 +74,8 @@ interface Linha {
   link: string | null;
   parcelaId: string | null;
   diasAtraso: number;
+  chaveIgnorar: string | null;
+  ignorado: boolean;
 }
 
 const COR: Record<string, string> = {
@@ -90,6 +97,7 @@ const FILTROS = [
   { value: "futura", label: "Ligada, ainda não venceu" },
   { value: "encerrada", label: "Encerradas" },
   { value: "todas", label: "Todas" },
+  { value: "ignorado", label: "Ignorados" },
 ];
 
 const brl = (v: number | null | undefined) =>
@@ -165,6 +173,8 @@ export function NegativacoesPanel() {
         link: i.cobranca?.link || null,
         parcelaId: i.parcela_id,
         diasAtraso: vencida && venc ? diasEntre(venc, hoje) : 0,
+        chaveIgnorar: i.chave_ignorar || null,
+        ignorado: !!i.ignorado,
       };
     });
     const doNexus: Linha[] = atrasadas.map((a) => ({
@@ -187,6 +197,8 @@ export function NegativacoesPanel() {
       link: a.link,
       parcelaId: a.parcela_id,
       diasAtraso: a.dias_atraso,
+      chaveIgnorar: a.chave_ignorar || null,
+      ignorado: !!a.ignorado,
     }));
     return [...doAsaas, ...doNexus];
   }, [itens, atrasadas]);
@@ -195,12 +207,14 @@ export function NegativacoesPanel() {
     const q = semAcento(busca.trim());
     const ordem: Record<Grupo, number> = { negativado: 0, prazo: 1, sem: 2, futura: 3, encerrada: 4 };
     return linhas
-      .filter((l) => (filtro === "todas" ? true : filtro === "padrao" ? ["negativado", "prazo", "sem"].includes(l.grupo) : l.grupo === filtro))
+      // linha ignorada só aparece no filtro "Ignorados"
+      .filter((l) => (filtro === "ignorado" ? l.ignorado : !l.ignorado))
+      .filter((l) => (filtro === "todas" || filtro === "ignorado" ? true : filtro === "padrao" ? ["negativado", "prazo", "sem"].includes(l.grupo) : l.grupo === filtro))
       .filter((l) => !q || semAcento(`${l.nome} ${l.nomeNexus || ""} ${l.descricao || ""}`).includes(q))
       .sort((a, b) => ordem[a.grupo] - ordem[b.grupo] || (b.vencimento || "").localeCompare(a.vencimento || ""));
   }, [linhas, busca, filtro]);
 
-  const doGrupo = (g: Grupo) => linhas.filter((l) => l.grupo === g);
+  const doGrupo = (g: Grupo) => linhas.filter((l) => l.grupo === g && !l.ignorado);
   const soma = (l: Linha[]) => l.reduce((s, i) => s + i.valor, 0);
   const negativados = doGrupo("negativado");
   const noPrazo = doGrupo("prazo");
@@ -221,6 +235,24 @@ export function NegativacoesPanel() {
       await carregar();
     } catch (e) {
       toast.error("Erro ao falar com o Asaas" + (e instanceof Error && e.message ? `: ${e.message}` : ""));
+    } finally {
+      setAgindo(null);
+    }
+  };
+
+  // Ignorar só esconde a linha da visão padrão; nada muda no Asaas. Volta pelo filtro "Ignorados".
+  const ignorar = async (l: Linha, valor: boolean) => {
+    if (!l.chaveIgnorar) return;
+    setAgindo(l.chave);
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", { body: { action: "ignorar", chave: l.chaveIgnorar, ignorar: valor } });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "Não gravou");
+      setItens((prev) => prev.map((i) => (i.chave_ignorar === l.chaveIgnorar ? { ...i, ignorado: valor } : i)));
+      setAtrasadas((prev) => prev.map((a) => (a.chave_ignorar === l.chaveIgnorar ? { ...a, ignorado: valor } : a)));
+      toast.success(valor ? `${l.nome} ignorado. Para ver de novo, filtre por Ignorados.` : `${l.nome} voltou para a lista`);
+    } catch (e) {
+      toast.error("Não consegui gravar" + (e instanceof Error && e.message ? `: ${e.message}` : ""));
     } finally {
       setAgindo(null);
     }
@@ -348,16 +380,24 @@ export function NegativacoesPanel() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
-                          {l.grupo === "sem" && l.parcelaId && (
+                          {l.grupo === "sem" && l.parcelaId && !l.ignorado && (
                             <Button size="sm" className="gap-1" disabled={agindo === l.chave} onClick={() => setConfirmar({ linha: l, acao: "ligar" })}>
                               {agindo === l.chave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scale className="h-3.5 w-3.5" />}
                               Negativar
                             </Button>
                           )}
-                          {(l.grupo === "prazo" || l.grupo === "futura") && l.parcelaId && (
+                          {(l.grupo === "prazo" || l.grupo === "futura") && l.parcelaId && !l.ignorado && (
                             <Button size="sm" variant="outline" className="gap-1" disabled={agindo === l.chave} onClick={() => setConfirmar({ linha: l, acao: "desligar" })}>
                               {agindo === l.chave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldOff className="h-3.5 w-3.5" />}
                               Desligar
+                            </Button>
+                          )}
+                          {l.chaveIgnorar && (
+                            <Button size="sm" variant="ghost" className="gap-1 text-muted-foreground" disabled={agindo === l.chave}
+                              title={l.ignorado ? "Voltar a mostrar na lista" : "Esconder da lista. Para ver de novo, filtre por Ignorados."}
+                              onClick={() => ignorar(l, !l.ignorado)}>
+                              {l.ignorado ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                              {l.ignorado ? "Mostrar de novo" : "Ignorar"}
                             </Button>
                           )}
                           {l.link && (
