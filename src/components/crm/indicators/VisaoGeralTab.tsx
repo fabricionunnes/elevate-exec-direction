@@ -16,7 +16,10 @@ import { duracao } from "@/lib/exportXlsx";
 import { toast } from "sonner";
 import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, useTemaEscuro, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
-import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type Periodo } from "./dashboardShared";
+import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo } from "./dashboardShared";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SalesIndicatorsTab, type SecoesComercial } from "./SalesIndicatorsTab";
+import { PreSalesIndicatorsTab, type SecoesPreVendas } from "./PreSalesIndicatorsTab";
 
 // Paleta sóbria: uma cor de destaque e tons acinzentados
 // As cores de destaque vêm de variáveis CSS: no tema escuro o navy fixo sumia
@@ -44,6 +47,18 @@ interface Props {
   lockedStaffId?: string | null;
   /** Abre outra aba dos indicadores (detalhe por trás de um card). */
   onNavigate?: (tab: string) => void;
+  staffRole?: string | null;
+  /** Blocos da antiga aba Comercial: todos menos SDR. */
+  mostrarComercial?: boolean;
+  /** Blocos da antiga aba Pré vendas: todos menos closer. */
+  mostrarPreVendas?: boolean;
+}
+
+/** Exportação da Visão geral somada aos blocos de vendas. Fica num componente próprio pra a lista
+ *  não ganhar identidade nova a cada render (o diálogo remarcaria tudo a cada clique). */
+function ExportarJunto({ open, onOpenChange, base, extra, nomeArquivo }: { open: boolean; onOpenChange: (v: boolean) => void; base: BlocoDashboard[]; extra: BlocoDashboard[] | null; nomeArquivo: string }) {
+  const blocos = useMemo(() => [...base, ...(extra || []).map((b) => ({ ...b, chave: `vendas_${b.chave}`, rotulo: `Vendas: ${b.rotulo}` }))], [base, extra]);
+  return <ExportarDialog open={open} onOpenChange={onOpenChange} blocos={blocos} nomeArquivo={nomeArquivo} />;
 }
 
 interface Invest { meta: number; discador: number; outros: number; total: number; leads: number }
@@ -293,7 +308,7 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
 }
 
 
-export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
+export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>({ key: "mes" });
   const [funilSel, setFunilSel] = useState("all");
   const [funis, setFunis] = useState<{ id: string; name: string }[]>([]);
@@ -480,18 +495,43 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
   const pipelineEtapas: any[] = dados?.pipeline_etapas || [];
   const receitaCanal = origensLista.filter((o) => n(o.receita) > 0).sort((a, b) => n(b.receita) - n(a.receita));
 
+  // "sales" e "presales" eram abas; agora são seções desta tela, então o clique rola até elas.
+  const navegar = useCallback((tab: string) => {
+    const alvo = tab === "sales" ? "vg-secao-vendas" : tab === "presales" ? "vg-secao-prevendas" : null;
+    if (alvo) { document.getElementById(alvo)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    onNavigate?.(tab);
+  }, [onNavigate]);
+
+  // Período pros blocos de vendas e pré-vendas (vai até o fim do mês/semana/trimestre em curso).
+  // Intervalo livre pela metade não recarrega nada, igual à carga principal.
+  const [periodoCheio, setPeriodoCheio] = useState(() => intervaloCheio(periodo));
+  useEffect(() => {
+    if (periodo.key === "custom" && (!periodo.from || !periodo.to)) return;
+    setPeriodoCheio(intervaloCheio(periodo));
+  }, [periodo]);
+  // Fora da gestão cada lado já se trava sozinho (closer nas vendas, SDR na pré-venda), como era nas abas.
+  const pessoa = !lockedStaffId && equipe !== "all" ? equipe : null;
+  const comComercial = (fn: (s: SecoesComercial | null) => ReactNode): ReactNode =>
+    mostrarComercial
+      ? <SalesIndicatorsTab staffId={staffId} staffRole={staffRole} periodoExterno={periodoCheio} closerExterno={pessoa} produtoExterno={produto === "all" ? null : produto}>{fn}</SalesIndicatorsTab>
+      : fn(null);
+  const comPreVendas = (fn: (p: SecoesPreVendas | null) => ReactNode): ReactNode =>
+    mostrarPreVendas
+      ? <PreSalesIndicatorsTab staffId={staffId} staffRole={staffRole} periodoExterno={periodoCheio} sdrExterno={pessoa} funilExterno={funilSel === "all" ? null : funilSel}>{fn}</PreSalesIndicatorsTab>
+      : fn(null);
+
   const atencao = useMemo(() => {
     if (!dados) return [] as { texto: string; detalhe: string; nivel: "alto" | "medio" | "ok"; onClick: () => void }[];
     const itens: { texto: string; detalhe: string; nivel: "alto" | "medio" | "ok"; onClick: () => void }[] = [];
-    if (noShowPct != null) itens.push({ texto: `No-show em ${Math.round(noShowPct * 100)}% das reuniões`, detalhe: `${n(A.no_show)} não realizadas de ${n(A.realizados) + n(A.no_show)}`, nivel: noShowPct > 0.3 ? "alto" : noShowPct > 0.15 ? "medio" : "ok", onClick: () => onNavigate?.("presales") });
-    if (atend) itens.push({ texto: `${inteiro(ak.aguardando)} atendimentos aguardando resposta`, detalhe: `meta: zero na fila. ${inteiro(ak.sem_resposta)} sem nenhuma resposta`, nivel: n(ak.aguardando) > 20 ? "alto" : n(ak.aguardando) > 0 ? "medio" : "ok", onClick: () => onNavigate?.("atendimento") });
-    if (metaProrata > 0) { const falta = Math.max(0, metaProrata - n(A.receita)); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} pra meta do período` : "Meta do período batida", detalhe: `${moeda(A.receita)} de ${moeda(metaProrata)} (${pct(n(A.receita), metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => onNavigate?.("sales") }); }
+    if (noShowPct != null) itens.push({ texto: `No-show em ${Math.round(noShowPct * 100)}% das reuniões`, detalhe: `${n(A.no_show)} não realizadas de ${n(A.realizados) + n(A.no_show)}`, nivel: noShowPct > 0.3 ? "alto" : noShowPct > 0.15 ? "medio" : "ok", onClick: () => navegar("presales") });
+    if (atend) itens.push({ texto: `${inteiro(ak.aguardando)} atendimentos aguardando resposta`, detalhe: `meta: zero na fila. ${inteiro(ak.sem_resposta)} sem nenhuma resposta`, nivel: n(ak.aguardando) > 20 ? "alto" : n(ak.aguardando) > 0 ? "medio" : "ok", onClick: () => navegar("atendimento") });
+    if (metaProrata > 0) { const falta = Math.max(0, metaProrata - n(A.receita)); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} pra meta do período` : "Meta do período batida", detalhe: `${moeda(A.receita)} de ${moeda(metaProrata)} (${pct(n(A.receita), metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => navegar("sales") }); }
     itens.push({ texto: `${inteiro(dados.leads_sem_dono_total)} leads do período sem dono`, detalhe: "abertos e sem responsável", nivel: n(dados.leads_sem_dono_total) > 10 ? "alto" : n(dados.leads_sem_dono_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads sem dono", sub: `${inteiro(dados.leads_sem_dono_total)} no total, os 30 mais recentes`, itens: dados.leads_sem_dono || [] }) });
     itens.push({ texto: `${inteiro(dados.leads_parados_total)} leads parados há mais de 7 dias na etapa`, detalhe: "base viva: abertos, criados nos últimos 120 dias", nivel: n(dados.leads_parados_total) > 50 ? "alto" : n(dados.leads_parados_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads parados na etapa", sub: `${inteiro(dados.leads_parados_total)} no total, os 30 de maior valor`, itens: dados.leads_parados || [] }) });
     const caras = campanhas.filter((c) => c.cpl != null && cplMedio > 0 && (c.cpl as number) > cplMedio * 1.3);
-    if (campanhas.some((c) => c.cpl != null)) itens.push({ texto: caras.length ? `${caras.length} campanha(s) com CPL acima da média` : "Nenhuma campanha com CPL fora da média", detalhe: caras.length ? caras.map((c) => `${c.nome}: ${moedaCheia(c.cpl)}`).join(", ") : `CPL médio ${moedaCheia(cplMedio)}`, nivel: caras.length ? "medio" : "ok", onClick: () => onNavigate?.("traffic") });
+    if (campanhas.some((c) => c.cpl != null)) itens.push({ texto: caras.length ? `${caras.length} campanha(s) com CPL acima da média` : "Nenhuma campanha com CPL fora da média", detalhe: caras.length ? caras.map((c) => `${c.nome}: ${moedaCheia(c.cpl)}`).join(", ") : `CPL médio ${moedaCheia(cplMedio)}`, nivel: caras.length ? "medio" : "ok", onClick: () => navegar("traffic") });
     return itens;
-  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, onNavigate]);
+  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, navegar]);
 
   const blocosExport = useMemo(() => {
     const kv = (k: keyof typeof kpis) => ({ atual: kpis[k][0] ?? "", anterior: kpis[k][1] ?? "" });
@@ -516,7 +556,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
   const vazio = !dados || (!n(A.leads) && !n(A.vendas) && !n(A.receita));
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl">
+    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
       <style>{VG_CSS}</style>
       <div className="flex flex-wrap items-start gap-2">
         <div>
@@ -534,7 +574,6 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setExportOpen(true)} disabled={!dados}><Download className="h-3.5 w-3.5" /> Exportar</Button>
         </div>
       </div>
-      <ExportarDialog open={exportOpen} onOpenChange={setExportOpen} blocos={blocosExport} nomeArquivo={`visao-geral-${periodo.key}`} />
 
       <Dialog open={!!lista} onOpenChange={(v) => { if (!v) setLista(null); }}>
         <DialogContent className="max-w-lg">
@@ -553,12 +592,11 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
         </DialogContent>
       </Dialog>
 
-      {carregando && !dados ? (
-        <div className="py-16 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Carregando a visão geral...</div>
-      ) : vazio ? (
-        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Nenhum lead, venda ou receita no período com esses filtros.</CardContent></Card>
-      ) : (
-        <>
+      {(() => {
+        // Só monta os blocos da Visão geral quando há dado (eles leem `dados` direto).
+        const ok = !!dados && !vazio;
+        const v0 = ok ? (
+          <>
           {/* 0. Meta do período: meta, % atingido, projeção (03/11/2026) */}
           {(() => {
             const receita = n(A.receita);
@@ -569,20 +607,23 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 <KpiMeta label="Meta do período" valor={metaProrata > 0 ? moeda(metaProrata) : "sem meta"}
                   sub={metaProrata > 0 ? `meta do mês ${moeda(dados?.meta?.mes_total)}, proporcional a ${projecao.dias} dia${projecao.dias === 1 ? "" : "s"}` : "nenhuma meta de Vendas cadastrada pros meses do período"}
-                  dica="Soma das metas de Vendas do time nos meses do período, proporcional aos dias" onClick={() => onNavigate?.("sales")} />
+                  dica="Soma das metas de Vendas do time nos meses do período, proporcional aos dias" onClick={() => navegar("sales")} />
                 <KpiMeta label="% da meta atingido" valor={metaProrata > 0 ? pct(receita, metaProrata) : "-"} cor={corAtingido}
                   sub={metaProrata > 0 ? `${moeda(receita)} de ${moeda(metaProrata)}${esperadoAteHoje > 0 && !projecao.fechado ? ` · esperado até hoje ${moeda(esperadoAteHoje)}` : ""}` : ""}
-                  dica="Receita do período sobre a meta. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => onNavigate?.("sales")} />
+                  dica="Receita do período sobre a meta. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => navegar("sales")} />
                 <KpiMeta label="Projeção do período" valor={projecao.decorridos > 0 ? moeda(projecao.valor) : "-"} cor={corProj}
                   sub={projecao.fechado ? "período encerrado: igual à receita" : projecao.decorridos > 0 ? `${moeda(projecao.porDia)} por dia · ${projecao.decorridos} de ${projecao.dias} dias` : "o período ainda não começou"}
-                  dica="Ritmo médio por dia decorrido, esticado até o fim do período" onClick={() => onNavigate?.("sales")} />
+                  dica="Ritmo médio por dia decorrido, esticado até o fim do período" onClick={() => navegar("sales")} />
                 <KpiMeta label="% projetado da meta" valor={metaProrata > 0 && projecao.decorridos > 0 ? pct(projecao.valor, metaProrata) : "-"} cor={corProj}
                   sub={metaProrata > 0 && projecao.decorridos > 0 ? (projecao.valor >= metaProrata ? `bate a meta com folga de ${moeda(projecao.valor - metaProrata)}` : `faltariam ${moeda(metaProrata - projecao.valor)} nesse ritmo`) : ""}
-                  dica="Projeção do período sobre a meta" onClick={() => onNavigate?.("sales")} />
+                  dica="Projeção do período sobre a meta" onClick={() => navegar("sales")} />
               </div>
             );
           })()}
-
+          </>
+        ) : null;
+        const v0b = ok ? (
+          <>
           {/* 0b. Metas compostas: quantidade de vendas, ticket médio e conversão (Fabrício, 04/11/2026:
               "quero as metas de ticket, de conversão e de quantidade de vendas também, e o percentual
               atingido de cada um"). Mesmas metas do CRM Comercial que valem pra comissão. */}
@@ -604,50 +645,56 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <KpiMeta label="Quantidade de vendas × meta" valor={qtdProrata > 0 ? pct(vendas, qtdProrata) : "sem meta"} cor={corQtd}
                   sub={qtdProrata > 0 ? `${inteiro(vendas)} de ${umDec(qtdProrata)} vendas · meta do mês ${inteiro(M.qtd_mes_total)}, proporcional a ${projecao.dias} dia${projecao.dias === 1 ? "" : "s"}` : "nenhuma meta de Quantidade de Vendas cadastrada"}
-                  dica="Vendas do período sobre a soma das metas de Quantidade de Vendas do time, proporcional aos dias. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => onNavigate?.("sales")} />
+                  dica="Vendas do período sobre a soma das metas de Quantidade de Vendas do time, proporcional aos dias. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => navegar("sales")} />
                 <KpiMeta label="Ticket médio × meta" valor={metaTicket > 0 ? (vendas > 0 ? pct(ticket, metaTicket) : "-") : "sem meta"} cor={corTicket}
                   sub={metaTicket > 0 ? (vendas > 0 ? `${moeda(ticket)} de ${moeda(metaTicket)}` : `sem vendas no período · meta ${moeda(metaTicket)}`) : "nenhuma meta de Ticket Médio cadastrada"}
-                  dica="Receita dividida pelas vendas do período, sobre a meta de Ticket Médio (média entre os closers com meta). Verde = meta batida; vermelho = abaixo de 70%" onClick={() => onNavigate?.("sales")} />
+                  dica="Receita dividida pelas vendas do período, sobre a meta de Ticket Médio (média entre os closers com meta). Verde = meta batida; vermelho = abaixo de 70%" onClick={() => navegar("sales")} />
                 <KpiMeta label="Conversão × meta" valor={metaConv > 0 ? (realizados > 0 ? pct(conv, metaConv) : "-") : "sem meta"} cor={corConv}
                   sub={metaConv > 0 ? (realizados > 0 ? `${pctDec(conv)} de ${pctDec(metaConv)} · ${inteiro(vendas)} venda${vendas === 1 ? "" : "s"} em ${inteiro(realizados)} reuni${realizados === 1 ? "ão" : "ões"} realizada${realizados === 1 ? "" : "s"}` : `sem reuniões realizadas · meta ${pctDec(metaConv)}`) : "nenhuma meta de Conversão cadastrada"}
-                  dica="Vendas sobre reuniões realizadas (a mesma conta da comissão), contra a meta de Conversão (média entre os closers com meta). Verde = meta batida; vermelho = abaixo de 70%" onClick={() => onNavigate?.("sales")} />
+                  dica="Vendas sobre reuniões realizadas (a mesma conta da comissão), contra a meta de Conversão (média entre os closers com meta). Verde = meta batida; vermelho = abaixo de 70%" onClick={() => navegar("sales")} />
               </div>
             );
           })()}
-
+          </>
+        ) : null;
+        const vKpis = ok ? (
+          <>
           {/* 1. KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-            <KpiVar label="Receita total" valor={kpis.receita[0]} anterior={kpis.receita[1]} formato={moeda} dica="Vendas ganhas no período (crm_sales, fora de funis de evento), igual à aba Vendas" onClick={() => onNavigate?.("sales")} />
+            <KpiVar label="Receita total" valor={kpis.receita[0]} anterior={kpis.receita[1]} formato={moeda} dica="Vendas ganhas no período (crm_sales, fora de funis de evento), igual à aba Vendas" onClick={() => navegar("sales")} />
             <KpiVar label="Vendas" valor={kpis.vendas[0]} anterior={kpis.vendas[1]} formato={inteiro} dica="Quantidade de vendas no período" onClick={() => setLista({ titulo: "Vendas do período", itens: dados.vendas_lista || [] })} />
-            <KpiVar label="Leads gerados" valor={kpis.leads[0]} anterior={kpis.leads[1]} formato={inteiro} dica="Leads criados no período, fora das etapas que não contam (Pessoal, Fora do ICP)" onClick={() => onNavigate?.("negocios")} />
-            <KpiVar label="MQL" valor={kpis.mql[0]} anterior={kpis.mql[1]} formato={inteiro} dica={`Leads do período que mostraram interesse ou foram qualificados: responderam no WhatsApp/Instagram, avançaram da etapa de entrada ou têm reunião (${kpis.leads[0] ? Math.round((kpis.mql[0] / kpis.leads[0]) * 100) : 0}% dos leads)`} onClick={() => onNavigate?.("negocios")} />
-            <KpiVar label="SQL" valor={kpis.sql[0]} anterior={kpis.sql[1]} formato={inteiro} dica={`Leads do período aceitos pela venda: com reunião agendada ou realizada (${kpis.mql[0] ? Math.round((kpis.sql[0] / kpis.mql[0]) * 100) : 0}% dos MQL)`} onClick={() => onNavigate?.("presales")} />
+            <KpiVar label="Leads gerados" valor={kpis.leads[0]} anterior={kpis.leads[1]} formato={inteiro} dica="Leads criados no período, fora das etapas que não contam (Pessoal, Fora do ICP)" onClick={() => navegar("negocios")} />
+            <KpiVar label="MQL" valor={kpis.mql[0]} anterior={kpis.mql[1]} formato={inteiro} dica={`Leads do período que mostraram interesse ou foram qualificados: responderam no WhatsApp/Instagram, avançaram da etapa de entrada ou têm reunião (${kpis.leads[0] ? Math.round((kpis.mql[0] / kpis.leads[0]) * 100) : 0}% dos leads)`} onClick={() => navegar("negocios")} />
+            <KpiVar label="SQL" valor={kpis.sql[0]} anterior={kpis.sql[1]} formato={inteiro} dica={`Leads do período aceitos pela venda: com reunião agendada ou realizada (${kpis.mql[0] ? Math.round((kpis.sql[0] / kpis.mql[0]) * 100) : 0}% dos MQL)`} onClick={() => navegar("presales")} />
             {/* investimento e retorno */}
-            <KpiVar label="Investimento em mídia" valor={kpis.invest[0]} anterior={kpis.invest[1]} formato={moeda} dica={`Tráfego Meta ${moeda(invA.meta)} + discador ${moeda(invA.discador)} + outros custos ${moeda(invA.outros)}${staffFiltrado ? " (rateado por leads do closer)" : ""}`} onClick={() => onNavigate?.("sales")} inverso />
-            <KpiVar label="ROAS pago" valor={kpis.roas[0]} anterior={kpis.roas[1]} formato={(v) => `${v.toFixed(2)}x`} dica={`Receita de leads de mídia paga (${moeda(A.receita_pagos)}) sobre o investimento`} onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="CPL pago" valor={kpis.cpl[0]} anterior={kpis.cpl[1]} formato={moedaCheia} dica={`Investimento sobre leads de mídia paga (${inteiro(A.leads_pagos)})`} onClick={() => onNavigate?.("traffic")} inverso />
-            <KpiVar label="Leads de mídia paga" valor={kpis.leadsPagos[0]} anterior={kpis.leadsPagos[1]} formato={inteiro} dica="Leads do período que vieram de anúncio (campanha, anúncio ou clique identificado)" onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="CAC" valor={kpis.cac[0]} anterior={kpis.cac[1]} formato={moeda} dica="Investimento total sobre vendas" onClick={() => onNavigate?.("sales")} inverso />
+            <KpiVar label="Investimento em mídia" valor={kpis.invest[0]} anterior={kpis.invest[1]} formato={moeda} dica={`Tráfego Meta ${moeda(invA.meta)} + discador ${moeda(invA.discador)} + outros custos ${moeda(invA.outros)}${staffFiltrado ? " (rateado por leads do closer)" : ""}`} onClick={() => navegar("sales")} inverso />
+            <KpiVar label="ROAS pago" valor={kpis.roas[0]} anterior={kpis.roas[1]} formato={(v) => `${v.toFixed(2)}x`} dica={`Receita de leads de mídia paga (${moeda(A.receita_pagos)}) sobre o investimento`} onClick={() => navegar("traffic")} />
+            <KpiVar label="CPL pago" valor={kpis.cpl[0]} anterior={kpis.cpl[1]} formato={moedaCheia} dica={`Investimento sobre leads de mídia paga (${inteiro(A.leads_pagos)})`} onClick={() => navegar("traffic")} inverso />
+            <KpiVar label="Leads de mídia paga" valor={kpis.leadsPagos[0]} anterior={kpis.leadsPagos[1]} formato={inteiro} dica="Leads do período que vieram de anúncio (campanha, anúncio ou clique identificado)" onClick={() => navegar("traffic")} />
+            <KpiVar label="CAC" valor={kpis.cac[0]} anterior={kpis.cac[1]} formato={moeda} dica="Investimento total sobre vendas" onClick={() => navegar("sales")} inverso />
             {/* mídia do Meta: do anúncio até o clique */}
-            <KpiVar label="Impressões" valor={kpis.impressoes[0]} anterior={kpis.impressoes[1]} formato={inteiro} dica={`Vezes que os anúncios do Meta apareceram no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="Cliques" valor={kpis.cliques[0]} anterior={kpis.cliques[1]} formato={inteiro} dica={`Cliques nos anúncios do Meta no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="CTR" valor={kpis.ctr[0]} anterior={kpis.ctr[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Cliques (${inteiro(mA.cliques)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="Custo por clique" valor={kpis.cpc[0]} anterior={kpis.cpc[1]} formato={moedaCheia} dica={`Gasto no Meta (${moeda(mA.gasto)}) sobre cliques (${inteiro(mA.cliques)})`} onClick={() => onNavigate?.("traffic")} inverso />
-            <KpiVar label="CPM" valor={kpis.cpm[0]} anterior={kpis.cpm[1]} formato={moedaCheia} dica={`Custo por mil impressões: gasto no Meta (${moeda(mA.gasto)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => onNavigate?.("traffic")} inverso />
+            <KpiVar label="Impressões" valor={kpis.impressoes[0]} anterior={kpis.impressoes[1]} formato={inteiro} dica={`Vezes que os anúncios do Meta apareceram no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => navegar("traffic")} />
+            <KpiVar label="Cliques" valor={kpis.cliques[0]} anterior={kpis.cliques[1]} formato={inteiro} dica={`Cliques nos anúncios do Meta no período${campanha !== "all" ? " (campanha filtrada)" : ""}. Não é rateado por closer.`} onClick={() => navegar("traffic")} />
+            <KpiVar label="CTR" valor={kpis.ctr[0]} anterior={kpis.ctr[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Cliques (${inteiro(mA.cliques)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => navegar("traffic")} />
+            <KpiVar label="Custo por clique" valor={kpis.cpc[0]} anterior={kpis.cpc[1]} formato={moedaCheia} dica={`Gasto no Meta (${moeda(mA.gasto)}) sobre cliques (${inteiro(mA.cliques)})`} onClick={() => navegar("traffic")} inverso />
+            <KpiVar label="CPM" valor={kpis.cpm[0]} anterior={kpis.cpm[1]} formato={moedaCheia} dica={`Custo por mil impressões: gasto no Meta (${moeda(mA.gasto)}) sobre impressões (${inteiro(mA.impressoes)})`} onClick={() => navegar("traffic")} inverso />
             {/* custo por etapa do funil */}
-            <KpiVar label="Clique em lead" valor={kpis.cliqueLead[0]} anterior={kpis.cliqueLead[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Leads de mídia paga (${inteiro(A.leads_pagos)}) sobre cliques (${inteiro(mA.cliques)}): quanto do clique vira lead`} onClick={() => onNavigate?.("traffic")} />
-            <KpiVar label="Custo por MQL" valor={kpis.custoMql[0]} anterior={kpis.custoMql[1]} formato={moedaCheia} dica={`Investimento sobre MQL (${inteiro(A.mql)})`} onClick={() => onNavigate?.("presales")} inverso />
-            <KpiVar label="Custo por SQL" valor={kpis.custoSql[0]} anterior={kpis.custoSql[1]} formato={moedaCheia} dica={`Investimento sobre SQL (${inteiro(A.sql)})`} onClick={() => onNavigate?.("presales")} inverso />
-            <KpiVar label="Custo / reunião agendada" valor={kpis.custoAgendada[0]} anterior={kpis.custoAgendada[1]} formato={moedaCheia} dica={`Investimento sobre reuniões agendadas (${inteiro(A.agendados)})`} onClick={() => onNavigate?.("presales")} inverso />
-            <KpiVar label="Custo / reunião realizada" valor={kpis.custoRealizada[0]} anterior={kpis.custoRealizada[1]} formato={moeda} dica={`Investimento sobre reuniões realizadas (${inteiro(A.realizados)})`} onClick={() => onNavigate?.("sales")} inverso />
+            <KpiVar label="Clique em lead" valor={kpis.cliqueLead[0]} anterior={kpis.cliqueLead[1]} formato={(v) => `${(v * 100).toFixed(2)}%`} dica={`Leads de mídia paga (${inteiro(A.leads_pagos)}) sobre cliques (${inteiro(mA.cliques)}): quanto do clique vira lead`} onClick={() => navegar("traffic")} />
+            <KpiVar label="Custo por MQL" valor={kpis.custoMql[0]} anterior={kpis.custoMql[1]} formato={moedaCheia} dica={`Investimento sobre MQL (${inteiro(A.mql)})`} onClick={() => navegar("presales")} inverso />
+            <KpiVar label="Custo por SQL" valor={kpis.custoSql[0]} anterior={kpis.custoSql[1]} formato={moedaCheia} dica={`Investimento sobre SQL (${inteiro(A.sql)})`} onClick={() => navegar("presales")} inverso />
+            <KpiVar label="Custo / reunião agendada" valor={kpis.custoAgendada[0]} anterior={kpis.custoAgendada[1]} formato={moedaCheia} dica={`Investimento sobre reuniões agendadas (${inteiro(A.agendados)})`} onClick={() => navegar("presales")} inverso />
+            <KpiVar label="Custo / reunião realizada" valor={kpis.custoRealizada[0]} anterior={kpis.custoRealizada[1]} formato={moeda} dica={`Investimento sobre reuniões realizadas (${inteiro(A.realizados)})`} onClick={() => navegar("sales")} inverso />
             {/* conversão */}
-            <KpiVar label="Conversão de leads" valor={kpis.conversao[0]} anterior={kpis.conversao[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica="Vendas sobre leads gerados no período" onClick={() => onNavigate?.("negocios")} />
-            <KpiVar label="Leads em reunião agendada" valor={kpis.convAgendada[0]} anterior={kpis.convAgendada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões agendadas (${inteiro(A.agendados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => onNavigate?.("presales")} />
-            <KpiVar label="Leads em reunião realizada" valor={kpis.convRealizada[0]} anterior={kpis.convRealizada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões realizadas (${inteiro(A.realizados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => onNavigate?.("presales")} />
-            <KpiVar label="Conversão de vendas" valor={kpis.convVendas[0]} anterior={kpis.convVendas[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Vendas (${inteiro(A.vendas)}) sobre reuniões realizadas (${inteiro(A.realizados)}): taxa de fechamento`} onClick={() => onNavigate?.("sales")} />
-            <KpiVar label="Ticket médio" valor={kpis.ticket[0]} anterior={kpis.ticket[1]} formato={moeda} dica="Receita sobre quantidade de vendas" onClick={() => onNavigate?.("sales")} />
+            <KpiVar label="Conversão de leads" valor={kpis.conversao[0]} anterior={kpis.conversao[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica="Vendas sobre leads gerados no período" onClick={() => navegar("negocios")} />
+            <KpiVar label="Leads em reunião agendada" valor={kpis.convAgendada[0]} anterior={kpis.convAgendada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões agendadas (${inteiro(A.agendados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => navegar("presales")} />
+            <KpiVar label="Leads em reunião realizada" valor={kpis.convRealizada[0]} anterior={kpis.convRealizada[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Reuniões realizadas (${inteiro(A.realizados)}) sobre leads gerados (${inteiro(A.leads)}) no período`} onClick={() => navegar("presales")} />
+            <KpiVar label="Conversão de vendas" valor={kpis.convVendas[0]} anterior={kpis.convVendas[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Vendas (${inteiro(A.vendas)}) sobre reuniões realizadas (${inteiro(A.realizados)}): taxa de fechamento`} onClick={() => navegar("sales")} />
+            <KpiVar label="Ticket médio" valor={kpis.ticket[0]} anterior={kpis.ticket[1]} formato={moeda} dica="Receita sobre quantidade de vendas" onClick={() => navegar("sales")} />
           </div>
-
+          </>
+        ) : null;
+        const vReceitaFunil = ok ? (
+          <>
           {/* 2. Receita e meta + 3. Funil */}
           <div className="grid gap-3 lg:grid-cols-5">
             <div className="lg:col-span-3">
@@ -678,7 +725,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
                     const base = etapasFunil[0].v || 1;
                     const prev = i > 0 ? etapasFunil[i - 1].v : 0;
                     return (
-                      <button type="button" key={e.k} className="w-full text-left group" onClick={() => onNavigate?.(e.k === "vendas" ? "sales" : e.k === "agendados" || e.k === "realizados" ? "presales" : "negocios")} title={`${e.label}: ${inteiro(e.v)}${i > 0 ? `, ${pct(e.v, prev)} da etapa anterior` : ""}`}>
+                      <button type="button" key={e.k} className="w-full text-left group" onClick={() => navegar(e.k === "vendas" ? "sales" : e.k === "agendados" || e.k === "realizados" ? "presales" : "negocios")} title={`${e.label}: ${inteiro(e.v)}${i > 0 ? `, ${pct(e.v, prev)} da etapa anterior` : ""}`}>
                         <div className="flex items-center justify-between text-xs mb-0.5">
                           <span>{e.label}</span>
                           <span className="tabular-nums"><span className="font-semibold" style={{ color: NAVY }}>{inteiro(e.v)}</span>{i > 0 && <span className="text-muted-foreground ml-1.5">{pct(e.v, prev)}</span>}</span>
@@ -691,7 +738,10 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               </Bloco>
             </div>
           </div>
-
+          </>
+        ) : null;
+        const vOrigemMapa = ok ? (
+          <>
           {/* 4. Origem + 5. Estados */}
           <div className="grid gap-3 lg:grid-cols-2">
             <Bloco titulo="Origem dos leads" sub={leadsTot ? `${pct(pagos, leadsTot)} dos leads vêm de mídia paga` : undefined} dica="Mídia paga = lead com campanha/lead da Meta, fbclid, utm_source, ou origem com tráfego no nome">
@@ -727,11 +777,14 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
             </Bloco>
             <MapaClientes estados={estados} filtros={filtrosUf} periodoTexto={texto} />
           </div>
-
+          </>
+        ) : null;
+        const vCalorAtend = ok ? (
+          <>
           {/* 6. Mapa de calor + 7. Atendimento e velocidade */}
           <div className="grid gap-3 lg:grid-cols-2">
             <Bloco titulo="Mapa de calor de atendimentos" sub={mapa.max ? `Pico de atividade: ${DOW[mapa.pico.dow]} às ${mapa.pico.hora}h (${inteiro(mapa.pico.v)} mensagens)` : undefined} dica="Mensagens recebidas no WhatsApp e Instagram por dia da semana e hora (Brasília). Não filtra por origem, campanha ou produto"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("atendimento")}>ver Atendimento</button>}>
+              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("atendimento")}>ver Atendimento</button>}>
               {!mapa.max ? <SemDados motivo="Nenhuma mensagem recebida no período" /> : (
                 <div className="grid gap-[2px]" style={{ gridTemplateColumns: "28px repeat(24, 1fr)" }}>
                   <div />
@@ -750,7 +803,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               )}
             </Bloco>
             <Bloco titulo="Atendimento e velocidade" sub="Interações recebidas e tempo de resposta" dica="Interações = mensagens recebidas (WhatsApp, Instagram) + ligações. 1ª resposta e SLA vêm das conversas iniciadas no período"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("atendimento")}>ver Atendimento</button>}>
+              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("atendimento")}>ver Atendimento</button>}>
               {!atend ? <SemDados motivo="Painel de atendimento indisponível" /> : (
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -788,10 +841,13 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               )}
             </Bloco>
           </div>
-
+          </>
+        ) : null;
+        const vTrafego = ok ? (
+          <>
           {/* 8. Tráfego e campanhas */}
           <Bloco titulo="Tráfego e campanhas" sub={invest?.meta_last_sync ? `Meta sincronizado em ${new Date(invest.meta_last_sync).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : undefined} dica="Mídia = gasto das campanhas Meta no período. Leads e receita = leads criados com o id da campanha e as vendas deles"
-            acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("traffic")}>ver Tráfego Pago</button>}>
+            acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("traffic")}>ver Tráfego Pago</button>}>
             <div className="grid gap-3 lg:grid-cols-5">
               <div className="lg:col-span-3 overflow-auto max-h-[260px]">
                 {campanhas.length === 0 ? <SemDados motivo="Nenhuma campanha com gasto ou lead no período" /> : (
@@ -832,11 +888,11 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               </div>
             </div>
           </Bloco>
-
-          {/* 9. Pré-vendas + 10. Vendas por consultor */}
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Bloco titulo="Pré-vendas: desempenho" sub={`${inteiro(A.agendados)} agendamentos, comparecimento ${comparecimento == null ? "sem dados" : `${Math.round(comparecimento * 100)}%`}`} dica="Agendados, realizados e no-show creditados a quem agendou (crm_meeting_events). Leads = leads do período cujo dono ou SDR é a pessoa"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("presales")}>ver Pré vendas</button>}>
+          </>
+        ) : null;
+        const vPreVendas = ok ? (
+          <>
+            <Bloco titulo="Pré-vendas: desempenho" sub={`${inteiro(A.agendados)} agendamentos, comparecimento ${comparecimento == null ? "sem dados" : `${Math.round(comparecimento * 100)}%`}`} dica="Agendados, realizados e no-show creditados a quem agendou (crm_meeting_events). Leads = leads do período cujo dono ou SDR é a pessoa">
               {sdrs.length === 0 ? <SemDados motivo="Nenhum agendamento creditado no período" /> : (
                 <div className="space-y-3">
                   <table className="w-full text-xs">
@@ -854,8 +910,11 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
                 </div>
               )}
             </Bloco>
-            <Bloco titulo="Vendas por consultor" sub={`Fechamento sobre reuniões: ${fechamento == null ? "sem dados" : `${Math.round(fechamento * 100)}%`}`} dica="Vendas e receita por closer (crm_sales). Fechamento = vendas sobre reuniões realizadas"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("sales")}>ver Vendas</button>}>
+          </>
+        ) : null;
+        const vConsultor = ok ? (
+          <>
+            <Bloco titulo="Vendas por consultor" sub={`Fechamento sobre reuniões: ${fechamento == null ? "sem dados" : `${Math.round(fechamento * 100)}%`}`} dica="Vendas e receita por closer (crm_sales). Fechamento = vendas sobre reuniões realizadas">
               {closers.length === 0 ? <SemDados motivo="Nenhuma venda ou reunião realizada no período" /> : (
                 <div style={{ height: Math.max(160, 30 + closers.length * 36) }}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -870,12 +929,12 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
                 </div>
               )}
             </Bloco>
-          </div>
-
-          {/* 11. Pipeline em aberto + 12. Receita por canal */}
-          <div className="grid gap-3 lg:grid-cols-2">
+          </>
+        ) : null;
+        const vPipeline = ok ? (
+          <>
             <Bloco titulo="Pipeline em aberto" sub={dados.pipeline_total ? `${inteiro(dados.pipeline_total.qtd)} oportunidades, ${moeda(dados.pipeline_total.valor)} (${inteiro(dados.pipeline_total.com_valor)} com valor)` : undefined} dica="Leads abertos em funis ativos, criados nos últimos 120 dias, agrupados por etapa. Os 12 maiores em valor"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("negocios")}>ver Negócios</button>}>
+              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("negocios")}>ver Negócios</button>}>
               {pipelineEtapas.length === 0 ? <SemDados motivo="Nenhuma oportunidade em aberto com esses filtros" /> : (
                 <div style={{ height: Math.max(180, 20 + pipelineEtapas.length * 26) }}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -890,8 +949,11 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
                 </div>
               )}
             </Bloco>
-            <Bloco titulo="Receita por canal" sub="Receita ganha por origem do lead" dica="Vendas do período agrupadas pela origem do lead"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => onNavigate?.("sales")}>ver Vendas</button>}>
+          </>
+        ) : null;
+        const vCanal = ok ? (
+          <>
+            <Bloco titulo="Receita por canal" sub="Receita ganha por origem do lead" dica="Vendas do período agrupadas pela origem do lead">
               {receitaCanal.length === 0 ? <SemDados motivo="Nenhuma venda no período" /> : (
                 <div style={{ height: Math.max(160, 20 + receitaCanal.length * 32) }}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -906,8 +968,10 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
                 </div>
               )}
             </Bloco>
-          </div>
-
+          </>
+        ) : null;
+        const vAtencao = ok ? (
+          <>
           {/* 13. Pontos de atenção */}
           <Bloco titulo="Pontos de atenção" sub="Calculado a partir dos números acima. Clique pra ir onde resolve" dica="Cada linha aponta pra aba ou lista onde o problema se resolve">
             <div className="divide-y">
@@ -924,9 +988,111 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate }: Props) {
               {atencao.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">Nada pra sinalizar.</p>}
             </div>
           </Bloco>
+          </>
+        ) : null;
+        const vRodape = ok ? (
+          <>
           <RodapeEscopo escopo={escopo} />
-        </>
-      )}
+          </>
+        ) : null;
+        const espera = (c?: { carregando: boolean } | null) => (c?.carregando ? <Skeleton className="h-32 rounded-lg" /> : null);
+        // Comercial e Pré vendas deixaram de ser abas (Fabrício, 30/12/2026): os blocos das duas
+        // entram aqui, agrupados por assunto. S = blocos de vendas, P = blocos de pré-vendas
+        // (null quando o papel do usuário não enxerga aquele lado).
+        return comComercial((S) => comPreVendas((P) => (
+          <>
+            {carregando && !dados ? (
+              <div className="py-16 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Carregando a visão geral...</div>
+            ) : vazio ? (
+              <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Nenhum lead, venda ou receita no período com os filtros do topo.</CardContent></Card>
+            ) : null}
+
+            {ok && (
+              <SecaoVG id="resumo" titulo="Resumo do período" sub="Meta, projeção e os números principais, comparados com o período anterior.">
+                {v0}
+                {v0b}
+                {vKpis}
+              </SecaoVG>
+            )}
+
+            {(ok || S) && (
+              <SecaoVG id="meta" titulo="Meta e receita" sub="Quanto entrou, quanto falta, ritmo por dia e evolução da receita." acoes={S?.estrategia ?? P?.estrategia}>
+                {espera(S)}
+                {S?.resultados}
+                {S?.performance}
+                {S?.metas}
+                {S?.metaDiaria}
+                {vReceitaFunil}
+                {S?.evolucao}
+                {S?.graficos}
+                {S?.termVision}
+                {S?.quandoVende}
+              </SecaoVG>
+            )}
+
+            {(ok || S) && (
+              <SecaoVG id="vendas" titulo="Vendas e closers" sub="Quem vendeu, quanto, as reuniões e cada venda do período." acoes={S ? <>{S.filtros}{S.importar}</> : undefined}>
+                {espera(S)}
+                {S?.ranking}
+                {ok && <div className="grid gap-3 lg:grid-cols-2">{vConsultor}{vCanal}</div>}
+                {S?.tabelaClosers}
+                {S?.acumulado}
+                {S?.reunioes}
+                {S?.flags}
+                {S?.vendasPeriodo}
+              </SecaoVG>
+            )}
+
+            {(ok || P) && (
+              <SecaoVG id="prevendas" titulo="Pré-vendas" sub="Leads, agendamentos, reuniões e desempenho dos SDRs." acoes={P ? <>{P.filtros}{P.importar}</> : undefined}>
+                {espera(P)}
+                {P?.destaques}
+                {P?.detalhamento}
+                {P?.funil3d}
+                {P?.atividades}
+                {P?.metasProjecao}
+                {P?.abordagem}
+                {vPreVendas}
+                {P?.tabelaSdrs}
+                {P?.graficos}
+                {P?.agendadasRealizadas}
+                {P?.vendasGeradas}
+                {P?.tabelaVendas}
+              </SecaoVG>
+            )}
+
+            {(ok || S) && (
+              <SecaoVG id="pipeline" titulo="Pipeline e forecast" sub="O que está em aberto e o que deve fechar.">
+                {espera(S)}
+                {S?.pipelineFuturo}
+                {vPipeline}
+                {S?.forecast}
+              </SecaoVG>
+            )}
+
+            {(ok || S) && (
+              <SecaoVG id="aquisicao" titulo="Aquisição, tráfego e custo" sub="De onde vêm os leads, quanto custa cada etapa e o CAC.">
+                {vOrigemMapa}
+                {espera(S)}
+                {S?.entradasFunil}
+                {vTrafego}
+                {S?.investimento}
+                {S?.discador}
+              </SecaoVG>
+            )}
+
+            {ok && (
+              <SecaoVG id="atendimento" titulo="Atendimento" sub="Volume de conversas por horário e velocidade de resposta.">
+                {vCalorAtend}
+              </SecaoVG>
+            )}
+
+            {vAtencao}
+            {vRodape}
+            <ExportarJunto open={exportOpen} onOpenChange={setExportOpen} base={blocosExport} extra={S && !S.carregando ? S.blocosExport : null} nomeArquivo={`visao-geral-${periodo.key}`} />
+          </>
+        )));
+      })()}
     </div>
   );
 }
