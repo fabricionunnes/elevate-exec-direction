@@ -1425,10 +1425,12 @@ export default function AllRecurringChargesPage() {
     const effectivelyPending = filteredInvoices.filter(i => (i.status === "pending" || i.status === "overdue") && !isEffectivelyOverdue(i.status, i.due_date));
     const pending = filteredInvoices.filter(i => i.status === "pending" || i.status === "overdue");
     const paid = filteredInvoices.filter(i => i.status === "paid" || i.status === "partial");
-    const totalAll = filteredInvoices.reduce((s, i) => s + i.amount_cents, 0);
+    // Parcela cancelada segue na lista, mas não entra na conta do Total (Fabrício, 30/12/2026).
+    const validas = filteredInvoices.filter(i => i.status !== "cancelled");
+    const totalAll = validas.reduce((s, i) => s + i.amount_cents, 0);
     return {
       totalAll,
-      totalCount: filteredInvoices.length,
+      totalCount: validas.length,
       totalPending: pending.reduce((s, i) => s + (isEffectivelyOverdue(i.status, i.due_date) ? i.total_with_fees_cents : i.amount_cents), 0),
       pendingCount: pending.length,
       totalPaid: paid.reduce((s, i) => {
@@ -2480,7 +2482,7 @@ export default function AllRecurringChargesPage() {
                 <Card onClick={() => applyStatusCard([])} className={statusCardClass([])}>
                   <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total</CardTitle></CardHeader>
                   <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(filteredPayables.reduce((s, p) => s + p.amount, 0))}</div>
+                    <div className="text-2xl font-bold">{formatCurrency(filteredPayables.filter(p => p.status !== "cancelled").reduce((s, p) => s + p.amount, 0))}</div>
                   </CardContent>
                 </Card>
                 <Card onClick={() => applyStatusCard(["pending", "overdue"])} className={statusCardClass(["pending", "overdue"])}>
