@@ -19,6 +19,8 @@
 //   { action: "ativar_parcela", invoice_id }     liga na hora, vale para parcela antiga também
 //   { action: "desativar_parcela", invoice_id }  cancela no Asaas e a rotina não religa
 //   { action: "ignorar", chave, ignorar }        esconde a linha do painel (some da visão padrão; a rotina não liga)
+// 31/12/2026:
+//   { action: "historico", id }                  a negativação como está no Asaas e o histórico de eventos dela
 import { createClient } from "@supabase/supabase-js";
 
 const corsHeaders = {
@@ -345,6 +347,17 @@ Deno.serve(async (req) => {
       if (error) return json({ ok: false, error: error.message }, 500);
       console.log(`[asaas-negativacoes] ignorar=${body.ignorar !== false} por=${quem} ${chave}`);
       return json({ ok: true, chave, ignorado: body.ignorar !== false });
+    }
+    // Histórico de uma negativação no Asaas (31/12/2026): cada passo com a data, pra saber em que ponto ela está.
+    if (body?.action === "historico") {
+      const id = String(body.id || "");
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return json({ ok: false, error: "id inválido" }, 400);
+      const negativacao = await asaas(`/paymentDunnings/${id}`, ASAAS_API_KEY);
+      let historico: any[] = [];
+      let erroHistorico: string | null = null;
+      try { historico = (await asaas(`/paymentDunnings/${id}/history?limit=100`, ASAAS_API_KEY))?.data || []; }
+      catch (e) { erroHistorico = String((e as any)?.message || e).slice(0, 200); }
+      return json({ ok: true, negativacao, historico, erro_historico: erroHistorico });
     }
     if (body?.action === "estado_parcelas") {
       const ids = (Array.isArray(body.invoice_ids) ? body.invoice_ids : []).filter((x: any) => typeof x === "string").slice(0, 400);
