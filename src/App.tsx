@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { MensagemNatal } from "@/components/natal/MensagemNatal";
 import { ScrollToTop } from "./components/ScrollToTop";
+import { TemaCockpit } from "./components/TemaCockpit";
 import { OAuthRedirectHandler } from "./components/OAuthRedirectHandler";
 import { InviteRedirectHandler } from "./components/InviteRedirectHandler";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -418,6 +419,7 @@ const AppShell = () => {
             <Sonner />
             <HashRouter>
               <ScrollToTop />
+              <TemaCockpit />
               <OAuthRedirectHandler />
               <InviteRedirectHandler />
               {/* Mensagem natalina do dia, até 25/12/2026 (some sozinha) */}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, createContext, useContext } from "react";
+import { useEffect, useState, createContext, useContext } from "react";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { OfficialDispatchProgress } from "@/components/crm/OfficialDispatchProgress";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,7 +53,6 @@ import { logoUnvNexus as logoUnv } from "@/lib/logoDoMomento";
 import { CRMOriginsSidebar } from "@/components/crm/CRMOriginsSidebar";
 import { CRMNotificationsBell } from "@/components/crm/CRMNotificationsBell";
 import { CRMInboundMessageNotifier } from "@/components/crm/CRMInboundMessageNotifier";
-import { useThemeCustomization } from "@/contexts/ThemeCustomizationContext";
 import { CallDockProvider } from "@/components/crm/call/CallDockProvider";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CRMSupportWidget } from "@/components/crm/support/CRMSupportWidget";
@@ -160,29 +159,8 @@ export const CRMLayout = () => {
   // RPC crm_inbox_nao_lidas; atualiza a cada 60 s e quando uma conversa muda (realtime).
   const [inboxNaoLidas, setInboxNaoLidas] = useState(0);
 
-  // CRM inteiro no esquema de cores do dashboard (Fabrício, 31/12/2026): enquanto o CRM está
-  // montado, o <html> fica com "crm-cockpit" (paleta no index.css) e "dark" (liga as variantes
-  // escuras do Tailwind, inclusive em janelas e menus que abrem em portal). O tema do sistema
-  // reaplica a própria classe quando carrega, por isso o observador. Ao sair do CRM, volta ao tema
-  // que a pessoa escolheu para o resto do Nexus.
-  const { currentPreset } = useThemeCustomization();
-  const temaEscuroRef = useRef(currentPreset.isDark);
-  temaEscuroRef.current = currentPreset.isDark;
-  useEffect(() => {
-    const raiz = document.documentElement;
-    const garantir = () => {
-      if (!raiz.classList.contains("crm-cockpit")) raiz.classList.add("crm-cockpit");
-      if (!raiz.classList.contains("dark")) raiz.classList.add("dark");
-    };
-    garantir();
-    const obs = new MutationObserver(garantir);
-    obs.observe(raiz, { attributes: true, attributeFilter: ["class"] });
-    return () => {
-      obs.disconnect();
-      raiz.classList.remove("crm-cockpit");
-      raiz.classList.toggle("dark", temaEscuroRef.current);
-    };
-  }, []);
+  // As cores do CRM (padrão do dashboard) agora valem para o Nexus inteiro e são ligadas pelo
+  // TemaCockpit, no App.tsx.
   useEffect(() => {
     let vivo = true;
     // Mesmo filtro de número/canal que o Atendimento deixou salvo (20/10/2026): o pontinho

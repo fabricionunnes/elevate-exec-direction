@@ -17,7 +17,6 @@ import { NexusHeader } from "@/components/onboarding-tasks/NexusHeader";
 import { PiscaPisca } from "@/components/natal/PiscaPisca";
 import { EnfeitesNatal } from "@/components/natal/EnfeitesNatal";
 import { ehNatalTela } from "@/components/natal/natal";
-import { ThemeToggle } from "@/components/settings/ThemeToggle";
 import MonthYearPicker from "@/components/onboarding-tasks/MonthYearPicker";
 import { format, isBefore, startOfDay, startOfMonth, endOfMonth, isWithinInterval, differenceInDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -2067,7 +2066,6 @@ const OnboardingTasksPage = () => {
             
             {/* Mobile Actions - Compact */}
             <div className="flex items-center gap-1 sm:hidden">
-              <ThemeToggle />
               {/* Quick action buttons visible on mobile */}
               {currentUserRole && currentStaffId && (
                 <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setShowMyTasks(true)} title="Minhas Tarefas">
@@ -3084,7 +3082,6 @@ const OnboardingTasksPage = () => {
                 </Button>
               )}
               <BuscaAplicativos apps={appsDaBusca} compacto />
-              <ThemeToggle />
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowStaffSettings(true)} title="Meu Perfil">
                 <User className="h-4 w-4" />
               </Button>
