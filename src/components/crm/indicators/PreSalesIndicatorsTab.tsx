@@ -1350,7 +1350,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
       />
 
       <Dialog open={leadListType !== null} onOpenChange={(o) => { if (!o) setLeadListType(null); }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>{leadListType ? LEAD_LIST_TITLE[leadListType] : ""}</DialogTitle>
             <DialogDescription>
@@ -1362,17 +1362,17 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
           {dialogLeads.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">Nenhum lead aqui.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               {dialogLeads.map((l) => (
-                <div key={l.lead_id} className="flex items-center gap-3 rounded-lg border p-3">
-                  <div className="flex-1 min-w-0">
+                <div key={l.lead_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3 min-w-0">
+                  <div className="flex-1 min-w-[160px]">
                     <p className="text-sm font-medium truncate">{l.lead_name}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
                       {l.lead_company ? `${l.lead_company} · ` : ""}
                       {l.scheduledDate ? format(new Date(l.scheduledDate), "dd/MM/yy") : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1 ml-auto">
                     {leadListType === "sem_desfecho" && (
                       <>
                         <Button
