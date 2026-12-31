@@ -3,7 +3,7 @@
 // (crm_visao_geral, crm_atendimento_dashboard, crm_investment_summary + gasto do discador) e
 // compara com o período anterior de mesmo tamanho. Visual sóbrio: navy como cor única de
 // destaque, tons de azul acinzentado pras séries, verde/vermelho só em variação e alerta.
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,8 +15,8 @@ import { duracao } from "@/lib/exportXlsx";
 import { toast } from "sonner";
 import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
-import { IrPara, SecaoAtendimento, SecoesSubmenus } from "@/components/crm/indicators/visaoGeralSecoes";
-import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey } from "./dashboardShared";
+import { MenuLateral, SecaoAtendimento, SecoesSubmenus, gruposDoMenu } from "@/components/crm/indicators/visaoGeralSecoes";
+import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey , SecoesVisiveisContext } from "./dashboardShared";
 import { CK, COCKPIT_CSS, DetalheProvider, Nota, PagamentosLista, PainelIndicador, VendasLista, funilDeEvento, useDetalhe, useFatiaGrafico, useLinhaGenerica, usePontoGrafico, useVendasFinanceiro } from "./cockpit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SalesIndicatorsTab, type SecoesComercial } from "./SalesIndicatorsTab";
@@ -560,11 +560,27 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
   const receitaCanal = origensLista.filter((o) => n(o.receita) > 0).sort((a, b) => n(b.receita) - n(a.receita));
 
   // "sales" e "presales" eram abas; agora são seções desta tela, então o clique rola até elas.
+  // Menu lateral (Fabrício, 31/12/2026): uma área por vez no lugar da página comprida e das abas do topo.
+  const grupos = useMemo(() => gruposDoMenu({ gestao, comercial: mostrarComercial, preVendas: mostrarPreVendas }), [gestao, mostrarComercial, mostrarPreVendas]);
+  const areas = useMemo(() => grupos.flatMap((g) => g.areas), [grupos]);
+  const [areaSalva, setAreaSalva] = useState<string>(() => { try { return localStorage.getItem("vg-area") || "visao"; } catch { return "visao"; } });
+  const area = areas.some((a) => a.chave === areaSalva) ? areaSalva : "visao";
+  const topoRef = useRef<HTMLDivElement | null>(null);
+  const mudarArea = useCallback((chave: string) => {
+    setAreaSalva(chave);
+    try { localStorage.setItem("vg-area", chave); } catch { /* sem armazenamento */ }
+    requestAnimationFrame(() => topoRef.current?.scrollIntoView({ block: "start" }));
+  }, []);
+  const visiveis = useMemo(() => new Set(areas.find((a) => a.chave === area)?.secoes || []), [areas, area]);
+  // filtros do topo: os de funil, origem, campanha, produto e equipe valem para os blocos de resultado;
+  // Negócios, Atividades e Atendimento seguem só o período; as outras áreas têm filtro próprio
+  const usaDados = ["visao", "vendas", "prevendas", "pipeline", "aquisicao"].includes(area);
+  const usaPeriodo = usaDados || ["negocios", "atividades", "atendimento"].includes(area);
   const navegar = useCallback((tab: string) => {
-    const alvo = tab === "sales" ? "vg-secao-vendas" : tab === "presales" ? "vg-secao-prevendas" : null;
-    if (alvo) { document.getElementById(alvo)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    onNavigate?.(tab);
-  }, [onNavigate]);
+    const mapa: Record<string, string> = { sales: "vendas", presales: "prevendas", traffic: "trafego", funnels: "funis", leadrevenue: "carteira" };
+    const alvo = mapa[tab] || tab;
+    if (areas.some((a) => a.chave === alvo)) mudarArea(alvo); else onNavigate?.(tab);
+  }, [areas, mudarArea, onNavigate]);
 
   // Período pros blocos de vendas e pré-vendas (vai até o fim do mês/semana/trimestre em curso).
   // Intervalo livre pela metade não recarrega nada, igual à carga principal.
@@ -638,31 +654,32 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
   return (
     <div className="vg-cockpit" onClick={linhaGenerica}>
       <style>{VG_CSS}{COCKPIT_CSS}</style>
-    <div className="vg-tab vg-conteudo p-4 md:p-6 space-y-4 max-w-7xl mx-auto">
+    <div ref={topoRef} className="vg-tab vg-conteudo p-4 md:p-6 max-w-[1560px] mx-auto lg:flex lg:gap-5 scroll-mt-2">
+      <MenuLateral grupos={grupos} ativo={area} onChange={mudarArea} />
+      <SecoesVisiveisContext.Provider value={visiveis}>
+      <div className="flex-1 min-w-0 space-y-4 mt-3 lg:mt-0">
       <div className="flex flex-wrap items-start gap-2">
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2.5" style={{ color: TINTA }}><span className="vg-ponto" />Resultado comercial</h2>
           <p className="text-xs text-muted-foreground">Da aquisição à receita, em um só lugar. {texto.charAt(0).toUpperCase() + texto.slice(1)}{dados?.periodo ? `, comparado com os ${n(dados.periodo.dias)} dias anteriores` : ""}.</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">Clique em qualquer número, linha ou gráfico para abrir o detalhe. Esc volta um nível.</p>
-          <div className="flex flex-wrap gap-1.5 mt-2.5">
+          {usaPeriodo && <div className="flex flex-wrap gap-1.5 mt-2.5">
             {([["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"], ["trimestre", "Trimestre"]] as [PeriodoKey, string][]).map(([k, r]) => (
               <button type="button" key={k} className="vg-chip" data-ativo={periodo.key === k ? "1" : undefined} onClick={() => setPeriodo({ key: k })}>{r}</button>
             ))}
-          </div>
+          </div>}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="w-[180px]"><SearchableSelect value={funilSel} onChange={setFunilSel} options={[{ value: "all", label: "Todos os funis" }, ...funis.map((f) => ({ value: f.id, label: f.name }))]} /></div>
-          <div className="w-[180px]"><SearchableSelect value={origem} onChange={setOrigem} options={[{ value: "all", label: "Todas as origens" }, ...origens.map((o) => ({ value: o.id, label: o.name }))]} /></div>
-          <div className="w-[200px]"><SearchableSelect value={campanha} onChange={setCampanha} options={campanhasOpcoes} /></div>
-          <div className="w-[170px]"><SearchableSelect value={produto} onChange={setProduto} options={[{ value: "all", label: "Todos os produtos" }, ...produtos.map((p) => ({ value: p.name, label: p.name }))]} /></div>
-          {!lockedStaffId && escopo?.mostrando !== "proprio" && <div className="w-[180px]"><SearchableSelect value={equipe} onChange={setEquipe} options={[{ value: "all", label: escopo?.mostrando === "equipe" ? "Toda a minha equipe" : "Toda a equipe" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]} /></div>}
-          <PeriodoFiltro value={periodo} onChange={setPeriodo} />
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={carregar} disabled={carregando}><RefreshCw className={`h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`} /> Atualizar</Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setExportOpen(true)} disabled={!dados}><Download className="h-3.5 w-3.5" /> Exportar</Button>
+          {usaDados && <div className="w-[180px]"><SearchableSelect value={funilSel} onChange={setFunilSel} options={[{ value: "all", label: "Todos os funis" }, ...funis.map((f) => ({ value: f.id, label: f.name }))]} /></div>}
+          {usaDados && <div className="w-[180px]"><SearchableSelect value={origem} onChange={setOrigem} options={[{ value: "all", label: "Todas as origens" }, ...origens.map((o) => ({ value: o.id, label: o.name }))]} /></div>}
+          {usaDados && <div className="w-[200px]"><SearchableSelect value={campanha} onChange={setCampanha} options={campanhasOpcoes} /></div>}
+          {usaDados && <div className="w-[170px]"><SearchableSelect value={produto} onChange={setProduto} options={[{ value: "all", label: "Todos os produtos" }, ...produtos.map((p) => ({ value: p.name, label: p.name }))]} /></div>}
+          {usaDados && !lockedStaffId && escopo?.mostrando !== "proprio" && <div className="w-[180px]"><SearchableSelect value={equipe} onChange={setEquipe} options={[{ value: "all", label: escopo?.mostrando === "equipe" ? "Toda a minha equipe" : "Toda a equipe" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]} /></div>}
+          {usaPeriodo && <PeriodoFiltro value={periodo} onChange={setPeriodo} />}
+          {usaDados && <Button variant="outline" size="sm" className="gap-1.5" onClick={carregar} disabled={carregando}><RefreshCw className={`h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`} /> Atualizar</Button>}
+          {usaDados && <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setExportOpen(true)} disabled={!dados}><Download className="h-3.5 w-3.5" /> Exportar</Button>}
         </div>
       </div>
-      <IrPara itens={[["meta", "Meta"], ["receita", "Faturamento e receita"], ["vendas", "Closers e vendas"], ["prevendas", "Pré-vendas"], ["pipeline", "Pipeline"], ["aquisicao", "Aquisição"],
-        ["negocios", "Negócios"], ["atividades", "Atividades"], ["funis", "Funis"], ["trafego", "Tráfego pago"], ["percurso", "Percurso"], ["formularios", "Formulários"], ["carteira", "Faturamento dos leads"], ["atendimento", "Atendimento"]]} />
 
       {(() => {
         // Só monta os blocos da Visão geral quando há dado (eles leem `dados` direto).
@@ -1026,7 +1043,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
         // lado não existe, entra o bloco equivalente da própria Visão geral no lugar, nunca os dois.
         return comComercial((S) => comPreVendas((P) => (
           <>
-            {carregando && !dados ? (
+            {!usaDados ? null : carregando && !dados ? (
               <div className="py-16 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Carregando a visão geral...</div>
             ) : vazio ? (
               <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Nenhum lead, venda ou receita no período com os filtros do topo.</CardContent></Card>
@@ -1107,12 +1124,14 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
             <SecoesSubmenus periodo={periodo} staffId={staffId} lockedStaffId={lockedStaffId} gestao={gestao} />
             <SecaoAtendimento periodo={periodo} lockedStaffId={lockedStaffId} resumo={vCalorAtend} />
 
-            {vAtencao}
-            {vRodape}
+            {area === "visao" && vAtencao}
+            {usaDados && vRodape}
             <ExportarJunto open={exportOpen} onOpenChange={setExportOpen} base={blocosExport} extra={S && !S.carregando ? S.blocosExport : null} nomeArquivo={`visao-geral-${periodo.key}`} />
           </>
         )));
       })()}
+      </div>
+      </SecoesVisiveisContext.Provider>
     </div>
     </div>
   );
