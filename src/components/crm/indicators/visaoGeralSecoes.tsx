@@ -195,7 +195,7 @@ export function SecoesSubmenus({ periodo, staffId, lockedStaffId, gestao }: { pe
 
 /** Atalhos para pular entre as seções da Visão geral (quebra de linha, não rola de lado). */
 export function IrPara({ itens }: { itens: [string, string][] }) {
-  const ir = (id: string) => document.getElementById(`vg-secao-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const ir = (id: string) => document.getElementById(`vg-secao-${id}`)?.scrollIntoView({ block: "start" }); // salto direto: rolagem suave montaria as seções do caminho e a tela andaria
   // só mostra o atalho da seção que existe na tela (depende do papel de quem está vendo)
   const [existem, setExistem] = useState<string>("");
   useEffect(() => {
