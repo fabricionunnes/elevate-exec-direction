@@ -236,7 +236,7 @@ function Resultado({ d }: { d: DesenhoDados }) {
   const mm = d.mm;
   // Quantidade de vendas de serviço, seja ele qual for (função miniev_vendas_turma). Enquanto ela não
   // responde, usa a contagem de cards em "Mastermind fechado" que já está na tela.
-  const qtd = mm ? mm.vendas : qtd;
+  const qtd = mm ? mm.vendas : d.fechados;
   // Saldo pelo recebido (não pelo faturado): ingresso pago mais o que as vendas já pagaram, menos o tráfego.
   const voltou = d.receita + (mm?.recebido || 0);
   const saldo = voltou - d.gasto;
