@@ -86,14 +86,14 @@ function calcInvest(inv: any, dialerBrl: number, staffFiltrado: boolean): Invest
 
 function Bloco({ titulo, sub, children, acao, dica }: { titulo: string; sub?: string; children: ReactNode; acao?: ReactNode; dica?: string }) {
   return (
-    <Card className="border-border/60 shadow-none">
+    <Card className="border-border/60 shadow-none min-w-0">
       <CardContent className="p-4">
-        <div className="flex items-start gap-2 mb-3">
+        <div className="flex flex-wrap items-start gap-2 mb-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold" style={{ color: TINTA }} title={dica}>{titulo}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </div>
-          {acao && <div className="ml-auto shrink-0">{acao}</div>}
+          {acao && <div className="ml-auto max-w-full min-w-0">{acao}</div>}
         </div>
         {children}
       </CardContent>
@@ -264,7 +264,7 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
       sub={`${inteiro(clientesComUf + n(semUf?.clientes))} clientes: ${inteiro(clientesComUf)} com UF, ${pct(sudesteClientes, clientesComUf)} no Sudeste. ${inteiro(n(semUf?.clientes))} sem UF.`}
       dica={`Mapa de calor por estado. Cliente = lead com ganho no CRM Comercial no histórico todo (etapa de ganho ou venda registrada, fora de funis de evento) ou empresa ativa em carteira. Quando o lead ganho e a empresa são o mesmo cliente (vínculo por projeto, telefone ou e-mail), conta uma vez só. Hoje: ${composicao(totais)}. Leads = criados no período. Arraste pra girar, role pra aproximar, clique no estado pra ver a lista`}
       acao={(
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-end gap-1">
           <div className="flex rounded-md border border-border/60 overflow-hidden mr-1 text-xs" title="O que pinta o mapa">
             <button type="button" className={`px-2 py-1 ${metrica === "clientes" ? "text-white" : "text-muted-foreground"}`} style={metrica === "clientes" ? { background: NAVY_BG } : undefined} onClick={() => setMetrica("clientes")}>Clientes</button>
             <button type="button" className={`px-2 py-1 ${metrica === "leads" ? "text-white" : "text-muted-foreground"}`} style={metrica === "leads" ? { background: NAVY_BG } : undefined} onClick={() => setMetrica("leads")}>Leads do período</button>
