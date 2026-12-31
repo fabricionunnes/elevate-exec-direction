@@ -20,10 +20,15 @@ import {
 interface Props {
   /** Fora da gestão, o painel fica travado no próprio atendente. */
   lockedStaffId?: string | null;
+  /** Montada dentro da Visão geral: sem margem, sem título e sem seletor de período próprios. */
+  embutido?: boolean;
+  periodoExterno?: Periodo;
 }
 
-export function AtendimentoDashboardTab({ lockedStaffId }: Props) {
-  const [periodo, setPeriodo] = useState<Periodo>({ key: "30" });
+export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExterno }: Props) {
+  // Dentro da Visão geral (embutido) o período vem de lá e o título é o da seção
+  const [periodoLocal, setPeriodo] = useState<Periodo>({ key: "30" });
+  const periodo = periodoExterno || periodoLocal;
   const [dados, setDados] = useState<any>(null);
   const [carregando, setCarregando] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -96,13 +101,13 @@ export function AtendimentoDashboardTab({ lockedStaffId }: Props) {
   const opcoesStaff = [{ value: "all", label: "Todos os atendentes" }, ...staff.map((s) => ({ value: s.id, label: s.name }))];
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl">
+    <div className={embutido ? "space-y-4" : "p-4 md:p-6 space-y-4 max-w-7xl"}>
       <div className="flex flex-wrap items-center gap-2">
-        <MessageSquare className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-bold">Atendimento</h2>
+        {!embutido && <MessageSquare className="h-5 w-5 text-primary" />}
+        {!embutido && <h2 className="text-lg font-bold">Atendimento</h2>}
         <span className="text-xs text-muted-foreground">{texto}, WhatsApp e Instagram</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <PeriodoFiltro value={periodo} onChange={setPeriodo} />
+          {!periodoExterno && <PeriodoFiltro value={periodo} onChange={setPeriodo} />}
           {!lockedStaffId && dados?.escopo?.mostrando !== "proprio" && <div className="w-[190px]"><SearchableSelect value={atendente} onChange={setAtendente} options={opcoesStaff} /></div>}
           {temSetores && <div className="w-[170px]"><SearchableSelect value={setor} onChange={setSetor} options={[{ value: "all", label: "Todos os setores" }, ...setores.map((s) => ({ value: s.id, label: s.name }))]} /></div>}
           <Button variant="outline" size="sm" className="gap-1.5" onClick={carregar} disabled={carregando}><RefreshCw className={`h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`} /> Atualizar</Button>
