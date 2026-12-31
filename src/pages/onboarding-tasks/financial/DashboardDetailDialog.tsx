@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -6,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { format, parseISO } from "date-fns";
+import { Paginacao, usePaginacao } from "@/components/crm/indicators/paginacao";
 
 interface Props {
   open: boolean;
@@ -55,6 +57,10 @@ export function DashboardDetailDialog({
 }: Props) {
   const isReceivable = type === "receivable";
   const totalValue = items.reduce((s, item) => s + valores(item, isReceivable, emAberto).principal, 0);
+  const p = usePaginacao(items);
+  // O mesmo diálogo serve a todos os cartões: ao abrir, a lista começa da primeira página
+  const { setPagina } = p;
+  useEffect(() => { if (open) setPagina(0); }, [open, setPagina]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -78,7 +84,7 @@ export function DashboardDetailDialog({
             </div>
           ) : (
             <div className="space-y-2 mt-4">
-              {items.map((item, idx) => {
+              {p.visiveis.map((item, idx) => {
                 const titulo = isReceivable
                   ? (item.company_name || item.company?.name || item.custom_receiver_name || item.description || "Sem nome")
                   : (item.supplier_name || item.description || "Sem fornecedor");
@@ -135,6 +141,7 @@ export function DashboardDetailDialog({
                   </div>
                 );
               })}
+              <Paginacao p={p} />
             </div>
           )}
         </div>
