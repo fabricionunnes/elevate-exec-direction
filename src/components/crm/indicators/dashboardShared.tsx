@@ -88,9 +88,9 @@ export function KpiVG({ label, valor, sub, cor, dica, onClick, big }: { label: s
   return (
     <Tag type={abrir ? "button" : undefined} onClick={abrir} title={dica || sub}
       className={cn("text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0", abrir ? "hover:border-[#FF8A3D]/50 cursor-pointer" : "")}>
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}{abrir ? " ›" : ""}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-tight">{label}{abrir ? " ›" : ""}</p>
       <p className={cn("font-semibold tabular-nums mt-1", big ? "text-2xl" : "text-lg")} style={{ color: cor || VG_TINTA }}>{valor}</p>
-      {sub && <p className="text-[11px] mt-0.5 text-muted-foreground truncate">{sub}</p>}
+      {sub && <p className="text-[11px] mt-0.5 text-muted-foreground leading-snug">{sub}</p>}
     </Tag>
   );
 }
