@@ -234,6 +234,9 @@ function Placar({ d }: { d: DesenhoDados }) {
 // 14/12/2026 (Fabrício: "quero que mostre de forma clara quanto gastei e quanto retornou no final tanto de venda de MM quanto de ingresso").
 function Resultado({ d }: { d: DesenhoDados }) {
   const mm = d.mm;
+  // Quantidade de vendas de serviço, seja ele qual for (função miniev_vendas_turma). Enquanto ela não
+  // responde, usa a contagem de cards em "Mastermind fechado" que já está na tela.
+  const qtd = mm ? mm.vendas : qtd;
   // Saldo pelo recebido (não pelo faturado): ingresso pago mais o que as vendas já pagaram, menos o tráfego.
   const voltou = d.receita + (mm?.recebido || 0);
   const saldo = voltou - d.gasto;
@@ -249,17 +252,17 @@ function Resultado({ d }: { d: DesenhoDados }) {
     <div className="overflow-hidden rounded-2xl shadow-sm" style={{ background: NAVY }}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 px-5 py-3">
         <h3 className="text-[15px] font-semibold text-white">Resultado da turma: quanto gastou e quanto voltou</h3>
-        <span className="text-xs text-white/60">Tráfego pago contra ingresso e Mastermind Alpha</span>
+        <span className="text-xs text-white/60">Tráfego pago contra ingresso e serviços vendidos</span>
       </div>
       <div className="grid divide-white/10 sm:grid-cols-2 sm:divide-x lg:grid-cols-3 xl:grid-cols-5">
         <Item rotulo="Gastou em tráfego" valor={brl(d.gasto)} sub={d.ingressos ? `${brl(d.gasto / d.ingressos)} por ingresso vendido` : "Nenhum ingresso vendido ainda"} />
         <Item rotulo="Voltou em ingresso" valor={brl(d.receita)} sub={`${num(d.ingressos)} ${d.ingressos === 1 ? "pessoa" : "pessoas"} com ingresso pago${d.gasto > 0 ? ` · cobre ${Math.round((d.receita / d.gasto) * 100)}% do tráfego` : ""}`} />
-        {/* Fabrício, 31/12/2026: "aqui quero um card de quantidade de vendas também" · "não de ingresso, mas de algum serviço" */}
-        <Item rotulo="Vendas de serviço" valor={num(d.fechados)}
-          sub={!d.fechados ? "Nenhuma venda de serviço ainda. Ingresso não conta aqui" : `Fora o ingresso${mm ? ` · ticket médio ${brl(mm.faturado / d.fechados)}` : ""}${d.gasto > 0 ? ` · ${brl(d.gasto / d.fechados)} de tráfego por venda` : ""}`} />
-        <Item rotulo="Faturou em Mastermind Alpha" valor={!d.fechados ? "R$ 0" : mm ? brl(mm.faturado) : "—"}
-          sub={!d.fechados ? "Nenhuma venda fechada ainda" : mm ? `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · ${situacaoMM(mm)}` : `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · lendo os valores no financeiro`} />
-        <Item rotulo="Saldo da turma" valor={d.fechados && !mm ? "—" : `${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
+        {/* Fabrício, 31/12/2026: "aqui quero um card de quantidade de vendas também" · "não de ingresso, mas de algum serviço" · "seja ele qual for" */}
+        <Item rotulo="Vendas de serviço" valor={num(qtd)}
+          sub={!qtd ? "Nenhuma venda de serviço ainda. Ingresso não conta aqui" : `Fora o ingresso${mm ? ` · ticket médio ${brl(mm.faturado / qtd)}` : ""}${d.gasto > 0 ? ` · ${brl(d.gasto / qtd)} de tráfego por venda` : ""}`} />
+        <Item rotulo="Faturou em serviços" valor={!qtd ? "R$ 0" : mm ? brl(mm.faturado) : "—"}
+          sub={!qtd ? "Nenhuma venda fechada ainda" : mm ? `${num(qtd)} ${qtd === 1 ? "venda" : "vendas"} · ${situacaoMM(mm)}` : `${num(qtd)} ${qtd === 1 ? "venda" : "vendas"} · lendo os valores no financeiro`} />
+        <Item rotulo="Saldo da turma" valor={qtd && !mm ? "—" : `${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
           sub={d.gasto > 0 ? `Voltou ${vezes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o que gastou, contando o ingresso e o que as vendas já pagaram` : "Sem gasto de tráfego registrado"} />
       </div>
     </div>
