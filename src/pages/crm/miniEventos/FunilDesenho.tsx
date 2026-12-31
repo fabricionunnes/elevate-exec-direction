@@ -6,11 +6,16 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 
+/** Faturado = vendido no CRM. Recebido = o que entrou de fato no financeiro. */
+export interface VendasMM { vendas: number; faturado: number; recebido: number; desconto: number; em_atraso: number; a_vencer: number; sem_parcela: number }
+
 export interface DesenhoDados {
   cidade: string; dataEv: string; horario: string; preco: number; vagas: number;
   cliques: number; gasto: number; receita: number; leads: number; pagina: number; checkout: number; ingressos: number; presentes: number;
   semAbordagem: number; naoComprou: number; pagouFaltou: number; presencaConfirmada: number;
   callsAgendadas: number; callsRealizadas: number; fechados: number;
+  // Valor real das vendas do Mastermind Alpha da turma (função miniev_vendas_turma). null enquanto carrega.
+  mm: VendasMM | null;
   metas: Record<string, number>;
   vencedora: string | null; conjuntos: number; anuncios: number;
   dias: { ymd: string; rotulo: string; vendas: number; ref: number | null }[]; maxDia: number;
@@ -25,7 +30,19 @@ const NAVY = "#082B48";
 // Barra do realizado: o azul-marinho da marca some no fundo escuro do Nexus (Fabrício, 31/12/2026: "aqui ficou tudo muito apagado").
 const AZUL_BARRA = "#4C9BE8";
 // 14/12/2026 (Fabrício: "as vendas do mastermind tem que aparecer aqui também"): valor fechado nas duas primeiras vendas, Meire e Sueli.
+// Só referência de preço para turma que ainda não vendeu. O que a turma vendeu e recebeu vem do CRM e do
+// financeiro (d.mm). Fabrício, 31/12/2026: "foram 4 vendas, das 4 eu faturei 30 mil, pois teve uma de 24 mil,
+// porém uma de 2 mil não pagou então faturamento foi 30 mas receita 28". Antes era vendas x R$ 2.000 fixos.
 const MASTERMIND_MES = 2000;
+/** "R$ 27.800 recebido · R$ 2.000 em atraso · R$ 0 a vencer", só com o que existe. */
+function situacaoMM(mm: VendasMM): string {
+  const partes = [`${brl(mm.recebido)} recebido`];
+  if (mm.em_atraso > 0) partes.push(`${brl(mm.em_atraso)} em atraso`);
+  if (mm.a_vencer > 0) partes.push(`${brl(mm.a_vencer)} a vencer`);
+  if (mm.sem_parcela > 0) partes.push(`${brl(mm.sem_parcela)} sem parcela lançada`);
+  if (mm.desconto > 0) partes.push(`${brl(mm.desconto)} de desconto`);
+  return partes.join(" · ");
+}
 
 // ---------- ritmo ----------
 type Status = "ok" | "perto" | "atras" | "espera";
@@ -216,8 +233,9 @@ function Placar({ d }: { d: DesenhoDados }) {
 // ---------- resultado: quanto gastou e quanto voltou ----------
 // 14/12/2026 (Fabrício: "quero que mostre de forma clara quanto gastei e quanto retornou no final tanto de venda de MM quanto de ingresso").
 function Resultado({ d }: { d: DesenhoDados }) {
-  const mmMes = d.fechados * MASTERMIND_MES;
-  const voltou = d.receita + mmMes;
+  const mm = d.mm;
+  // Saldo pelo recebido (não pelo faturado): ingresso pago mais o que as vendas já pagaram, menos o tráfego.
+  const voltou = d.receita + (mm?.recebido || 0);
   const saldo = voltou - d.gasto;
   const vezes = d.gasto > 0 ? voltou / d.gasto : 0;
   const Item = ({ rotulo, valor, sub, cor }: { rotulo: string; valor: string; sub: string; cor?: string }) => (
@@ -236,9 +254,10 @@ function Resultado({ d }: { d: DesenhoDados }) {
       <div className="grid divide-white/10 sm:grid-cols-2 sm:divide-x xl:grid-cols-4">
         <Item rotulo="Gastou em tráfego" valor={brl(d.gasto)} sub={d.ingressos ? `${brl(d.gasto / d.ingressos)} por ingresso vendido` : "Nenhum ingresso vendido ainda"} />
         <Item rotulo="Voltou em ingresso" valor={brl(d.receita)} sub={`${num(d.ingressos)} ${d.ingressos === 1 ? "pessoa" : "pessoas"} com ingresso pago${d.gasto > 0 ? ` · cobre ${Math.round((d.receita / d.gasto) * 100)}% do tráfego` : ""}`} />
-        <Item rotulo="Voltou em Mastermind Alpha" valor={d.fechados ? `${brl(mmMes)} por mês` : "R$ 0"} sub={d.fechados ? `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} a ${brl(MASTERMIND_MES)} por mês · ${brl(mmMes * 12)} em 12 meses` : "Nenhuma venda fechada ainda"} />
-        <Item rotulo="Saldo com o 1º mês" valor={`${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
-          sub={d.gasto > 0 ? `Voltou ${vezes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o que gastou, contando ingresso e a primeira mensalidade` : "Sem gasto de tráfego registrado"} />
+        <Item rotulo="Faturou em Mastermind Alpha" valor={!d.fechados ? "R$ 0" : mm ? brl(mm.faturado) : "—"}
+          sub={!d.fechados ? "Nenhuma venda fechada ainda" : mm ? `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · ${situacaoMM(mm)}` : `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · lendo os valores no financeiro`} />
+        <Item rotulo="Saldo da turma" valor={d.fechados && !mm ? "—" : `${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
+          sub={d.gasto > 0 ? `Voltou ${vezes.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o que gastou, contando o ingresso e o que as vendas já pagaram` : "Sem gasto de tráfego registrado"} />
       </div>
     </div>
   );
@@ -338,7 +357,7 @@ function PosEvento({ d }: { d: DesenhoDados }) {
     { nome: "Calls realizadas", real: d.callsRealizadas, meta: m.calls_realizadas || 0, taxa: pct(d.callsRealizadas, d.callsAgendadas), metaTaxa: 80 },
     { nome: "Vendas do Mastermind Alpha", real: d.fechados, meta: m.fechamentos || 0, taxa: pct(d.fechados, d.callsRealizadas), metaTaxa: 25 },
   ];
-  const receitaMes = d.fechados * MASTERMIND_MES;
+  const mm = d.mm;
   return (
     <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
@@ -366,7 +385,7 @@ function PosEvento({ d }: { d: DesenhoDados }) {
                 <div className={`mt-2 text-xs font-medium ${TOM[s].txt}`}>
                   {icp ? "Donos, sem cliente e sem time que veio junto" : !aconteceu ? "Ainda sem base" : x.real >= x.meta ? (x.real > x.meta ? `${num(x.real - x.meta)} acima da meta` : "Meta batida") : `${num(x.meta - x.real)} abaixo da meta`}
                 </div>
-                {venda && d.fechados > 0 && <div className="mt-2 text-xs font-semibold text-slate-900">{brl(receitaMes)} por mês de receita nova</div>}
+                {venda && d.fechados > 0 && mm && <div className="mt-2 text-xs font-semibold text-slate-900">{brl(mm.faturado)} faturado · {brl(mm.recebido)} recebido</div>}
               </div>,
             ];
           })}
@@ -374,8 +393,8 @@ function PosEvento({ d }: { d: DesenhoDados }) {
       </div>
       <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
         {d.fechados > 0
-          ? <>Cada venda do Mastermind Alpha entra a {brl(MASTERMIND_MES)} por mês. Custo de tráfego por venda: {brl(d.gasto / d.fechados)}. A primeira mensalidade das {num(d.fechados)} vendas paga {(receitaMes / Math.max(1, d.gasto)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o tráfego da turma.</>
-          : <>A venda do Mastermind Alpha conta quando o card entra em Mastermind fechado. Cada venda entra a {brl(MASTERMIND_MES)} por mês.</>}
+          ? <>Custo de tráfego por venda: {brl(d.gasto / d.fechados)}.{mm ? <> As {num(d.fechados)} vendas somam {brl(mm.faturado)} de faturamento: {situacaoMM(mm)}. O recebido paga {(mm.recebido / Math.max(1, d.gasto)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vezes o tráfego da turma.</> : null}</>
+          : <>A venda do Mastermind Alpha conta quando o card entra em Mastermind fechado, pelo valor da venda no CRM. O recebido vem do financeiro.</>}
       </p>
     </div>
   );
@@ -539,7 +558,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
             sub="40 minutos. Prazo de decisão de 48h." />
           <Seta pos={em("8", 1)} real={pct(d.fechados, d.callsRealizadas)} alvo={25} rotulo="meta 25%" />
           <No passo={5} destaque pos={em("9", 1)} titulo="Mastermind Alpha" valor={d.fechados} meta={m.fechamentos}
-            sub={<>{brl(MASTERMIND_MES)} por mês. {brl(d.fechados * MASTERMIND_MES)} de receita nova por mês.</>} />
+            sub={d.fechados > 0 && d.mm ? <>{brl(d.mm.faturado)} faturado. {brl(d.mm.recebido)} recebido.</> : <>Preço de referência: {brl(MASTERMIND_MES)} por mês.</>} />
 
           <Seta dir="baixo" pos={em("1", 2)} rotulo="não apareceu" />
           <Seta dir="baixo" pos={em("3", 2)} rotulo="dia seguinte, 10h" />

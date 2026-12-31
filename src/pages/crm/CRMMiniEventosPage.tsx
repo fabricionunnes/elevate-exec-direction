@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from "l
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCRMContext } from "./CRMLayout";
-import FunilDesenho from "./miniEventos/FunilDesenho";
+import FunilDesenho, { type VendasMM } from "./miniEventos/FunilDesenho";
 import Playbook from "./miniEventos/Playbook";
 import Respostas from "./miniEventos/Respostas";
 import Quiz from "./miniEventos/Quiz";
@@ -94,6 +94,9 @@ const CRMMiniEventosPage = () => {
   const [slug, setSlug] = useState<string | null>(null);
   const [turmas, setTurmas] = useState<{ slug: string; nome: string; data_evento: string; preco_cents?: number | null; precos_pacote?: Record<string, number> | null }[]>([]);
   const [p, setP] = useState<Painel | null>(null);
+  // Valor real das vendas do Mastermind Alpha da turma. Lido ao abrir a turma e no botão Atualizar,
+  // fora do laço de 30 segundos (a conta cruza parcelas do financeiro).
+  const [vendasMM, setVendasMM] = useState<VendasMM | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pisca, setPisca] = useState(false);
   const [marcando, setMarcando] = useState<string | null>(null);
@@ -142,12 +145,23 @@ const CRMMiniEventosPage = () => {
     } finally { rodando.current = false; }
   }, [slug]);
 
+  const carregarVendas = useCallback(async () => {
+    if (!slug || slug === TODOS) return;
+    const pedido = slug;
+    const { data, error } = await db.rpc("miniev_vendas_turma", { p_slug: pedido });
+    if (error || !data) return; // mantém o que estava: o cartão mostra traço em vez de número inventado
+    const n = (v: unknown) => Number(v) || 0;
+    const r = data as Record<string, unknown>;
+    setVendasMM({ vendas: n(r.vendas), faturado: n(r.faturado), recebido: n(r.recebido), desconto: n(r.desconto), em_atraso: n(r.em_atraso), a_vencer: n(r.a_vencer), sem_parcela: n(r.sem_parcela) });
+  }, [slug]);
+
   useEffect(() => {
     if (!slug || slug === TODOS) return;
     setP(null); carregar();
+    setVendasMM(null); carregarVendas();
     const t = setInterval(() => { if (!document.hidden) carregar(); }, 30000);
     return () => clearInterval(t);
-  }, [slug, carregar]);
+  }, [slug, carregar, carregarVendas]);
 
   useEffect(() => {
     if (!p?.turma.id) return;
@@ -255,7 +269,7 @@ const CRMMiniEventosPage = () => {
         <a href={`/evento/?t=${t.slug}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-md border bg-white px-3 text-sm font-semibold text-[#082B48]">
           Página de venda <ExternalLink className="h-3.5 w-3.5" />
         </a>
-        <button onClick={carregar} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#082B48] px-3 text-sm font-semibold text-white"><RefreshCw className="h-3.5 w-3.5" /> Atualizar</button>
+        <button onClick={() => { carregar(); carregarVendas(); }} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#082B48] px-3 text-sm font-semibold text-white"><RefreshCw className="h-3.5 w-3.5" /> Atualizar</button>
       </div>
 
       {erro && <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">Não consegui atualizar agora ({erro}). Os números na tela são da última leitura.</div>}
@@ -278,7 +292,7 @@ const CRMMiniEventosPage = () => {
           cidade: t.cidade, dataEv: dEv, horario: t.horario, preco: t.preco_cents / 100, vagas: t.vagas,
           cliques: c.cliques, gasto: c.gasto, receita: c.receita, leads: pl.leads, pagina: pl.pagina, checkout: pl.checkout, ingressos: pl.ingressos, presentes: pl.presentes,
           semAbordagem: p.fila.length, naoComprou: c.etapa("Não comprou ingresso"), pagouFaltou: c.etapa("Pagou e faltou"), presencaConfirmada: c.etapa("Presença confirmada"),
-          callsAgendadas: c.aPartir(6), callsRealizadas: c.aPartir(7), fechados: c.etapa("Mastermind fechado"),
+          callsAgendadas: c.aPartir(6), callsRealizadas: c.aPartir(7), fechados: c.etapa("Mastermind fechado"), mm: vendasMM,
           metas: c.m, vencedora: c.promessas[0]?.cliques ? c.promessas[0].nome : null,
           conjuntos: c.promessas.length, anuncios: p.anuncios.length, dias: c.dias, maxDia: c.maxDia,
           vendaDesde: t.venda_desde, vendaAte: t.venda_ate, dataEvento: t.data_evento, teto: t.teto_trafego_cents / 100,
