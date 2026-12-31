@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -7,13 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
@@ -33,6 +26,7 @@ import {
   Filter
 } from "lucide-react";
 import { parseDateLocal } from "@/lib/dateUtils";
+import { Paginacao, usePaginacao } from "@/components/crm/indicators/paginacao";
 
 interface TaskWithDetails {
   id: string;
@@ -54,9 +48,11 @@ interface TasksListDialogProps {
   taskIds: string[];
   status?: "completed" | "pending" | "in_progress";
   projectIds?: string[];
+  /** Dentro do painel flutuante do dashboard: sai a janela própria e fica só o filtro e a lista. */
+  emPainel?: boolean;
 }
 
-export function TasksListDialog({ open, onOpenChange, type, taskIds, status, projectIds }: TasksListDialogProps) {
+export function TasksListDialog({ open, onOpenChange, type, taskIds, status, projectIds, emPainel }: TasksListDialogProps) {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +72,9 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
     if (consultantFilter === "all") return tasks;
     return tasks.filter(t => t.consultant_name === consultantFilter);
   }, [tasks, consultantFilter]);
+
+  // Lista grande sempre em páginas de 10, com opção de 50 ou 100
+  const pag = usePaginacao(filteredTasks);
 
   // Reset filter when dialog opens/closes
   useEffect(() => {
@@ -501,7 +500,15 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
             ? "Tarefas Pendentes"
             : "Tarefas em Progresso";
 
-  return (
+  const contagem = (
+    <Badge variant="outline" className="ml-2">
+      {filteredTasks.length} {filteredTasks.length === 1 ? "tarefa" : "tarefas"}
+    </Badge>
+  );
+  // No painel flutuante quem dá o título e o Esc é o próprio painel
+  const casca = (filhos: ReactNode) => emPainel ? (
+    <div className="space-y-3">{filhos}</div>
+  ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh]">
         <DialogHeader>
@@ -512,41 +519,40 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
               <Calendar className="h-5 w-5 text-blue-500" />
             )}
             {title}
-            <Badge variant="outline" className="ml-2">
-              {filteredTasks.length} {filteredTasks.length === 1 ? "tarefa" : "tarefas"}
-            </Badge>
+            {contagem}
           </DialogTitle>
         </DialogHeader>
+        {filhos}
+      </DialogContent>
+    </Dialog>
+  );
 
-        {/* Consultant Filter */}
+  return casca(
+    <>
+        {/* Filtro por consultor em botões: cabe na tela e funciona dentro do painel flutuante */}
         {uniqueConsultants.length > 0 && (
-          <div className="flex items-center gap-2 px-1">
+          <div className="flex items-center gap-1.5 flex-wrap px-1">
             <Filter className="h-4 w-4 text-muted-foreground" />
-            <Select value={consultantFilter} onValueChange={setConsultantFilter}>
-              <SelectTrigger className="w-[200px] h-8 text-sm">
-                <SelectValue placeholder="Filtrar por consultor" />
-              </SelectTrigger>
-              <SelectContent className="bg-popover z-50">
-                <SelectItem value="all">Todos os consultores</SelectItem>
-                {uniqueConsultants.map(name => (
-                  <SelectItem key={name} value={name}>
-                    <div className="flex items-center gap-2">
-                      <User className="h-3 w-3" />
-                      {name}
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {consultantFilter !== "all" && (
-              <Badge variant="secondary" className="text-xs">
-                {filteredTasks.length} de {tasks.length}
-              </Badge>
+            {["all", ...uniqueConsultants].map((nome) => (
+              <button
+                key={nome}
+                type="button"
+                onClick={() => setConsultantFilter(nome)}
+                aria-pressed={consultantFilter === nome}
+                className={`rounded-full border px-3 py-1 text-xs transition-colors ${consultantFilter === nome ? "border-transparent bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground hover:border-primary/50"}`}
+              >
+                {nome === "all" ? "Todos os consultores" : nome}
+              </button>
+            ))}
+            {(emPainel || consultantFilter !== "all") && (
+              <span className="text-xs text-muted-foreground ml-1">
+                {consultantFilter !== "all" ? `${filteredTasks.length} de ${tasks.length}` : `${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"}`}
+              </span>
             )}
           </div>
         )}
 
-        <ScrollArea className="h-[55vh] pr-4">
+        <ScrollArea className={emPainel ? "" : "h-[55vh] pr-4"}>
           {loading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
@@ -569,11 +575,13 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
             </div>
           ) : (
             <div className="space-y-2">
-              {filteredTasks.map((task) => (
+              {pag.visiveis.map((task) => (
                 <div
                   key={task.id}
                   onClick={() => handleTaskClick(task)}
-                  className="p-4 rounded-lg border bg-card hover:bg-accent cursor-pointer transition-colors group"
+                  className={emPainel
+                    ? "p-3 rounded-xl border border-white/10 bg-white/[0.03] hover:border-primary/60 cursor-pointer transition-colors group"
+                    : "p-4 rounded-lg border bg-card hover:bg-accent cursor-pointer transition-colors group"}
                 >
                   <div className="flex items-start gap-3">
                     <div className="mt-0.5">
@@ -630,10 +638,10 @@ export function TasksListDialog({ open, onOpenChange, type, taskIds, status, pro
                   </div>
                 </div>
               ))}
+              <Paginacao p={pag} className="pt-2" />
             </div>
           )}
         </ScrollArea>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

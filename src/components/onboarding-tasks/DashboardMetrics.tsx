@@ -195,10 +195,6 @@ const DashboardMetricsInterno = ({
   const [monthlyTargets, setMonthlyTargets] = useState<{ kpi_id: string; company_id: string; target_value: number; month_year: string; unit_id: string | null; team_id: string | null; salesperson_id: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [recalculatingHealth, setRecalculatingHealth] = useState(false);
-  const [tasksDialogOpen, setTasksDialogOpen] = useState(false);
-  const [tasksDialogType, setTasksDialogType] = useState<"overdue" | "today" | "status">("overdue");
-  const [tasksDialogIds, setTasksDialogIds] = useState<string[]>([]);
-  const [tasksDialogStatus, setTasksDialogStatus] = useState<"completed" | "pending" | "in_progress" | null>(null);
   const [npsDetailType, setNpsDetailType] = useState<"promoters" | "detractors" | "neutrals" | "all" | "not_responded" | null>(null);
   const [abaAtiva, setAbaAtiva] = useState("empresas");
   const [mostrarGraficos, setMostrarGraficos] = useState<boolean>(() => {
@@ -214,7 +210,6 @@ const DashboardMetricsInterno = ({
   const [showCompaniesWithoutTasks, setShowCompaniesWithoutTasks] = useState(false);
   const [showNotRenewedCompanies, setShowNotRenewedCompanies] = useState(false);
   const [showCompletedCompanies, setShowCompletedCompanies] = useState(false);
-  const [healthHistoryDialogOpen, setHealthHistoryDialogOpen] = useState(false);
   const [overdueCompaniesData, setOverdueCompaniesData] = useState<OverdueCompanyData[]>([]);
   const [showOverdueCompanies, setShowOverdueCompanies] = useState(false);
   // quantas empresas pagam comissão por resultado pra UNV (chip de filtro)
@@ -1208,6 +1203,60 @@ const DashboardMetricsInterno = ({
     });
   };
 
+  const abrirTarefas = (tipo: "overdue" | "today" | "status", ids: string[], titulo: string, situacao?: "completed" | "pending" | "in_progress") => {
+    abrir({
+      titulo,
+      sub: "marque o círculo para concluir · clique na tarefa para abrir no projeto",
+      conteudo: (
+        <TasksListDialog emPainel open onOpenChange={() => fecharTudo()} type={tipo} taskIds={ids} status={situacao} projectIds={projects.map((p) => p.id)} />
+      ),
+    });
+  };
+
+  const abrirSaude = () => {
+    const projetoPorId = new Map(nonSimulatorProjects.filter((p) => !["closed", "completed"].includes(p.status)).map((p) => [p.id, p]));
+    const notas = healthScores.filter((h) => projetoPorId.has(h.project_id)).sort((a, b) => a.total_score - b.total_score);
+    const corNota = (n: number) => (n >= 80 ? CK.verde : n >= 60 ? CK.ambar : n >= 40 ? "#FB923C" : CK.rosa);
+    const faixa = (n: number) => (n >= 80 ? "saudável" : n >= 60 ? "ponto de atenção" : n >= 40 ? "em risco" : "crítica");
+    abrir({
+      titulo: "Saúde da carteira",
+      sub: `média ${healthMetrics.averageScore ?? "—"} em ${notas.length} projeto(s) com nota · da pior para a melhor`,
+      conteudo: (
+        <>
+          <Tiles
+            itens={[
+              { rotulo: "Crítica (abaixo de 40)", valor: notas.filter((h) => h.total_score < 40).length, cor: CK.rosa },
+              { rotulo: "Em risco (40 a 59)", valor: notas.filter((h) => h.total_score >= 40 && h.total_score < 60).length, cor: "#FB923C" },
+              { rotulo: "Atenção (60 a 79)", valor: notas.filter((h) => h.total_score >= 60 && h.total_score < 80).length, cor: CK.ambar },
+              { rotulo: "Saudável (80 ou mais)", valor: notas.filter((h) => h.total_score >= 80).length, cor: CK.verde },
+            ]}
+          />
+          <button
+            type="button"
+            className="vg-chip"
+            onClick={() => abrir({
+              titulo: "Histórico e análise da saúde",
+              sub: "o que mais pesou na nota, leitura da IA e detalhe por empresa",
+              conteudo: <HealthScoreHistoryDialog emPainel open onOpenChange={() => fecharTudo()} projectIds={projects.map((p) => p.id)} />,
+            })}
+          >
+            Ver histórico e análise ›
+          </button>
+          <Linhas
+            vazio="Nenhum projeto com nota de saúde ainda."
+            itens={notas.map((h) => {
+              const p = projetoPorId.get(h.project_id)!;
+              return {
+                ...linhaProjeto(p, faixa(h.total_score)),
+                valor: <span style={{ color: corNota(h.total_score) }}>{Math.round(h.total_score)}</span>,
+              };
+            })}
+          />
+        </>
+      ),
+    });
+  };
+
   const abrirMeta = () => {
     const numero = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
     const corProj = (p: number) => (p >= 100 ? CK.verde : p >= 70 ? CK.azul : p >= 50 ? CK.ambar : CK.rosa);
@@ -1410,7 +1459,7 @@ const DashboardMetricsInterno = ({
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={() => { setTasksDialogType("today"); setTasksDialogStatus(null); setTasksDialogIds(todayTasks.map(t => t.id)); setTasksDialogOpen(true); }}>
+        <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={() => abrirTarefas("today", todayTasks.map(t => t.id), "Tarefas de hoje")}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Hoje</p>
@@ -1423,7 +1472,7 @@ const DashboardMetricsInterno = ({
           </CardContent>
         </Card>
 
-        <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", taskMetrics.overdueTasks > 0 && "border-red-500/40")} onClick={() => { setTasksDialogType("overdue"); setTasksDialogStatus(null); setTasksDialogIds(overdueTasks.map(t => t.id)); setTasksDialogOpen(true); }}>
+        <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", taskMetrics.overdueTasks > 0 && "border-red-500/40")} onClick={() => abrirTarefas("overdue", overdueTasks.map(t => t.id), "Tarefas atrasadas")}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Atrasadas</p>
@@ -1455,7 +1504,7 @@ const DashboardMetricsInterno = ({
           className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 group relative"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('button')) return;
-            setHealthHistoryDialogOpen(true);
+            abrirSaude();
           }}
         >
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
@@ -1815,10 +1864,10 @@ const DashboardMetricsInterno = ({
 
         <TabsContent value="tarefas" className="mt-2 sm:mt-3 space-y-2 sm:space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
-            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => { setTasksDialogType("today"); setTasksDialogStatus(null); setTasksDialogIds(taskMetrics.todayCompletedIds); setTasksDialogOpen(true); }}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-green-500">{taskMetrics.todayCompleted}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Concl. Hoje</p></CardContent></Card>
-            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => { setTasksDialogType("status"); setTasksDialogStatus("completed"); setTasksDialogIds([]); setTasksDialogOpen(true); }}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold">{taskMetrics.totalCompleted}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Total Concl.</p></CardContent></Card>
-            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => { setTasksDialogType("status"); setTasksDialogStatus("pending"); setTasksDialogIds([]); setTasksDialogOpen(true); }}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-amber-500">{taskMetrics.totalPending}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Pendentes</p></CardContent></Card>
-            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => { setTasksDialogType("status"); setTasksDialogStatus("in_progress"); setTasksDialogIds([]); setTasksDialogOpen(true); }}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-blue-500">{taskMetrics.totalInProgress}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Em Progresso</p></CardContent></Card>
+            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => abrirTarefas("today", taskMetrics.todayCompletedIds, "Concluídas hoje")}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-green-500">{taskMetrics.todayCompleted}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Concl. Hoje</p></CardContent></Card>
+            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => abrirTarefas("status", [], "Tarefas concluídas", "completed")}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold">{taskMetrics.totalCompleted}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Total Concl.</p></CardContent></Card>
+            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => abrirTarefas("status", [], "Tarefas pendentes", "pending")}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-amber-500">{taskMetrics.totalPending}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Pendentes</p></CardContent></Card>
+            <Card className="cursor-pointer hover:shadow-md transition-all" onClick={() => abrirTarefas("status", [], "Tarefas em progresso", "in_progress")}><CardContent className="p-2 sm:p-3 text-center"><p className="text-lg sm:text-xl font-bold text-blue-500">{taskMetrics.totalInProgress}</p><p className="text-[9px] sm:text-[10px] text-muted-foreground">Em Progresso</p></CardContent></Card>
             <Card 
               className={cn(
                 "cursor-pointer hover:shadow-md transition-all", 
@@ -2277,21 +2326,6 @@ const DashboardMetricsInterno = ({
           })()}
         </TabsContent>
       </Tabs>
-
-      <TasksListDialog
-        open={tasksDialogOpen}
-        onOpenChange={setTasksDialogOpen}
-        type={tasksDialogType}
-        taskIds={tasksDialogIds}
-        status={tasksDialogStatus ?? undefined}
-        projectIds={projects.map((p) => p.id)}
-      />
-
-      <HealthScoreHistoryDialog
-        open={healthHistoryDialogOpen}
-        onOpenChange={setHealthHistoryDialogOpen}
-        projectIds={projects.map((p) => p.id)}
-      />
     </div>
   );
 };
