@@ -112,7 +112,8 @@ export function DashboardDetailDialog({
                         {dataTexto && (
                           <span className="text-xs text-muted-foreground">{dataTexto}</span>
                         )}
-                        <Badge variant={sl.variant} className="text-[10px] h-5">
+                        {/* "Pago" em verde: com o vermelho da marca como cor principal, a etiqueta padrão parecia atraso */}
+                        <Badge variant={sl.variant} className={`text-[10px] h-5 ${status === "paid" ? "border-transparent bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/15" : ""}`}>
                           {sl.label}
                         </Badge>
                       </div>

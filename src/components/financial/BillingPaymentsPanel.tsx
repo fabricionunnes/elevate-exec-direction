@@ -280,7 +280,7 @@ export function BillingPaymentsPanel() {
                             : "—"}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={sc.variant} className="gap-1 whitespace-nowrap">
+                          <Badge variant={sc.variant} className={`gap-1 whitespace-nowrap ${order.status === "paid" ? "border-transparent bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/15" : ""}`}>
                             <StatusIcon className="h-3 w-3" />
                             {sc.label}
                           </Badge>

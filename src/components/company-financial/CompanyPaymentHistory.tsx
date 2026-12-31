@@ -331,7 +331,7 @@ function OrderRow({ order, checkingStatus, orderDetails, onCheckStatus, formatCu
         </div>
         <div className="flex items-center gap-2">
           <span className="font-semibold">{formatCurrency(order.amount_cents)}</span>
-          <Badge variant={statusInfo.variant} className="gap-1">
+          <Badge variant={statusInfo.variant} className={`gap-1 ${order.status === "paid" ? "border-transparent bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/15" : ""}`}>
             <StatusIcon className="h-3 w-3" />
             {statusInfo.label}
           </Badge>
@@ -363,7 +363,7 @@ function OrderRow({ order, checkingStatus, orderDetails, onCheckStatus, formatCu
           <div className="mx-4 mt-1 mb-2 p-3 rounded-md bg-muted/50 border text-sm space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Status Pagar.me:</span>
-              <Badge variant={orderDetails.status === "paid" ? "default" : "outline"}>
+              <Badge variant={orderDetails.status === "paid" ? "default" : "outline"} className={orderDetails.status === "paid" ? "border-transparent bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/15" : ""}>
                 {STATUS_MAP[orderDetails.status]?.label || orderDetails.status}
               </Badge>
             </div>
@@ -371,7 +371,7 @@ function OrderRow({ order, checkingStatus, orderDetails, onCheckStatus, formatCu
               <div key={charge.id || i} className="space-y-1 border-t pt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Cobrança #{i + 1}</span>
-                  <Badge variant={charge.status === "paid" ? "default" : "outline"} className="text-xs">
+                  <Badge variant={charge.status === "paid" ? "default" : "outline"} className={`text-xs ${charge.status === "paid" ? "border-transparent bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/15" : ""}`}>
                     {STATUS_MAP[charge.status]?.label || charge.status}
                   </Badge>
                 </div>
