@@ -47,6 +47,10 @@ Depois do merge, realinhar a branch de trabalho com `main` e conferir o deploy d
 
 ## YasFood (sistema da Yas Delícias) — referências operacionais
 
+**Mudou de repositório em 31/12/2026: o código e o deploy agora ficam em `fabricionunnes/yasfood`.**
+A pasta `yasfood/` daqui é cópia antiga e será removida; não editar aqui.
+
+
 - Código: `yasfood/` (projeto independente). PR de entrada: #47.
 - Site: https://yasfood.unvholdings.workers.dev (Cloudflare Workers, conta `unvholdings`).
 - Banco: projeto Supabase Pro `xrncvhzxjmddqluxoosu` (conta fabricioaugustonoliveira@gmail.com),
