@@ -8,15 +8,15 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/crm/traffic/SearchableSelect";
 import { Loader2, RefreshCw, Download, ArrowUpRight, ArrowDownRight, Minus, AlertTriangle, ChevronRight, Info, Globe2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { duracao } from "@/lib/exportXlsx";
 import { toast } from "sonner";
-import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, useTemaEscuro, type MalhaUF, type PontoUF } from "./mapaCalor";
+import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
-import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo } from "./dashboardShared";
+import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey } from "./dashboardShared";
+import { CK, COCKPIT_CSS, DetalheProvider, Nota, PagamentosLista, PainelIndicador, VendasLista, funilDeEvento, useDetalhe, useFatiaGrafico, useLinhaGenerica, usePontoGrafico, useVendasFinanceiro } from "./cockpit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SalesIndicatorsTab, type SecoesComercial } from "./SalesIndicatorsTab";
 import { PreSalesIndicatorsTab, type SecoesPreVendas } from "./PreSalesIndicatorsTab";
@@ -28,13 +28,15 @@ import { PreSalesIndicatorsTab, type SecoesPreVendas } from "./PreSalesIndicator
 const NAVY = "var(--vg-navy)";
 const NAVY_BG = "var(--vg-navy-bg)"; // fundo com texto branco em cima
 const AZ = ["var(--vg-navy)", "var(--vg-az2)", "var(--vg-az3)", "var(--vg-az4)"];
+// texto (títulos e números): no cockpit escuro é quase branco, e o laranja fica só de destaque
+const TINTA = "var(--vg-tinta)";
 const VG_CSS = `
-:root{--vg-navy:#0D2B5E;--vg-navy-bg:#0D2B5E;--vg-navy-rgb:13,43,94;--vg-az2:#3B5B8C;--vg-az3:#7C93B8;--vg-az4:#B9C6DA;--vg-mapa-a:#F7F9FC;--vg-mapa-b:#EEF2F8}
+:root{--vg-navy:#0D2B5E;--vg-navy-bg:#0D2B5E;--vg-navy-rgb:13,43,94;--vg-az2:#3B5B8C;--vg-az3:#7C93B8;--vg-az4:#B9C6DA;--vg-mapa-a:#F7F9FC;--vg-mapa-b:#EEF2F8;--vg-tinta:var(--vg-navy);--vg-verde:#16a34a;--vg-vermelho:#dc2626;--vg-cinza:#9CA3AF}
 .dark{--vg-navy:#A9C3F2;--vg-navy-bg:#2F5296;--vg-navy-rgb:122,160,232;--vg-az2:#86A5DC;--vg-az3:#6384BD;--vg-az4:#46649A;--vg-mapa-a:#162033;--vg-mapa-b:#101827}
 `;
-const CINZA = "#9CA3AF";
-const VERDE = "#16a34a";
-const VERMELHO = "#dc2626";
+const CINZA = "var(--vg-cinza)";
+const VERDE = "var(--vg-verde)";
+const VERMELHO = "var(--vg-vermelho)";
 const tip = { fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))" };
 const moedaCheia = (v: unknown) => n(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
 const inteiro = (v: unknown) => n(v).toLocaleString("pt-BR");
@@ -88,7 +90,7 @@ function Bloco({ titulo, sub, children, acao, dica }: { titulo: string; sub?: st
       <CardContent className="p-4">
         <div className="flex items-start gap-2 mb-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold" style={{ color: NAVY }} title={dica}>{titulo}</p>
+            <p className="text-sm font-semibold" style={{ color: TINTA }} title={dica}>{titulo}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </div>
           {acao && <div className="ml-auto shrink-0">{acao}</div>}
@@ -99,13 +101,15 @@ function Bloco({ titulo, sub, children, acao, dica }: { titulo: string; sub?: st
   );
 }
 
-/** Card fixo (sem comparação com o período anterior): meta, % atingido, projeção. */
+/** Card fixo (sem comparação com o período anterior): meta, % atingido, projeção. O clique abre o detalhe. */
 function KpiMeta({ label, valor, sub, cor, dica, onClick }: { label: string; valor: string; sub?: string; cor?: string; dica?: string; onClick?: () => void }) {
+  const d = useDetalhe();
+  const abrir = () => d.abrir({ titulo: label, conteudo: <PainelIndicador valor={valor} linhas={sub ? [["Detalhe", sub]] : undefined} explicacao={dica} acao={onClick ? { rotulo: "Ver onde isso aparece na tela", onClick } : null} /> });
   return (
-    <button type="button" onClick={onClick} title={dica}
-      className={`text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0 ${onClick ? "hover:border-[#0D2B5E]/40 cursor-pointer" : "cursor-default"}`}>
+    <button type="button" onClick={abrir} title={dica}
+      className="text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0 cursor-pointer">
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
-      <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: cor || NAVY }}>{valor}</p>
+      <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: cor || TINTA }}>{valor}</p>
       {sub && <p className="text-[11px] mt-0.5 text-muted-foreground truncate" title={sub}>{sub}</p>}
     </button>
   );
@@ -115,27 +119,62 @@ function SemDados({ motivo }: { motivo: string }) {
   return <p className="text-sm text-muted-foreground py-6 text-center" title={motivo}>sem dados <Info className="inline h-3 w-3 ml-0.5 opacity-60" /></p>;
 }
 
-/** Card de KPI com variação vs período anterior. valor null = sem dados. */
-function KpiVar({ label, valor, anterior, formato, dica, onClick, inverso, meta }: {
-  label: string; valor: number | null; anterior: number | null; formato: (v: number) => string; dica: string; onClick?: () => void;
+/** Lista de leads dentro de um painel de detalhe (cada um abre o lead). */
+function LeadsLista({ itens }: { itens: any[] }) {
+  if (!itens?.length) return <Nota>Nada aqui.</Nota>;
+  return (
+    <div className="space-y-1.5">
+      {itens.map((i: any) => (
+        <Link key={i.id} to={`/crm/leads/${i.id}`} className="vg-linha" data-vg-clk="">
+          <span className="flex-1 min-w-0 truncate"><span className="text-sm font-medium">{i.nome}</span>{i.sub && <span className="text-xs ml-1.5" style={{ color: CK.suave }}>{i.sub}</span>}</span>
+          {i.dias != null && <span className="text-xs tabular-nums" style={{ color: CK.rosa }}>{i.dias}d</span>}
+          {n(i.valor) > 0 && <span className="text-xs tabular-nums">{moeda(i.valor)}</span>}
+          <ChevronRight className="h-3.5 w-3.5" style={{ color: CK.laranja }} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Card de KPI com variação vs período anterior. valor null = sem dados. O clique abre o painel
+ *  do indicador: número, período anterior, variação, meta, como é calculado e, quando há, a lista. */
+function KpiVar({ label, valor, anterior, formato, dica, onClick, inverso, meta, painel }: {
+  label: string; valor: number | null; anterior: number | null; formato: (v: number) => string; dica: string;
+  /** ação secundária do painel: levar até o bloco da tela onde o número é aberto */
+  onClick?: () => void;
   /** menor é melhor (CPL, CAC, custo por reunião) */
   inverso?: boolean;
   /** meta do indicador, quando existe: uma linha a mais no cartão */
   meta?: { texto: string; cor: string } | null;
+  /** conteúdo a mais no painel (lista de vendas, de pagamentos) */
+  painel?: ReactNode;
 }) {
+  const d = useDetalhe();
   const temBase = valor != null && anterior != null && anterior !== 0;
   const delta = temBase ? ((valor as number) - (anterior as number)) / Math.abs(anterior as number) : null;
   const bom = delta == null ? null : inverso ? delta <= 0 : delta >= 0;
   const cor = delta == null || Math.abs(delta) < 0.005 ? CINZA : bom ? VERDE : VERMELHO;
   const Seta = delta == null || Math.abs(delta) < 0.005 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight;
+  const textoDelta = delta == null ? (anterior == null || valor == null ? "sem base anterior" : anterior === 0 ? "anterior era zero" : "") : `${delta > 0 ? "+" : ""}${(delta * 100).toFixed(0)}% vs anterior`;
+  const abrir = () => d.abrir({
+    titulo: label,
+    conteudo: (
+      <>
+        <PainelIndicador valor={valor == null ? "sem dados" : formato(valor)}
+          linhas={[["Período anterior", anterior == null ? "sem base" : formato(anterior)], ["Variação", <span style={{ color: cor }}>{textoDelta || "-"}</span>], ...(meta ? [["Meta", meta.texto] as [string, ReactNode]] : [])]}
+          explicacao={dica} acao={onClick ? { rotulo: "Ver onde isso aparece na tela", onClick } : null} />
+        {painel}
+      </>
+    ),
+  });
   return (
-    <button type="button" onClick={onClick} title={dica}
-      className={`text-left rounded-lg border border-border/60 bg-card p-3 transition-colors ${onClick ? "hover:border-[#0D2B5E]/40 cursor-pointer" : "cursor-default"}`}>
+    <button type="button" onClick={abrir} title={dica}
+      className="text-left rounded-lg border border-border/60 bg-card p-3 transition-colors cursor-pointer min-w-0">
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
-      <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: valor == null ? CINZA : NAVY }}>{valor == null ? "sem dados" : formato(valor)}</p>
+      <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: valor == null ? CINZA : TINTA }}>{valor == null ? "sem dados" : formato(valor)}</p>
       <p className="text-[11px] mt-0.5 flex items-center gap-1 tabular-nums" style={{ color: cor }}>
         <Seta className="h-3 w-3" />
-        {delta == null ? (anterior == null || valor == null ? "sem base anterior" : anterior === 0 ? "anterior era zero" : "") : `${delta > 0 ? "+" : ""}${(delta * 100).toFixed(0)}% vs anterior`}
+        {textoDelta}
       </p>
       {meta && <p className="text-[11px] mt-0.5 tabular-nums truncate" style={{ color: meta.cor }} title={meta.texto}>{meta.texto}</p>}
     </button>
@@ -190,7 +229,7 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
   const [hoverUf, setHoverUf] = useState<string | null>(null);
   const [aberta, setAberta] = useState<{ uf: string; tipo: TipoListaUf } | null>(null);
   const [malha, setMalha] = useState<MalhaUF | null>(null);
-  const escuro = useTemaEscuro();
+  const escuro = true; // o cockpit é sempre escuro, seja qual for o tema do sistema
   const webgl = useMemo(() => temWebGL(), []);
   useEffect(() => { let vivo = true; carregarMalha().then((m) => { if (vivo) setMalha(m); }).catch(() => undefined); return () => { vivo = false; }; }, []);
 
@@ -252,10 +291,10 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
             )}
             {info && (
               <div className="absolute left-2 top-2 rounded-md border bg-card/95 px-2.5 py-1.5 text-xs shadow-sm pointer-events-none">
-                <p className="font-semibold" style={{ color: NAVY }}>{info.uf}</p>
+                <p className="font-semibold" style={{ color: TINTA }}>{info.uf}</p>
                 <p className="tabular-nums">{inteiro(info.clientes)} clientes</p>
                 {info.clientes > 0 && <p className="tabular-nums text-muted-foreground">{composicao(info)}</p>}
-                <p className="tabular-nums text-muted-foreground">{inteiro(info.leads)} leads no período{info.receita ? ` · receita ganha ${moeda(info.receita)}` : ""}</p>
+                <p className="tabular-nums text-muted-foreground">{inteiro(info.leads)} leads no período{info.receita ? ` · faturamento ganho ${moeda(info.receita)}` : ""}</p>
                 <p className="text-[10px] text-muted-foreground">clique pra ver a lista</p>
               </div>
             )}
@@ -275,23 +314,23 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
               <th className="text-left font-medium py-1">UF</th>
               <th className="text-right font-medium" title="Ganhos no CRM e empresas em carteira, sem contar duas vezes o mesmo cliente">Clientes</th>
               <th className="text-right font-medium">%</th>
-              <th className="text-right font-medium" title="Receita ganha (crm_sales) dos clientes da UF">Receita</th>
+              <th className="text-right font-medium" title="Faturamento ganho (crm_sales) dos clientes da UF">Faturamento</th>
               <th className="text-right font-medium" title="Leads criados no período">Leads</th>
             </tr></thead>
             <tbody>
               {lista.map((p) => (
-                <tr key={p.uf} className={`border-b cursor-pointer hover:bg-muted/40 ${ufAtiva === p.uf || hoverUf === p.uf ? "bg-muted/60" : ""}`} onClick={() => abrir(p.uf)}
+                <tr data-vg-clk="" key={p.uf} className={`border-b cursor-pointer hover:bg-muted/40 ${ufAtiva === p.uf || hoverUf === p.uf ? "bg-muted/60" : ""}`} onClick={() => abrir(p.uf)}
                   onMouseEnter={() => setHoverUf(p.uf)} onMouseLeave={() => setHoverUf(null)}
                   title={`${p.uf}: ${composicao(p)}. Clique pra ver a lista`}>
                   <td className="py-1 font-medium"><span className="inline-block h-2 w-2 rounded-sm mr-1.5 align-middle" style={{ background: corCalor(p.valor, max, escuro) }} />{p.uf}</td>
-                  <td className="text-right tabular-nums font-semibold" style={{ color: p.clientes ? NAVY : undefined }}>{inteiro(p.clientes)}</td>
+                  <td className="text-right tabular-nums font-semibold" style={{ color: p.clientes ? TINTA : undefined }}>{inteiro(p.clientes)}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{pct(p.clientes, clientesComUf)}</td>
                   <td className="text-right tabular-nums">{p.receita ? moeda(p.receita) : "-"}</td>
                   <td className="text-right tabular-nums text-muted-foreground">{inteiro(p.leads)}</td>
                 </tr>
               ))}
               {semUf && (n(semUf.clientes) > 0 || n(semUf.leads) > 0) && (
-                <tr className={`cursor-pointer hover:bg-muted/40 ${ufAtiva === "Sem UF" ? "bg-muted/60" : ""}`} onClick={() => abrir("Sem UF")} title="Cadastros sem estado. Clique pra ver quem são e corrigir">
+                <tr data-vg-clk="" className={`cursor-pointer hover:bg-muted/40 ${ufAtiva === "Sem UF" ? "bg-muted/60" : ""}`} onClick={() => abrir("Sem UF")} title="Cadastros sem estado. Clique pra ver quem são e corrigir">
                   <td className="py-1 font-medium text-muted-foreground">Sem UF</td>
                   <td className="text-right tabular-nums">{inteiro(semUf.clientes)}</td>
                   <td className="text-right text-muted-foreground">-</td>
@@ -302,7 +341,7 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
             </tbody>
           </table>
           <p className="text-[10px] text-muted-foreground mt-1.5">Clientes: {composicao(totais)}.</p>
-          <p className="text-[10px] text-muted-foreground">Leads do período: {inteiro(leadsComUf)} com UF, {inteiro(n(semUf?.leads))} sem UF. Receita ganha dos clientes com UF: {moeda(receitaTotal)}.</p>
+          <p className="text-[10px] text-muted-foreground">Leads do período: {inteiro(leadsComUf)} com UF, {inteiro(n(semUf?.leads))} sem UF. Faturamento ganho dos clientes com UF: {moeda(receitaTotal)}.</p>
         </div>
       </div>
       <ClientesUfDialog uf={aberta?.uf ?? null} tipo={aberta?.tipo ?? metrica} onTipo={(t) => setAberta((a) => (a ? { ...a, tipo: t } : a))} onClose={() => setAberta(null)} filtros={filtros} periodoTexto={periodoTexto} />
@@ -311,7 +350,11 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
 }
 
 
-export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true }: Props) {
+function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true }: Props) {
+  const detalhe = useDetalhe();
+  const pontoGrafico = usePontoGrafico();
+  const fatiaGrafico = useFatiaGrafico();
+  const linhaGenerica = useLinhaGenerica();
   const [periodo, setPeriodo] = useState<Periodo>({ key: "mes" });
   const [funilSel, setFunilSel] = useState("all");
   const [funis, setFunis] = useState<{ id: string; name: string }[]>([]);
@@ -328,7 +371,8 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
   const [dialer, setDialer] = useState<{ atual: number; anterior: number }>({ atual: 0, anterior: 0 });
   const [carregando, setCarregando] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
-  const [lista, setLista] = useState<{ titulo: string; sub?: string; itens: any[] } | null>(null);
+  // listas de leads (sem dono, parados) abrem num painel de detalhe, não mais num diálogo
+  const setLista = useCallback((l: { titulo: string; sub?: string; itens: any[] }) => detalhe.abrir({ titulo: l.titulo, sub: l.sub, conteudo: <LeadsLista itens={l.itens} /> }), [detalhe]);
   const staff = useStaffOptions();
   // Rateio do investimento por pessoa: quando a equipe está filtrada OU quando o banco já recortou
   // (closer/sdr veem só o próprio, head só a equipe; a RPC devolve isso em escopo.mostrando).
@@ -380,6 +424,17 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
     const { from, to } = intervalo(periodo);
     return { from: from.toISOString(), to: to.toISOString(), pipeline: funilSel === "all" ? null : funilSel, origin: origem === "all" ? null : origem, campaign: campanha === "all" ? null : campanha, product: produto === "all" ? null : produto, staff: equipe !== "all" ? equipe : null };
   }, [periodo, funilSel, origem, campanha, produto, equipe]);
+  // Faturamento x receita (31/12/2026): receita é o que entrou de fato no Financeiro, com os mesmos
+  // filtros do topo. A meta conta sobre ela.
+  const finPeriodo = useMemo(() => { const i = intervalo(periodo); return { de: i.from, ate: new Date(i.to.getTime() - 1) }; }, [periodo]);
+  const finVG = useVendasFinanceiro(finPeriodo.de, finPeriodo.ate);
+  const fin = useMemo(() => {
+    const passa = (x: { funil: string | null; pipeline_id: string | null; origin_id: string | null; meta_campaign_id: string | null; produto: string | null; closer_staff_id: string | null; sdr_staff_id: string | null }) =>
+      !funilDeEvento(x.funil) && (funilSel === "all" || x.pipeline_id === funilSel) && (origem === "all" || x.origin_id === origem) && (campanha === "all" || x.meta_campaign_id === campanha)
+      && (produto === "all" || x.produto === produto) && (equipe === "all" || x.closer_staff_id === equipe || x.sdr_staff_id === equipe);
+    const vendas = finVG.vendas.filter(passa), pagamentos = finVG.pagamentos.filter(passa);
+    return { vendas, pagamentos, recebido: pagamentos.reduce((t, p) => t + p.valor, 0), carregando: finVG.carregando };
+  }, [finVG, funilSel, origem, campanha, produto, equipe]);
   const A = dados?.atual || {}, B = dados?.anterior || {};
   const invA = useMemo(() => calcInvest(invest, dialer.atual, staffFiltrado), [invest, dialer.atual, staffFiltrado]);
   const invB = useMemo(() => calcInvest(investPrev, dialer.anterior, staffFiltrado), [investPrev, dialer.anterior, staffFiltrado]);
@@ -432,26 +487,29 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     const dias = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000));
     const decorridos = Math.min(dias, Math.max(0, Math.round((Math.min(hoje.getTime() + 86400000, to.getTime()) - from.getTime()) / 86400000)));
-    const receita = n(A.receita);
+    const receita = fin.recebido; // a meta conta sobre a receita recebida
     const fechado = decorridos >= dias;
     const valor = decorridos <= 0 ? 0 : fechado ? receita : (receita / decorridos) * dias;
     return { valor, dias, decorridos, fechado, porDia: decorridos > 0 ? receita / decorridos : 0 };
-  }, [periodo, A.receita]);
+  }, [periodo, fin.recebido]);
   const receitaSerie = useMemo(() => {
     if (!dados) return [] as any[];
     const { from, to } = intervalo(periodo);
     const dias = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86400000));
     const porDia = new Map<string, number>();
     (dados.receita_dia || []).forEach((r: any) => porDia.set(r.dia, n(r.receita)));
-    let acc = 0;
+    const pagoDia = new Map<string, number>();
+    fin.pagamentos.forEach((p) => pagoDia.set(p.pago_em, (pagoDia.get(p.pago_em) || 0) + p.valor));
+    let acc = 0, accPago = 0;
     const hoje = new Date().toISOString().slice(0, 10);
     return Array.from({ length: dias }, (_, i) => {
       const d = new Date(from); d.setDate(d.getDate() + i);
       const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       acc += porDia.get(k) || 0;
-      return { dia: diaCurto(k), receita: k <= hoje ? acc : null, meta: metaProrata > 0 ? (metaProrata / dias) * (i + 1) : null };
+      accPago += pagoDia.get(k) || 0;
+      return { dia: diaCurto(k), receita: k <= hoje ? acc : null, recebido: k <= hoje ? accPago : null, meta: metaProrata > 0 ? (metaProrata / dias) * (i + 1) : null };
     });
-  }, [dados, periodo, metaProrata]);
+  }, [dados, periodo, metaProrata, fin.pagamentos]);
 
   const funil = dados?.funil || {};
   const etapasFunil = [
@@ -525,7 +583,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
     const Seta = d >= 0 ? ArrowUpRight : ArrowDownRight;
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium tabular-nums">
-        <Seta className="h-3 w-3" />{d >= 0 ? "+" : ""}{Math.round(d * 100)}% contra o período anterior
+        <Seta className="h-3 w-3" />{d >= 0 ? "+" : ""}{Math.round(d * 100)}% vs período anterior
       </span>
     );
   })();
@@ -544,28 +602,28 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
     const itens: { texto: string; detalhe: string; nivel: "alto" | "medio" | "ok"; onClick: () => void }[] = [];
     if (noShowPct != null) itens.push({ texto: `No-show em ${Math.round(noShowPct * 100)}% das reuniões`, detalhe: `${n(A.no_show)} não realizadas de ${n(A.realizados) + n(A.no_show)}`, nivel: noShowPct > 0.3 ? "alto" : noShowPct > 0.15 ? "medio" : "ok", onClick: () => navegar("presales") });
     if (atend) itens.push({ texto: `${inteiro(ak.aguardando)} atendimentos aguardando resposta`, detalhe: `meta: zero na fila. ${inteiro(ak.sem_resposta)} sem nenhuma resposta`, nivel: n(ak.aguardando) > 20 ? "alto" : n(ak.aguardando) > 0 ? "medio" : "ok", onClick: () => navegar("atendimento") });
-    if (metaProrata > 0 && !mostrarComercial) { const falta = Math.max(0, metaProrata - n(A.receita)); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} pra meta do período` : "Meta do período batida", detalhe: `${moeda(A.receita)} de ${moeda(metaProrata)} (${pct(n(A.receita), metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => navegar("sales") }); }
+    if (metaProrata > 0 && !mostrarComercial) { const falta = Math.max(0, metaProrata - fin.recebido); itens.push({ texto: falta > 0 ? `Faltam ${moeda(falta)} de receita pra meta do período` : "Meta do período batida", detalhe: `${moeda(fin.recebido)} recebidos de ${moeda(metaProrata)} (${pct(fin.recebido, metaProrata)})`, nivel: falta > metaProrata * 0.5 ? "alto" : falta > 0 ? "medio" : "ok", onClick: () => navegar("sales") }); }
     itens.push({ texto: `${inteiro(dados.leads_sem_dono_total)} leads do período sem dono`, detalhe: "abertos e sem responsável", nivel: n(dados.leads_sem_dono_total) > 10 ? "alto" : n(dados.leads_sem_dono_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads sem dono", sub: `${inteiro(dados.leads_sem_dono_total)} no total, os 30 mais recentes`, itens: dados.leads_sem_dono || [] }) });
     itens.push({ texto: `${inteiro(dados.leads_parados_total)} leads parados há mais de 7 dias na etapa`, detalhe: "base viva: abertos, criados nos últimos 120 dias", nivel: n(dados.leads_parados_total) > 50 ? "alto" : n(dados.leads_parados_total) > 0 ? "medio" : "ok", onClick: () => setLista({ titulo: "Leads parados na etapa", sub: `${inteiro(dados.leads_parados_total)} no total, os 30 de maior valor`, itens: dados.leads_parados || [] }) });
     const caras = campanhas.filter((c) => c.cpl != null && cplMedio > 0 && (c.cpl as number) > cplMedio * 1.3);
     if (campanhas.some((c) => c.cpl != null)) itens.push({ texto: caras.length ? `${caras.length} campanha(s) com CPL acima da média` : "Nenhuma campanha com CPL fora da média", detalhe: caras.length ? caras.map((c) => `${c.nome}: ${moedaCheia(c.cpl)}`).join(", ") : `CPL médio ${moedaCheia(cplMedio)}`, nivel: caras.length ? "medio" : "ok", onClick: () => navegar("traffic") });
     return itens;
-  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, navegar, mostrarComercial]);
+  }, [dados, atend, ak, A, noShowPct, metaProrata, campanhas, cplMedio, navegar, mostrarComercial, fin.recebido, setLista]);
 
   const blocosExport = useMemo(() => {
     const kv = (k: keyof typeof kpis) => ({ atual: kpis[k][0] ?? "", anterior: kpis[k][1] ?? "" });
     return [
-      { chave: "kpis", rotulo: "KPIs", linhas: dados ? Object.entries({ "Receita": kv("receita"), "Vendas": kv("vendas"), "Leads": kv("leads"), "Investimento": kv("invest"), "ROAS pago": kv("roas"), "CPL pago": kv("cpl"), "Conversao": kv("conversao"), "Leads em reuniao agendada": kv("convAgendada"), "Leads em reuniao realizada": kv("convRealizada"), "Conversao de vendas": kv("convVendas"), "Ticket medio": kv("ticket"), "CAC": kv("cac"), "Custo por reuniao realizada": kv("custoRealizada"), "Leads de midia paga": kv("leadsPagos"), "Impressoes": kv("impressoes"), "Cliques": kv("cliques"), "CTR": kv("ctr"), "Custo por clique": kv("cpc"), "CPM": kv("cpm"), "Clique em lead": kv("cliqueLead"), "Custo por MQL": kv("custoMql"), "Custo por SQL": kv("custoSql"), "Custo por reuniao agendada": kv("custoAgendada") }).map(([k, v]) => ({ Indicador: k, Periodo: texto, Atual: v.atual, Anterior: v.anterior })) : [] },
-      { chave: "receita", rotulo: "Receita e meta", linhas: receitaSerie.map((r) => ({ Dia: r.dia, "Receita acumulada": r.receita ?? "", "Meta acumulada": r.meta ?? "" })) },
+      { chave: "kpis", rotulo: "KPIs", linhas: dados ? Object.entries({ "Faturamento": kv("receita"), "Vendas": kv("vendas"), "Leads": kv("leads"), "Investimento": kv("invest"), "ROAS pago": kv("roas"), "CPL pago": kv("cpl"), "Conversao": kv("conversao"), "Leads em reuniao agendada": kv("convAgendada"), "Leads em reuniao realizada": kv("convRealizada"), "Conversao de vendas": kv("convVendas"), "Ticket medio": kv("ticket"), "CAC": kv("cac"), "Custo por reuniao realizada": kv("custoRealizada"), "Leads de midia paga": kv("leadsPagos"), "Impressoes": kv("impressoes"), "Cliques": kv("cliques"), "CTR": kv("ctr"), "Custo por clique": kv("cpc"), "CPM": kv("cpm"), "Clique em lead": kv("cliqueLead"), "Custo por MQL": kv("custoMql"), "Custo por SQL": kv("custoSql"), "Custo por reuniao agendada": kv("custoAgendada") }).map(([k, v]) => ({ Indicador: k, Periodo: texto, Atual: v.atual, Anterior: v.anterior })) : [] },
+      { chave: "receita", rotulo: "Faturamento, receita e meta", linhas: receitaSerie.map((r) => ({ Dia: r.dia, "Faturamento acumulado": r.receita ?? "", "Receita recebida acumulada": r.recebido ?? "", "Meta acumulada": r.meta ?? "" })) },
       { chave: "funil", rotulo: "Funil", linhas: etapasFunil.map((e, i) => ({ Etapa: e.label, Quantidade: e.v, "Conversao da etapa anterior": i > 0 && etapasFunil[i - 1].v > 0 ? Number(((e.v / etapasFunil[i - 1].v) * 100).toFixed(1)) : "" })) },
-      { chave: "origens", rotulo: "Origem dos leads", linhas: origensLista.map((o) => ({ Origem: o.nome, Grupo: o.grupo || "", "Midia paga": o.pago ? "sim" : "nao", Leads: n(o.leads), "%": leadsTot ? Number(((n(o.leads) / leadsTot) * 100).toFixed(1)) : "", Vendas: n(o.vendas), Receita: n(o.receita) })) },
-      { chave: "estados", rotulo: "Clientes por estado", linhas: estados.map((e) => ({ UF: e.uf, Clientes: n(e.clientes), "%": clientesComUf ? Number(((n(e.clientes) / clientesComUf) * 100).toFixed(1)) : "", "No CRM e em carteira": n(e.ambos), "So ganho no CRM": n(e.so_crm), "So em carteira": n(e.so_carteira), "Receita ganha": n(e.receita), "Leads no periodo": n(e.leads) })) },
+      { chave: "origens", rotulo: "Origem dos leads", linhas: origensLista.map((o) => ({ Origem: o.nome, Grupo: o.grupo || "", "Midia paga": o.pago ? "sim" : "nao", Leads: n(o.leads), "%": leadsTot ? Number(((n(o.leads) / leadsTot) * 100).toFixed(1)) : "", Vendas: n(o.vendas), Faturamento: n(o.receita) })) },
+      { chave: "estados", rotulo: "Clientes por estado", linhas: estados.map((e) => ({ UF: e.uf, Clientes: n(e.clientes), "%": clientesComUf ? Number(((n(e.clientes) / clientesComUf) * 100).toFixed(1)) : "", "No CRM e em carteira": n(e.ambos), "So ganho no CRM": n(e.so_crm), "So em carteira": n(e.so_carteira), "Faturamento ganho": n(e.receita), "Leads no periodo": n(e.leads) })) },
       { chave: "calor", rotulo: "Mapa de calor", linhas: (atend?.mapa_calor || []).map((x: any) => ({ "Dia da semana": DOW[n(x.dow)], Hora: `${String(x.hora).padStart(2, "0")}h`, "Mensagens recebidas": n(x.n) })) },
       { chave: "atendimento", rotulo: "Atendimento", linhas: atend ? [{ Interacoes: interacoes, WhatsApp: n(A.msgs_wa), Instagram: n(A.msgs_ig), Telefone: n(A.ligacoes), "1a resposta util (media)": duracao(ak.inicio_util_medio_s), "1a resposta corrida (media)": duracao(ak.inicio_medio_s), "SLA ate 5 min util %": slaPct != null ? Number((slaPct * 100).toFixed(1)) : "", "SLA ate 5 min corrido %": slaCorridoPct != null ? Number((slaCorridoPct * 100).toFixed(1)) : "", "Fora do expediente": n(ak.fora_expediente), "Horario de trabalho": expedienteTexto(atend?.expediente), Pendentes: n(ak.aguardando), "Sem resposta": n(ak.sem_resposta) }] : [] },
-      { chave: "campanhas", rotulo: "Trafego e campanhas", linhas: campanhas.map((c) => ({ Campanha: c.nome, Midia: c.gasto, Leads: c.leads, CPL: c.cpl ?? "", Vendas: c.vendas, Receita: c.receita, ROAS: c.roas != null ? Number(c.roas.toFixed(2)) : "" })) },
+      { chave: "campanhas", rotulo: "Trafego e campanhas", linhas: campanhas.map((c) => ({ Campanha: c.nome, Midia: c.gasto, Leads: c.leads, CPL: c.cpl ?? "", Vendas: c.vendas, Faturamento: c.receita, ROAS: c.roas != null ? Number(c.roas.toFixed(2)) : "" })) },
       { chave: "semanas", rotulo: "Leads por semana", linhas: leadsSemana.map((s: any) => ({ Semana: s.semana, Pagos: s.pagos, Organicos: s.organicos })) },
       { chave: "sdrs", rotulo: "Pre-vendas", linhas: sdrs.map((s) => ({ SDR: s.nome, Leads: n(s.leads), Agendados: n(s.agendados), Realizados: n(s.realizados), "No-show": n(s.no_show) })) },
-      { chave: "closers", rotulo: "Vendas por consultor", linhas: closers.map((c) => ({ Closer: c.nome, Vendas: n(c.vendas), Receita: n(c.receita), "Reunioes realizadas": n(c.realizados), "Fechamento %": n(c.realizados) ? Number(((n(c.vendas) / n(c.realizados)) * 100).toFixed(1)) : "" })) },
+      { chave: "closers", rotulo: "Vendas por consultor", linhas: closers.map((c) => ({ Closer: c.nome, Vendas: n(c.vendas), Faturamento: n(c.receita), "Reunioes realizadas": n(c.realizados), "Fechamento %": n(c.realizados) ? Number(((n(c.vendas) / n(c.realizados)) * 100).toFixed(1)) : "" })) },
       { chave: "pipeline", rotulo: "Pipeline em aberto", linhas: pipelineEtapas.map((e) => ({ Funil: e.funil, Etapa: e.etapa, Oportunidades: n(e.qtd), "Com valor": n(e.com_valor), Valor: n(e.valor) })) },
       { chave: "atencao", rotulo: "Pontos de atencao", linhas: atencao.map((a) => ({ Ponto: a.texto, Detalhe: a.detalhe, Nivel: a.nivel })) },
     ];
@@ -575,12 +633,19 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
   const vazio = !dados || (!n(A.leads) && !n(A.vendas) && !n(A.receita));
 
   return (
-    <div className="vg-tab p-4 md:p-6 space-y-4 max-w-7xl">
-      <style>{VG_CSS}</style>
+    <div className="vg-cockpit" onClick={linhaGenerica}>
+      <style>{VG_CSS}{COCKPIT_CSS}</style>
+    <div className="vg-tab vg-conteudo p-4 md:p-6 space-y-4 max-w-7xl mx-auto">
       <div className="flex flex-wrap items-start gap-2">
         <div>
-          <h2 className="text-lg font-bold" style={{ color: NAVY }}>Visão geral</h2>
+          <h2 className="text-xl font-bold flex items-center gap-2.5" style={{ color: TINTA }}><span className="vg-ponto" />Resultado comercial</h2>
           <p className="text-xs text-muted-foreground">Da aquisição à receita, em um só lugar. {texto.charAt(0).toUpperCase() + texto.slice(1)}{dados?.periodo ? `, comparado com os ${n(dados.periodo.dias)} dias anteriores` : ""}.</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Clique em qualquer número, linha ou gráfico para abrir o detalhe. Esc volta um nível.</p>
+          <div className="flex flex-wrap gap-1.5 mt-2.5">
+            {([["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"], ["trimestre", "Trimestre"]] as [PeriodoKey, string][]).map(([k, r]) => (
+              <button type="button" key={k} className="vg-chip" data-ativo={periodo.key === k ? "1" : undefined} onClick={() => setPeriodo({ key: k })}>{r}</button>
+            ))}
+          </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="w-[180px]"><SearchableSelect value={funilSel} onChange={setFunilSel} options={[{ value: "all", label: "Todos os funis" }, ...funis.map((f) => ({ value: f.id, label: f.name }))]} /></div>
@@ -594,23 +659,6 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         </div>
       </div>
 
-      <Dialog open={!!lista} onOpenChange={(v) => { if (!v) setLista(null); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{lista?.titulo}</DialogTitle>{lista?.sub && <DialogDescription>{lista.sub}</DialogDescription>}</DialogHeader>
-          <div className="max-h-[420px] overflow-auto divide-y">
-            {(lista?.itens || []).map((i: any) => (
-              <Link key={i.id} to={`/crm/leads/${i.id}`} className="flex items-center gap-2 py-2 text-sm hover:bg-muted/40 -mx-1 px-1 rounded">
-                <span className="flex-1 min-w-0"><span className="font-medium">{i.nome}</span>{i.sub && <span className="text-xs text-muted-foreground ml-1.5">{i.sub}</span>}</span>
-                {i.dias != null && <span className="text-xs tabular-nums" style={{ color: VERMELHO }}>{i.dias}d</span>}
-                {n(i.valor) > 0 && <span className="text-xs tabular-nums">{moeda(i.valor)}</span>}
-                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-              </Link>
-            ))}
-            {!lista?.itens?.length && <p className="text-sm text-muted-foreground py-4 text-center">Nada aqui.</p>}
-          </div>
-        </DialogContent>
-      </Dialog>
-
       {(() => {
         // Só monta os blocos da Visão geral quando há dado (eles leem `dados` direto).
         const ok = !!dados && !vazio;
@@ -618,10 +666,10 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
           <>
           {/* 0. Meta do período: meta, % atingido, projeção (03/11/2026) */}
           {(() => {
-            const receita = n(A.receita);
+            const receita = fin.recebido;
             const esperadoAteHoje = metaProrata > 0 ? (metaProrata * projecao.decorridos) / projecao.dias : 0;
-            const corAtingido = metaProrata <= 0 ? CINZA : receita >= metaProrata ? VERDE : esperadoAteHoje > 0 && receita < esperadoAteHoje * 0.7 ? VERMELHO : NAVY;
-            const corProj = metaProrata <= 0 ? CINZA : projecao.valor >= metaProrata ? VERDE : projecao.valor < metaProrata * 0.7 ? VERMELHO : NAVY;
+            const corAtingido = metaProrata <= 0 ? CINZA : receita >= metaProrata ? VERDE : esperadoAteHoje > 0 && receita < esperadoAteHoje * 0.7 ? VERMELHO : TINTA;
+            const corProj = metaProrata <= 0 ? CINZA : projecao.valor >= metaProrata ? VERDE : projecao.valor < metaProrata * 0.7 ? VERMELHO : TINTA;
             return (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 <KpiMeta label="Meta do período" valor={metaProrata > 0 ? moeda(metaProrata) : "sem meta"}
@@ -629,7 +677,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                   dica="Soma das metas de Vendas do time nos meses do período, proporcional aos dias" onClick={() => navegar("sales")} />
                 <KpiMeta label="% da meta atingido" valor={metaProrata > 0 ? pct(receita, metaProrata) : "-"} cor={corAtingido}
                   sub={metaProrata > 0 ? `${moeda(receita)} de ${moeda(metaProrata)}${esperadoAteHoje > 0 && !projecao.fechado ? ` · esperado até hoje ${moeda(esperadoAteHoje)}` : ""}` : ""}
-                  dica="Receita do período sobre a meta. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => navegar("sales")} />
+                  dica="Receita recebida no período sobre a meta. Verde = meta batida; vermelho = abaixo de 70% do esperado até hoje" onClick={() => navegar("sales")} />
                 <KpiMeta label="Projeção do período" valor={projecao.decorridos > 0 ? moeda(projecao.valor) : "-"} cor={corProj}
                   sub={projecao.fechado ? "período encerrado: igual à receita" : projecao.decorridos > 0 ? `${moeda(projecao.porDia)} por dia · ${projecao.decorridos} de ${projecao.dias} dias` : "o período ainda não começou"}
                   dica="Ritmo médio por dia decorrido, esticado até o fim do período" onClick={() => navegar("sales")} />
@@ -661,13 +709,14 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         })();
         const kReceita = ok ? (
           <>
-            <KpiVar label="Receita total" valor={kpis.receita[0]} anterior={kpis.receita[1]} formato={moeda} dica="Vendas ganhas no período (crm_sales, fora de funis de evento), igual à aba Vendas" onClick={() => navegar("sales")} />
+            <KpiVar label="Faturamento" valor={kpis.receita[0]} anterior={kpis.receita[1]} formato={moeda} dica="Total vendido no período: vendas ganhas (crm_sales), fora de funis de evento" onClick={() => navegar("sales")} painel={<VendasLista vendas={fin.vendas} />} />
+            <KpiVar label="Receita recebida" valor={fin.carregando ? null : fin.recebido} anterior={null} formato={moeda} dica="O que entrou de fato no período: parcelas pagas no Financeiro das empresas que fecharam, pela data do pagamento. A meta conta sobre este número" painel={<PagamentosLista pagamentos={fin.pagamentos} vendas={fin.vendas} />} />
           </>
         ) : null;
         const kVendas = ok ? (
           <>
-            <KpiVar label="Vendas" meta={metasKpi.vendas} valor={kpis.vendas[0]} anterior={kpis.vendas[1]} formato={inteiro} dica="Quantidade de vendas no período" onClick={() => setLista({ titulo: "Vendas do período", itens: dados.vendas_lista || [] })} />
-            <KpiVar label="Ticket médio" meta={metasKpi.ticket} valor={kpis.ticket[0]} anterior={kpis.ticket[1]} formato={moeda} dica="Receita sobre quantidade de vendas" onClick={() => navegar("sales")} />
+            <KpiVar label="Vendas" meta={metasKpi.vendas} valor={kpis.vendas[0]} anterior={kpis.vendas[1]} formato={inteiro} dica="Quantidade de vendas no período. Cada venda abre com as parcelas" painel={<VendasLista vendas={fin.vendas} />} />
+            <KpiVar label="Ticket médio" meta={metasKpi.ticket} valor={kpis.ticket[0]} anterior={kpis.ticket[1]} formato={moeda} dica="Faturamento sobre quantidade de vendas" onClick={() => navegar("sales")} />
             <KpiVar label="Conversão de vendas" meta={metasKpi.conv} valor={kpis.convVendas[0]} anterior={kpis.convVendas[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica={`Vendas (${inteiro(A.vendas)}) sobre reuniões realizadas (${inteiro(A.realizados)}): taxa de fechamento`} onClick={() => navegar("sales")} />
             <KpiVar label="Conversão de leads" valor={kpis.conversao[0]} anterior={kpis.conversao[1]} formato={(v) => `${(v * 100).toFixed(1)}%`} dica="Vendas sobre leads gerados no período" onClick={() => navegar("negocios")} />
             <KpiVar label="Leads gerados" valor={kpis.leads[0]} anterior={kpis.leads[1]} formato={inteiro} dica="Leads criados no período, fora das etapas que não contam (Pessoal, Fora do ICP)" onClick={() => navegar("negocios")} />
@@ -680,7 +729,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         const kMidia = ok ? (
           <>
             <KpiVar label="Investimento em mídia" valor={kpis.invest[0]} anterior={kpis.invest[1]} formato={moeda} dica={`Tráfego Meta ${moeda(invA.meta)} + discador ${moeda(invA.discador)} + outros custos ${moeda(invA.outros)}${staffFiltrado ? " (rateado por leads do closer)" : ""}`} onClick={() => navegar("sales")} inverso />
-            <KpiVar label="ROAS pago" valor={kpis.roas[0]} anterior={kpis.roas[1]} formato={(v) => `${v.toFixed(2)}x`} dica={`Receita de leads de mídia paga (${moeda(A.receita_pagos)}) sobre o investimento`} onClick={() => navegar("traffic")} />
+            <KpiVar label="ROAS pago" valor={kpis.roas[0]} anterior={kpis.roas[1]} formato={(v) => `${v.toFixed(2)}x`} dica={`Faturamento de leads de mídia paga (${moeda(A.receita_pagos)}) sobre o investimento`} onClick={() => navegar("traffic")} />
             <KpiVar label="CAC" valor={kpis.cac[0]} anterior={kpis.cac[1]} formato={moeda} dica="Investimento total sobre vendas" onClick={() => navegar("sales")} inverso />
             <KpiVar label="CPL pago" valor={kpis.cpl[0]} anterior={kpis.cpl[1]} formato={moedaCheia} dica={`Investimento sobre leads de mídia paga (${inteiro(A.leads_pagos)})`} onClick={() => navegar("traffic")} inverso />
             <KpiVar label="Leads de mídia paga" valor={kpis.leadsPagos[0]} anterior={kpis.leadsPagos[1]} formato={inteiro} dica="Leads do período que vieram de anúncio (campanha, anúncio ou clique identificado)" onClick={() => navegar("traffic")} />
@@ -698,18 +747,19 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         ) : null;
         const vReceita = ok ? (
           <>
-              <Bloco titulo="Receita e meta" sub="Receita acumulada no período contra a meta de Vendas (pró-rata)" dica="Meta = soma das metas de Vendas do time nos meses do período, proporcional aos dias"
-                acao={metaProrata > 0 ? <span className="text-xs font-semibold tabular-nums" style={{ color: n(A.receita) >= metaProrata ? VERDE : NAVY }}>{pct(n(A.receita), metaProrata)} da meta</span> : <span className="text-xs text-muted-foreground" title="Nenhuma meta de Vendas cadastrada pros meses do período">sem meta</span>}>
+              <Bloco titulo="Faturamento, receita e meta" sub="Faturamento e receita recebida acumulados no período contra a meta (pró-rata)" dica="Meta = soma das metas de Vendas do time nos meses do período, proporcional aos dias"
+                acao={metaProrata > 0 ? <span className="text-xs font-semibold tabular-nums" style={{ color: fin.recebido >= metaProrata ? VERDE : TINTA }}>{pct(fin.recebido, metaProrata)} da meta em receita</span> : <span className="text-xs text-muted-foreground" title="Nenhuma meta de Vendas cadastrada pros meses do período">sem meta</span>}>
                 {receitaSerie.length === 0 ? <SemDados motivo="Sem vendas no período" /> : (
                   <div style={{ height: 240 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={receitaSerie} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                      <LineChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={receitaSerie} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
                         <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                         <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => moeda(v)} />
                         <RTooltip contentStyle={tip} formatter={(v: any) => moeda(v)} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
-                        <Line type="monotone" dataKey="receita" name="Receita" stroke={NAVY} strokeWidth={2.5} dot={false} connectNulls={false} />
+                        <Line type="monotone" dataKey="receita" name="Faturamento" stroke={NAVY} strokeWidth={2.5} dot={false} connectNulls={false} />
+                        <Line type="monotone" dataKey="recebido" name="Receita recebida" stroke={VERDE} strokeWidth={2.5} dot={false} connectNulls={false} />
                         {metaProrata > 0 && <Line type="monotone" dataKey="meta" name="Meta" stroke={CINZA} strokeWidth={1.5} strokeDasharray="6 4" dot={false} />}
                       </LineChart>
                     </ResponsiveContainer>
@@ -721,16 +771,19 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         const vFunil = ok ? (
           <>
               <Bloco titulo="Funil comercial" sub="Conversão etapa a etapa" dica="Contatado = teve atividade, ligação ou mensagem enviada. Qualificado = passou da 1ª etapa ou tem reunião"
-                acao={<span className="text-xs font-semibold tabular-nums" style={{ color: NAVY }}>{pct(n(funil.vendas), n(funil.leads))} total</span>}>
+                acao={<span className="text-xs font-semibold tabular-nums" style={{ color: TINTA }}>{pct(n(funil.vendas), n(funil.leads))} total</span>}>
                 <div className="space-y-1.5">
                   {etapasFunil.map((e, i) => {
                     const base = etapasFunil[0].v || 1;
                     const prev = i > 0 ? etapasFunil[i - 1].v : 0;
                     return (
-                      <button type="button" key={e.k} className="w-full text-left group" onClick={() => navegar(e.k === "vendas" ? "sales" : e.k === "agendados" || e.k === "realizados" ? "presales" : "negocios")} title={`${e.label}: ${inteiro(e.v)}${i > 0 ? `, ${pct(e.v, prev)} da etapa anterior` : ""}`}>
+                      <button type="button" key={e.k} className="w-full text-left group" onClick={() => detalhe.abrir({ titulo: e.label, sub: "Funil comercial", conteudo: <PainelIndicador valor={inteiro(e.v)}
+                        linhas={[...(i > 0 ? [[`Conversão sobre ${etapasFunil[i - 1].label}`, pct(e.v, prev)] as [string, ReactNode]] : []), ["Sobre o total de leads", pct(e.v, base)]]}
+                        explicacao="Contatado = teve atividade, ligação ou mensagem enviada. Qualificado = passou da 1ª etapa ou tem reunião. Cada etapa é contada sobre os leads do período."
+                        acao={{ rotulo: "Ver os blocos dessa etapa", onClick: () => navegar(e.k === "vendas" ? "sales" : e.k === "agendados" || e.k === "realizados" ? "presales" : "negocios") }} /> })} title={`${e.label}: ${inteiro(e.v)}${i > 0 ? `, ${pct(e.v, prev)} da etapa anterior` : ""}`}>
                         <div className="flex items-center justify-between text-xs mb-0.5">
                           <span>{e.label}</span>
-                          <span className="tabular-nums"><span className="font-semibold" style={{ color: NAVY }}>{inteiro(e.v)}</span>{i > 0 && <span className="text-muted-foreground ml-1.5">{pct(e.v, prev)}</span>}</span>
+                          <span className="tabular-nums"><span className="font-semibold" style={{ color: TINTA }}>{inteiro(e.v)}</span>{i > 0 && <span className="text-muted-foreground ml-1.5">{pct(e.v, prev)}</span>}</span>
                         </div>
                         <div className="h-4 rounded-sm bg-muted overflow-hidden"><div className="h-full rounded-sm group-hover:opacity-80" style={{ width: `${Math.max(2, (e.v / base) * 100)}%`, background: AZ[Math.min(3, Math.floor(i / 2))] }} /></div>
                       </button>
@@ -750,7 +803,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                   <div className="col-span-2" style={{ height: 200 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={origensLista.slice(0, 8)} dataKey="leads" nameKey="nome" innerRadius={48} outerRadius={80} paddingAngle={2} stroke="hsl(var(--background))" strokeWidth={2}>
+                        <Pie onClick={fatiaGrafico} style={{ cursor: "pointer" }} data={origensLista.slice(0, 8)} dataKey="leads" nameKey="nome" innerRadius={48} outerRadius={80} paddingAngle={2} stroke="hsl(var(--background))" strokeWidth={2}>
                           {origensLista.slice(0, 8).map((_: any, i: number) => <Cell key={i} fill={i < 4 ? AZ[i] : CINZA} fillOpacity={i < 4 ? 1 : 1 - (i - 4) * 0.18} />)}
                         </Pie>
                         <RTooltip contentStyle={tip} />
@@ -762,7 +815,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                       <thead className="text-muted-foreground"><tr className="border-b"><th className="text-left font-medium py-1">Origem</th><th className="text-right font-medium">Leads</th><th className="text-right font-medium">%</th><th className="text-right font-medium">Vendas</th></tr></thead>
                       <tbody>
                         {origensLista.map((o: any, i: number) => (
-                          <tr key={o.id || o.nome} className="border-b last:border-0 cursor-pointer hover:bg-muted/40" onClick={() => setOrigem(o.id || "all")} title="Filtrar por esta origem">
+                          <tr data-vg-clk="" key={o.id || o.nome} className="border-b last:border-0 cursor-pointer hover:bg-muted/40" onClick={() => setOrigem(o.id || "all")} title="Filtrar por esta origem">
                             <td className="py-1"><span className="inline-block h-2 w-2 rounded-sm mr-1.5" style={{ background: i < 4 ? AZ[i] : CINZA }} />{o.nome}{o.pago && <span className="ml-1 text-[9px] uppercase text-muted-foreground">pago</span>}</td>
                             <td className="text-right tabular-nums">{inteiro(o.leads)}</td>
                             <td className="text-right tabular-nums text-muted-foreground">{pct(n(o.leads), leadsTot)}</td>
@@ -815,7 +868,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                     ].map((x: { l: string; v: string; t: string; s?: string }) => (
                       <div key={x.l} className="rounded-lg border border-border/60 p-2.5" title={x.t}>
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.l}</p>
-                        <p className="text-base font-semibold tabular-nums" style={{ color: x.l === "Pendentes" && n(ak.aguardando) > 0 ? VERMELHO : NAVY }}>{x.v}</p>
+                        <p className="text-base font-semibold tabular-nums" style={{ color: x.l === "Pendentes" && n(ak.aguardando) > 0 ? VERMELHO : TINTA }}>{x.v}</p>
                         {x.s && <p className="text-[10px] text-muted-foreground tabular-nums">{x.s}</p>}
                       </div>
                     ))}
@@ -852,10 +905,10 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
               <div className="lg:col-span-3 overflow-auto max-h-[260px]">
                 {campanhas.length === 0 ? <SemDados motivo="Nenhuma campanha com gasto ou lead no período" /> : (
                   <table className="w-full text-xs">
-                    <thead className="text-muted-foreground sticky top-0 bg-card"><tr className="border-b"><th className="text-left font-medium py-1">Campanha</th><th className="text-right font-medium">Mídia</th><th className="text-right font-medium">Leads</th><th className="text-right font-medium">CPL</th><th className="text-right font-medium">Receita</th><th className="text-right font-medium">ROAS</th></tr></thead>
+                    <thead className="text-muted-foreground sticky top-0 bg-card"><tr className="border-b"><th className="text-left font-medium py-1">Campanha</th><th className="text-right font-medium">Mídia</th><th className="text-right font-medium">Leads</th><th className="text-right font-medium">CPL</th><th className="text-right font-medium">Faturamento</th><th className="text-right font-medium">ROAS</th></tr></thead>
                     <tbody>
                       {campanhas.map((c) => (
-                        <tr key={c.id} className="border-b last:border-0 cursor-pointer hover:bg-muted/40" onClick={() => setCampanha(c.id)} title="Filtrar por esta campanha">
+                        <tr data-vg-clk="" key={c.id} className="border-b last:border-0 cursor-pointer hover:bg-muted/40" onClick={() => setCampanha(c.id)} title="Filtrar por esta campanha">
                           <td className="py-1 max-w-[260px] truncate">{c.nome}</td>
                           <td className="text-right tabular-nums">{c.gasto ? moedaCheia(c.gasto) : "-"}</td>
                           <td className="text-right tabular-nums">{inteiro(c.leads)}</td>
@@ -873,7 +926,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                 {leadsSemana.length === 0 ? <SemDados motivo="Nenhum lead no período" /> : (
                   <div style={{ height: 220 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={leadsSemana} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={leadsSemana} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
                         <XAxis dataKey="semana" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
                         <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
@@ -899,7 +952,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
                     <thead className="text-muted-foreground"><tr className="border-b"><th className="text-left font-medium py-1">SDR</th><th className="text-right font-medium">Leads</th><th className="text-right font-medium">Agendados</th><th className="text-right font-medium">Realizados</th><th className="text-right font-medium">No-show</th></tr></thead>
                     <tbody>
                       {sdrs.map((s) => (
-                        <tr key={s.id} className="border-b last:border-0"><td className="py-1">{s.nome}</td><td className="text-right tabular-nums">{inteiro(s.leads)}</td><td className="text-right tabular-nums font-semibold" style={{ color: NAVY }}>{inteiro(s.agendados)}</td><td className="text-right tabular-nums">{inteiro(s.realizados)}</td><td className="text-right tabular-nums" style={{ color: n(s.no_show) ? VERMELHO : undefined }}>{inteiro(s.no_show)}</td></tr>
+                        <tr key={s.id} className="border-b last:border-0"><td className="py-1">{s.nome}</td><td className="text-right tabular-nums">{inteiro(s.leads)}</td><td className="text-right tabular-nums font-semibold" style={{ color: TINTA }}>{inteiro(s.agendados)}</td><td className="text-right tabular-nums">{inteiro(s.realizados)}</td><td className="text-right tabular-nums" style={{ color: n(s.no_show) ? VERMELHO : undefined }}>{inteiro(s.no_show)}</td></tr>
                       ))}
                     </tbody>
                   </table>
@@ -918,12 +971,12 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
               {closers.length === 0 ? <SemDados motivo="Nenhuma venda ou reunião realizada no período" /> : (
                 <div style={{ height: Math.max(160, 30 + closers.length * 36) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={closers.map((c) => ({ ...c, receita: n(c.receita), vendas: n(c.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={closers.map((c) => ({ ...c, receita: n(c.receita), vendas: n(c.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={110} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
-                      <RTooltip contentStyle={tip} formatter={(v: any, name: any, p: any) => [name === "Receita" ? `${moeda(v)} (${inteiro(p.payload.vendas)} vendas, ${inteiro(p.payload.realizados)} reuniões)` : v, name]} />
-                      <Bar dataKey="receita" name="Receita" fill={NAVY} radius={[0, 4, 4, 0]} barSize={16} label={{ position: "right", fontSize: 11, fill: "hsl(var(--foreground))", formatter: (v: any) => moeda(v) }} />
+                      <RTooltip contentStyle={tip} formatter={(v: any, name: any, p: any) => [name === "Faturamento" ? `${moeda(v)} (${inteiro(p.payload.vendas)} vendas, ${inteiro(p.payload.realizados)} reuniões)` : v, name]} />
+                      <Bar dataKey="receita" name="Faturamento" fill={NAVY} radius={[0, 4, 4, 0]} barSize={16} label={{ position: "right", fontSize: 11, fill: "hsl(var(--foreground))", formatter: (v: any) => moeda(v) }} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -938,7 +991,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
               {pipelineEtapas.length === 0 ? <SemDados motivo="Nenhuma oportunidade em aberto com esses filtros" /> : (
                 <div style={{ height: Math.max(180, 20 + pipelineEtapas.length * 26) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={pipelineEtapas.map((e) => ({ ...e, valor: n(e.valor), qtd: n(e.qtd), nome: `${e.etapa} (${e.funil})` }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={pipelineEtapas.map((e) => ({ ...e, valor: n(e.valor), qtd: n(e.qtd), nome: `${e.etapa} (${e.funil})` }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={150} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
@@ -953,16 +1006,16 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         ) : null;
         const vCanal = ok ? (
           <>
-            <Bloco titulo="Receita por canal" sub="Receita ganha por origem do lead" dica="Vendas do período agrupadas pela origem do lead">
+            <Bloco titulo="Faturamento por canal" sub="Faturamento ganho por origem do lead" dica="Vendas do período agrupadas pela origem do lead">
               {receitaCanal.length === 0 ? <SemDados motivo="Nenhuma venda no período" /> : (
                 <div style={{ height: Math.max(160, 20 + receitaCanal.length * 32) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={receitaCanal.map((o) => ({ nome: o.nome, receita: n(o.receita), vendas: n(o.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={receitaCanal.map((o) => ({ nome: o.nome, receita: n(o.receita), vendas: n(o.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={130} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
-                      <RTooltip contentStyle={tip} formatter={(v: any, _n: any, p: any) => [`${moeda(v)}, ${inteiro(p.payload.vendas)} vendas`, "Receita"]} />
-                      <Bar dataKey="receita" name="Receita" fill={NAVY} radius={[0, 4, 4, 0]} barSize={14} label={{ position: "right", fontSize: 11, fill: "hsl(var(--foreground))", formatter: (v: any) => moeda(v) }} />
+                      <RTooltip contentStyle={tip} formatter={(v: any, _n: any, p: any) => [`${moeda(v)}, ${inteiro(p.payload.vendas)} vendas`, "Faturamento"]} />
+                      <Bar dataKey="receita" name="Faturamento" fill={NAVY} radius={[0, 4, 4, 0]} barSize={14} label={{ position: "right", fontSize: 11, fill: "hsl(var(--foreground))", formatter: (v: any) => moeda(v) }} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -1020,7 +1073,7 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
             )}
 
             {(ok || S) && (
-              <SecaoVG id="receita" titulo="Receita e funil" sub="Evolução da receita contra as metas, o funil etapa a etapa e de onde a receita veio.">
+              <SecaoVG id="receita" titulo="Faturamento, receita e funil" sub="Evolução do faturamento e da receita recebida contra a meta, o funil etapa a etapa e de onde a venda veio.">
                 {ok ? (
                   <div className="grid gap-3 lg:grid-cols-5">
                     <div className="lg:col-span-3 space-y-4">{S ? <>{espera(S)}{S.evolucao}</> : vReceita}</div>
@@ -1093,5 +1146,11 @@ export function VisaoGeralTab({ staffId, lockedStaffId, onNavigate, staffRole, m
         )));
       })()}
     </div>
+    </div>
   );
+}
+
+/** Visão geral dentro do cockpit: o provedor guarda a pilha de painéis de detalhe (Esc volta um nível). */
+export function VisaoGeralTab(props: Props) {
+  return <DetalheProvider raiz="Visão geral"><VisaoGeralConteudo {...props} /></DetalheProvider>;
 }

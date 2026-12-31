@@ -17,6 +17,7 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { exportarXlsx } from "@/lib/exportXlsx";
 import { toast } from "sonner";
+import { PainelIndicador, useDetalhe } from "./cockpit";
 
 // ---------------------------------------------------------------- visual da Visão geral
 // (03/11/2026, Fabrício: "Comercial e Pré vendas no mesmo estilo da Visão geral, cores, design").
@@ -26,13 +27,15 @@ export const VG_NAVY = "var(--vg-navy)";
 export const VG_AZ = ["var(--vg-navy)", "var(--vg-az2)", "var(--vg-az3)", "var(--vg-az4)"];
 /** mesmos tons em hex, pra SVG com gradiente (stop-color não aceita var()) */
 export const VG_AZ_HEX = ["#0D2B5E", "#3B5B8C", "#7C93B8", "#B9C6DA"];
-export const VG_VERDE = "#16a34a";
-export const VG_VERMELHO = "#dc2626";
-export const VG_CINZA = "#9CA3AF";
+// texto (títulos e números): no tema claro é o próprio navy; no cockpit escuro vira quase branco
+export const VG_TINTA = "var(--vg-tinta)";
+export const VG_VERDE = "var(--vg-verde)";
+export const VG_VERMELHO = "var(--vg-vermelho)";
+export const VG_CINZA = "var(--vg-cinza)";
 export const VG_CSS = `
-:root{--vg-navy:#0D2B5E;--vg-navy-bg:#0D2B5E;--vg-navy-rgb:13,43,94;--vg-az2:#3B5B8C;--vg-az2-rgb:59,91,140;--vg-az3:#7C93B8;--vg-az4:#B9C6DA;--vg-mapa-a:#F7F9FC;--vg-mapa-b:#EEF2F8}
+:root{--vg-navy:#0D2B5E;--vg-navy-bg:#0D2B5E;--vg-navy-rgb:13,43,94;--vg-az2:#3B5B8C;--vg-az2-rgb:59,91,140;--vg-az3:#7C93B8;--vg-az4:#B9C6DA;--vg-mapa-a:#F7F9FC;--vg-mapa-b:#EEF2F8;--vg-tinta:var(--vg-navy);--vg-verde:#16a34a;--vg-vermelho:#dc2626;--vg-cinza:#9CA3AF}
 .dark{--vg-navy:#A9C3F2;--vg-navy-bg:#2F5296;--vg-navy-rgb:122,160,232;--vg-az2:#86A5DC;--vg-az2-rgb:134,165,220;--vg-az3:#6384BD;--vg-az4:#46649A;--vg-mapa-a:#162033;--vg-mapa-b:#101827}
-.vg-tab h3{color:var(--vg-navy)}
+.vg-tab h3{color:var(--vg-tinta)}
 `;
 
 /** Moldura de seção da Visão geral: título navy, subtítulo discreto, sem fundo colorido. */
@@ -42,7 +45,7 @@ export function BlocoVG({ titulo, sub, children, acao, dica, className }: { titu
       <CardContent className="p-4">
         <div className="flex items-start gap-2 mb-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold" style={{ color: VG_NAVY }} title={dica}>{titulo}</p>
+            <p className="text-sm font-semibold" style={{ color: VG_TINTA }} title={dica}>{titulo}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </div>
           {acao && <div className="ml-auto shrink-0">{acao}</div>}
@@ -65,7 +68,7 @@ export function SecaoVG({ id, titulo, sub, acoes, children }: { id: string; titu
         <button type="button" onClick={alternar} aria-expanded={aberta} className="flex items-start gap-2 text-left min-w-0">
           <ChevronDown className={cn("h-4 w-4 mt-1 shrink-0 transition-transform", !aberta && "-rotate-90")} style={{ color: VG_NAVY }} />
           <span className="min-w-0">
-            <span className="block text-base font-bold leading-tight" style={{ color: VG_NAVY }}>{titulo}</span>
+            <span className="block text-base font-bold leading-tight" style={{ color: VG_TINTA }}>{titulo}</span>
             {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
           </span>
         </button>
@@ -78,12 +81,15 @@ export function SecaoVG({ id, titulo, sub, acoes, children }: { id: string; titu
 
 /** Card de número da Visão geral: rótulo em caixa alta, valor navy. Vermelho/verde só pra alerta. */
 export function KpiVG({ label, valor, sub, cor, dica, onClick, big }: { label: string; valor: string | number; sub?: string; cor?: string; dica?: string; onClick?: () => void; big?: boolean }) {
-  const Tag: any = onClick ? "button" : "div";
+  // dentro do cockpit todo cartão abre o próprio detalhe; fora dele só clica o que tem ação
+  const d = useDetalhe();
+  const abrir = onClick || (d.ativo ? () => d.abrir({ titulo: label, conteudo: <PainelIndicador valor={valor} linhas={sub ? [["Detalhe", sub]] : undefined} explicacao={dica} /> }) : undefined);
+  const Tag: any = abrir ? "button" : "div";
   return (
-    <Tag type={onClick ? "button" : undefined} onClick={onClick} title={dica || sub}
-      className={cn("text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0", onClick ? "hover:border-[#0D2B5E]/40 cursor-pointer" : "")}>
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}{onClick ? " ›" : ""}</p>
-      <p className={cn("font-semibold tabular-nums mt-1", big ? "text-2xl" : "text-lg")} style={{ color: cor || VG_NAVY }}>{valor}</p>
+    <Tag type={abrir ? "button" : undefined} onClick={abrir} title={dica || sub}
+      className={cn("text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0", abrir ? "hover:border-[#FF8A3D]/50 cursor-pointer" : "")}>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}{abrir ? " ›" : ""}</p>
+      <p className={cn("font-semibold tabular-nums mt-1", big ? "text-2xl" : "text-lg")} style={{ color: cor || VG_TINTA }}>{valor}</p>
       {sub && <p className="text-[11px] mt-0.5 text-muted-foreground truncate">{sub}</p>}
     </Tag>
   );
