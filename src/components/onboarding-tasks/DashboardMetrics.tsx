@@ -144,6 +144,10 @@ interface DashboardMetricsProps {
   selectedConsultantStaffId?: string | null;
   onNpsDetailChange?: (isShowingDetail: boolean) => void;
   onActiveTabChange?: (tab: string) => void;
+  /** Aba escolhida no menu lateral da página (31/12/2026). Sem isso, as abas mandam sozinhas. */
+  aba?: string;
+  /** Com menu lateral na página, a faixa de abas some no computador. */
+  menuExterno?: boolean;
   staffRole?: string | null;
   // New props to eliminate duplicate queries
   externalNpsResponses?: { id: string; project_id: string; score: number; feedback: string | null; what_can_improve: string | null; would_recommend_why: string | null; respondent_name: string | null; respondent_email: string | null; created_at: string }[];
@@ -169,6 +173,8 @@ const DashboardMetrics = ({
   selectedConsultantStaffId,
   onNpsDetailChange,
   onActiveTabChange,
+  aba,
+  menuExterno,
   staffRole,
   // New external data props to eliminate duplicate queries
   externalNpsResponses,
@@ -1087,6 +1093,28 @@ const DashboardMetrics = ({
     return { totalWithGoals, totalWithEntries, meetingGoal, above70, between50And70, below50, noGoalCount, noEntriesCount, goalRate };
   }, [projects, companyKpis, kpiEntries, dateRange, filteredCompanies, monthlyTargets]);
 
+  const trocarAba = (value: string) => {
+    setAbaAtiva(value);
+    onActiveTabChange?.(value);
+    if (value === "nps") {
+      setNpsDetailType("all");
+      setNpsDetailPage(1);
+    } else {
+      setNpsDetailType(null);
+    }
+    if (value === "csat") {
+      setCsatDetailType("all");
+      setCsatDetailPage(1);
+    } else {
+      setCsatDetailType(null);
+    }
+  };
+  // o menu lateral da página escolhe a aba por aqui
+  useEffect(() => {
+    if (aba && aba !== abaAtiva && ["empresas", "agenda", "tarefas", "metas", "cadastro", "parcelas", "nps", "csat"].includes(aba)) trocarAba(aba);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba]);
+
   const handleCardClick = (filterType: string, filterValue: string) => {
     if (activeMetricFilter?.type === filterType && activeMetricFilter?.value === filterValue) {
       onFilterChange(null);
@@ -1334,24 +1362,9 @@ const DashboardMetrics = ({
       </div>
 
       {/* Tabbed Details - Mobile Optimized */}
-      <Tabs defaultValue="empresas" className="w-full" onValueChange={(value) => {
-        setAbaAtiva(value);
-        onActiveTabChange?.(value);
-        if (value === "nps") {
-          setNpsDetailType("all");
-          setNpsDetailPage(1);
-        } else {
-          setNpsDetailType(null);
-        }
-        if (value === "csat") {
-          setCsatDetailType("all");
-          setCsatDetailPage(1);
-        } else {
-          setCsatDetailType(null);
-        }
-      }}>
+      <Tabs value={abaAtiva} className="w-full" onValueChange={trocarAba}>
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
-        <TabsList className="w-full lg:flex-1 grid grid-cols-8 h-8 sm:h-9">
+        <TabsList className={cn("w-full lg:flex-1 grid grid-cols-8 h-8 sm:h-9", menuExterno && "xl:hidden")}>
           <TabsTrigger value="empresas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Building2 className="h-3 w-3" /><span className="hidden sm:inline">Empresas</span><span className="sm:hidden">Emp</span></TabsTrigger>
           <TabsTrigger value="agenda" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Calendar className="h-3 w-3" /><span className="hidden sm:inline">Agenda</span><span className="sm:hidden">Ag</span></TabsTrigger>
           <TabsTrigger value="tarefas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><ListTodo className="h-3 w-3" /><span className="hidden sm:inline">Tarefas</span><span className="sm:hidden">Tar</span></TabsTrigger>
