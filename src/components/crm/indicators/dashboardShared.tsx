@@ -17,7 +17,7 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { exportarXlsx } from "@/lib/exportXlsx";
 import { toast } from "sonner";
-import { PainelIndicador, useDetalhe } from "./cockpit";
+import { PainelIndicador, useDetalhe, clicavel } from "./cockpit";
 
 // ---------------------------------------------------------------- visual da Visão geral
 // (03/11/2026, Fabrício: "Comercial e Pré vendas no mesmo estilo da Visão geral, cores, design").
@@ -181,8 +181,10 @@ export function PeriodoFiltro({ value, onChange }: { value: Periodo; onChange: (
 
 // ------------------------------------------------------------------ visual
 export function Kpi({ label, valor, sub, cor, destaque, dica }: { label: string; valor: string; sub?: string; cor: string; destaque?: boolean; dica?: string }) {
+  const d = useDetalhe();
+  const clique = d.ativo ? clicavel(() => d.abrir({ titulo: label, conteudo: <PainelIndicador valor={valor} linhas={sub ? [["Detalhe", sub]] : undefined} explicacao={dica} /> })) : {};
   return (
-    <Card className="overflow-hidden relative" title={dica}>
+    <Card className="overflow-hidden relative" title={dica} {...clique}>
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${cor}, ${cor}55)` }} />
       <CardContent className="p-3 pt-4">
         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
