@@ -4,6 +4,7 @@
 // Aqui ficam: o tema (só dentro de .vg-cockpit), a pilha de painéis com Esc, o painel da meta
 // (receita recebida contra a meta, faturamento, a receber) e a leitura de faturamento x receita.
 // Faturamento = total vendido. Receita = o que entrou de fato no Financeiro (crm_vendas_financeiro).
+import { Paginacao, usePaginacao } from "./paginacao";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -35,7 +36,7 @@ body:has(.vg-cockpit) [role="dialog"]:not(.vg-painel) :where(h1,h2,h3,h4,h5,h6),
 .vg-menu-item:hover{background:rgba(255,255,255,.05);color:#EEF1F7;transform:translateX(2px)}
 .vg-menu-item[data-ativo]{background:linear-gradient(90deg,rgba(233,29,45,.24),rgba(255,138,61,.16));color:#fff;box-shadow:inset 2px 0 0 #FF8A3D;font-weight:600}
 .vg-menu-item[data-ativo] svg{opacity:1;color:#FF8A3D}
-@media (max-width:1023px){.vg-menu{position:static;width:auto;max-height:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vg-menu-grupo{display:none}.vg-menu-item{width:auto;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 11px;font-size:12px}.vg-menu-item:hover{transform:none}.vg-menu-item[data-ativo]{box-shadow:none;border-color:rgba(255,138,61,.6)}}
+@media (max-width:1279px){.vg-menu{position:static;width:auto;max-height:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vg-menu-grupo{display:none}.vg-menu-item{width:auto;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 11px;font-size:12px}.vg-menu-item:hover{transform:none}.vg-menu-item[data-ativo]{box-shadow:none;border-color:rgba(255,138,61,.6)}}
 .vg-cockpit::before{content:"";position:absolute;left:-10%;right:-10%;top:-120px;height:980px;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 12% 14%,rgba(255,106,26,.24),transparent 70%),radial-gradient(560px 420px at 88% 22%,rgba(233,29,45,.15),transparent 70%),radial-gradient(640px 460px at 55% 88%,rgba(76,141,255,.12),transparent 70%);animation:vgGlow 18s ease-in-out infinite alternate}
 .vg-cockpit::after{content:"";position:absolute;left:0;right:0;top:0;height:520px;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .vg-cockpit .vg-conteudo{animation:vgSobe .5s ease both}
@@ -227,10 +228,11 @@ export function Tiles({ itens }: { itens: { rotulo: string; valor: ReactNode; su
 
 export interface LinhaPainel { chave: string; titulo: ReactNode; sub?: ReactNode; valor?: ReactNode; extra?: ReactNode; onClick?: () => void }
 export function Linhas({ itens, vazio = "Nada aqui." }: { itens: LinhaPainel[]; vazio?: string }) {
+  const pag = usePaginacao(itens);
   if (!itens.length) return <p className="text-sm py-4 text-center" style={{ color: CK.suave }}>{vazio}</p>;
   return (
     <div className="space-y-1.5">
-      {itens.map((l) => (
+      {pag.visiveis.map((l) => (
         <div key={l.chave} className="vg-linha" {...(l.onClick ? clicavel(l.onClick) : {})}>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium truncate" style={{ color: CK.tinta }}>{l.titulo}</p>
@@ -241,6 +243,7 @@ export function Linhas({ itens, vazio = "Nada aqui." }: { itens: LinhaPainel[]; 
           {l.onClick && <span aria-hidden style={{ color: CK.laranja }}>›</span>}
         </div>
       ))}
+      <Paginacao p={pag} />
     </div>
   );
 }
