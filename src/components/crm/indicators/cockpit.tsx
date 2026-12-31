@@ -14,14 +14,14 @@ import { supabase } from "@/integrations/supabase/client";
 
 // ------------------------------------------------------------------ cores
 export const CK = {
-  laranja: "#FF8A3D", laranjaForte: "#FF7A1A", vermelho: "#E91D2D", azul: "#4C8DFF", verde: "#34D399",
+  laranja: "#FF4D4D", laranjaForte: "#F40505", vermelho: "#E91D2D", azul: "#4C8DFF", verde: "#34D399",
   ambar: "#FBBF24", rosa: "#FB7185", tinta: "#EEF1F7", suave: "#8D93A6", violeta: "#A78BFA", agua: "#2DD4BF",
 };
 /** séries de categoria, sempre nesta ordem (verde, âmbar e rosa ficam pra situação) */
 export const CK_SERIES = [CK.laranja, CK.azul, CK.violeta, CK.agua, "#F472B6", "#94A3B8"];
 export const ckTip = { fontSize: 12, borderRadius: 10, border: "1px solid rgba(255,255,255,.14)", background: "rgba(22,23,29,.96)", color: CK.tinta };
 
-const VARS = `--background:230 22% 4%;--foreground:222 36% 95%;--card:230 14% 9%;--card-foreground:222 36% 95%;--popover:232 12% 12%;--popover-foreground:222 36% 95%;--muted:230 10% 15%;--muted-foreground:226 12% 62%;--border:230 10% 19%;--input:230 10% 24%;--secondary:230 10% 14%;--secondary-foreground:222 36% 95%;--accent:230 10% 17%;--accent-foreground:222 36% 95%;--primary:24 100% 56%;--primary-foreground:0 0% 100%;--ring:24 100% 56%;--vg-navy:#FF8A3D;--vg-navy-bg:#E8590C;--vg-navy-rgb:255,138,61;--vg-az2:#4C8DFF;--vg-az2-rgb:76,141,255;--vg-az3:#A78BFA;--vg-az4:#2DD4BF;--vg-tinta:#EEF1F7;--vg-verde:#34D399;--vg-vermelho:#FB7185;--vg-cinza:#8D93A6;--vg-mapa-a:#14161D;--vg-mapa-b:#0D0E13`;
+const VARS = `--background:230 22% 4%;--foreground:222 36% 95%;--card:230 14% 9%;--card-foreground:222 36% 95%;--popover:232 12% 12%;--popover-foreground:222 36% 95%;--muted:230 10% 15%;--muted-foreground:226 12% 62%;--border:230 10% 19%;--input:230 10% 24%;--secondary:230 10% 14%;--secondary-foreground:222 36% 95%;--accent:230 10% 17%;--accent-foreground:222 36% 95%;--primary:0 96% 49%;--primary-foreground:0 0% 100%;--ring:0 96% 49%;--vg-navy:#FF4D4D;--vg-navy-bg:#D90404;--vg-navy-rgb:255,138,61;--vg-az2:#4C8DFF;--vg-az2-rgb:76,141,255;--vg-az3:#A78BFA;--vg-az4:#2DD4BF;--vg-tinta:#EEF1F7;--vg-verde:#34D399;--vg-vermelho:#FB7185;--vg-cinza:#8D93A6;--vg-mapa-a:#14161D;--vg-mapa-b:#0D0E13`;
 
 export const COCKPIT_CSS = `
 .vg-cockpit,.vg-camada,body:has(.vg-cockpit) [data-radix-popper-content-wrapper],body:has(.vg-cockpit) [role="dialog"],body:has(.vg-cockpit) [role="alertdialog"]{${VARS}}
@@ -34,10 +34,10 @@ body:has(.vg-cockpit) [role="dialog"]:not(.vg-painel) :where(h1,h2,h3,h4,h5,h6),
 .vg-menu-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border-radius:10px;padding:7px 10px;font-size:13px;color:#A9AFC3;transition:background .16s ease,color .16s ease,transform .16s ease}
 .vg-menu-item svg{width:15px;height:15px;flex:none;opacity:.8}
 .vg-menu-item:hover{background:rgba(255,255,255,.05);color:#EEF1F7;transform:translateX(2px)}
-.vg-menu-item[data-ativo]{background:linear-gradient(90deg,rgba(233,29,45,.24),rgba(255,138,61,.16));color:#fff;box-shadow:inset 2px 0 0 #FF8A3D;font-weight:600}
-.vg-menu-item[data-ativo] svg{opacity:1;color:#FF8A3D}
-@media (max-width:1279px){.vg-menu{position:static;width:auto;max-height:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vg-menu-grupo{display:none}.vg-menu-item{width:auto;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 11px;font-size:12px}.vg-menu-item:hover{transform:none}.vg-menu-item[data-ativo]{box-shadow:none;border-color:rgba(255,138,61,.6)}}
-.vg-cockpit::before{content:"";position:absolute;left:-10%;right:-10%;top:-120px;height:980px;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 12% 14%,rgba(255,106,26,.24),transparent 70%),radial-gradient(560px 420px at 88% 22%,rgba(233,29,45,.15),transparent 70%),radial-gradient(640px 460px at 55% 88%,rgba(76,141,255,.12),transparent 70%);animation:vgGlow 18s ease-in-out infinite alternate}
+.vg-menu-item[data-ativo]{background:linear-gradient(90deg,rgba(233,29,45,.24),rgba(255,77,77,.16));color:#fff;box-shadow:inset 2px 0 0 #FF4D4D;font-weight:600}
+.vg-menu-item[data-ativo] svg{opacity:1;color:#FF4D4D}
+@media (max-width:1279px){.vg-menu{position:static;width:auto;max-height:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vg-menu-grupo{display:none}.vg-menu-item{width:auto;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 11px;font-size:12px}.vg-menu-item:hover{transform:none}.vg-menu-item[data-ativo]{box-shadow:none;border-color:rgba(255,77,77,.6)}}
+.vg-cockpit::before{content:"";position:absolute;left:-10%;right:-10%;top:-120px;height:980px;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 12% 14%,rgba(244,5,5,.24),transparent 70%),radial-gradient(560px 420px at 88% 22%,rgba(233,29,45,.15),transparent 70%),radial-gradient(640px 460px at 55% 88%,rgba(76,141,255,.12),transparent 70%);animation:vgGlow 18s ease-in-out infinite alternate}
 .vg-cockpit::after{content:"";position:absolute;left:0;right:0;top:0;height:520px;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .vg-cockpit .vg-conteudo{animation:vgSobe .5s ease both}
 .vg-cockpit .bg-card{background-color:rgba(255,255,255,.035)!important;border-color:rgba(255,255,255,.09)!important}
@@ -45,9 +45,9 @@ body:has(.vg-cockpit) [role="dialog"]:not(.vg-painel) :where(h1,h2,h3,h4,h5,h6),
 .vg-cockpit h3,.vg-cockpit .vg-tab h3{color:var(--vg-tinta)}
 .vg-cockpit thead th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
 .vg-cockpit button.bg-card,[data-vg-clk]{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
-.vg-cockpit button.bg-card:not(.cursor-default):hover,.vg-cockpit [data-vg-clk]:not(tr):hover,.vg-camada [data-vg-clk]:not(tr):hover{border-color:rgba(255,138,61,.6)!important;box-shadow:0 12px 32px -14px rgba(255,106,26,.55),inset 0 0 0 1px rgba(255,138,61,.14);transform:translateY(-2px)}
+.vg-cockpit button.bg-card:not(.cursor-default):hover,.vg-cockpit [data-vg-clk]:not(tr):hover,.vg-camada [data-vg-clk]:not(tr):hover{border-color:rgba(255,77,77,.6)!important;box-shadow:0 12px 32px -14px rgba(244,5,5,.55),inset 0 0 0 1px rgba(255,77,77,.14);transform:translateY(-2px)}
 [data-vg-clk]{cursor:pointer}
-tr[data-vg-clk]:hover,.vg-cockpit tbody tr:hover{background:rgba(255,138,61,.09)!important}
+tr[data-vg-clk]:hover,.vg-cockpit tbody tr:hover{background:rgba(255,77,77,.09)!important}
 .vg-cockpit tbody tr{cursor:pointer}
 .vg-cockpit [class~="text-emerald-700"],.vg-cockpit [class~="text-emerald-600"],.vg-cockpit [class~="text-green-600"],.vg-cockpit [class~="text-green-700"]{color:#34D399}
 .vg-cockpit [class~="text-rose-700"],.vg-cockpit [class~="text-red-600"],.vg-cockpit [class~="text-red-700"]{color:#FB7185}
@@ -57,9 +57,9 @@ tr[data-vg-clk]:hover,.vg-cockpit tbody tr:hover{background:rgba(255,138,61,.09)
 .vg-cockpit [class~="bg-red-50"]{background-color:rgba(251,113,133,.12)}
 .vg-cockpit .recharts-cartesian-grid line{stroke:rgba(255,255,255,.08)}
 .vg-chip{border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:5px 12px;font-size:12px;color:#8D93A6;transition:all .18s ease}
-.vg-chip:hover{color:#EEF1F7;border-color:rgba(255,138,61,.5)}
-.vg-chip[data-ativo="1"]{color:#fff;border-color:transparent;background:linear-gradient(90deg,#E91D2D,#FF8A3D);box-shadow:0 6px 22px -8px rgba(255,106,26,.8)}
-.vg-cockpit [data-vg-clk]:focus-visible,.vg-camada [data-vg-clk]:focus-visible,.vg-camada button:focus-visible{outline:2px solid #FF8A3D;outline-offset:2px}
+.vg-chip:hover{color:#EEF1F7;border-color:rgba(255,77,77,.5)}
+.vg-chip[data-ativo="1"]{color:#fff;border-color:transparent;background:linear-gradient(90deg,#E91D2D,#FF4D4D);box-shadow:0 6px 22px -8px rgba(244,5,5,.8)}
+.vg-cockpit [data-vg-clk]:focus-visible,.vg-camada [data-vg-clk]:focus-visible,.vg-camada button:focus-visible{outline:2px solid #FF4D4D;outline-offset:2px}
 .vg-rotulo{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8D93A6}
 .vg-heroi{border:1px solid transparent;border-radius:22px;background:linear-gradient(#0D0F15,#0D0F15) padding-box,linear-gradient(120deg,rgba(255,122,26,.9),rgba(255,255,255,.08) 42%,rgba(76,141,255,.75)) border-box;animation:vgSobe .5s ease both}
 .vg-bloco{border:1px solid rgba(255,255,255,.09);border-radius:16px;background:rgba(255,255,255,.035)}
@@ -277,7 +277,7 @@ export function PainelIndicador({ valor, linhas, explicacao, acao }: {
       {explicacao && <div className="vg-bloco p-3"><p className="vg-rotulo mb-1">Como é calculado</p><Nota>{explicacao}</Nota></div>}
       {acao && (
         <button type="button" onClick={() => { d.fecharTudo(); acao.onClick(); }}
-          className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF8A3D)" }}>
+          className="rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF4D4D)" }}>
           {acao.rotulo}
         </button>
       )}
@@ -404,7 +404,7 @@ export function VendaPainel({ v, extras }: { v: VendaFin; extras?: [string, Reac
       )}
       <Campos itens={[["Funil", v.funil], ["Produto", v.produto], ...(extras || [])]} />
       {v.lead_id && (
-        <Link to={`/crm/leads/${v.lead_id}`} onClick={() => d.fecharTudo()} className="inline-block rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF8A3D)" }}>
+        <Link to={`/crm/leads/${v.lead_id}`} onClick={() => d.fecharTudo()} className="inline-block rounded-full px-4 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF4D4D)" }}>
           Abrir o lead
         </Link>
       )}
@@ -464,7 +464,7 @@ export function HeroReceita({ recebido, meta, faturamento, recebidoDasVendas, em
         <div className="rounded-2xl p-2 -m-2 text-center" {...clk(onReceita)}>
           <p className="vg-rotulo flex items-center justify-center gap-2"><span className="vg-ponto" />Receita recebida</p>
           <svg viewBox="0 0 240 140" className="w-full max-w-[340px] mx-auto mt-1" role="img" aria-label={`Receita recebida: ${brl(recebido)}${meta > 0 ? `, ${Math.round(pct)}% da meta` : ""}`}>
-            <defs><linearGradient id="vgArco" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#E91D2D" /><stop offset="55%" stopColor="#FF8A3D" /><stop offset="100%" stopColor="#34D399" /></linearGradient></defs>
+            <defs><linearGradient id="vgArco" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#E91D2D" /><stop offset="55%" stopColor="#FF4D4D" /><stop offset="100%" stopColor="#34D399" /></linearGradient></defs>
             <path d={`M ${CX - R} ${CY} A ${R} ${R} 0 0 1 ${CX + R} ${CY}`} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="14" strokeLinecap="round" />
             <path className="vg-arco" d={`M ${CX - R} ${CY} A ${R} ${R} 0 0 1 ${CX + R} ${CY}`} fill="none" stroke="url(#vgArco)" strokeWidth="14" strokeLinecap="round" pathLength={100} strokeDasharray="100 100" strokeDashoffset={100 - arco} />
             {[0, 25, 50, 75, 100].map((t) => {
@@ -483,7 +483,7 @@ export function HeroReceita({ recebido, meta, faturamento, recebidoDasVendas, em
           <div className="vg-bloco p-4 min-w-0" {...clk(onFaturamento)}>
             <p className="vg-rotulo">Faturamento{onFaturamento ? " ↗" : ""}</p>
             <p className="text-2xl font-bold tabular-nums mt-1" style={{ color: CK.tinta }}><Contagem valor={faturamento} formato={brl} /></p>
-            <div className="vg-trilho mt-3"><span style={{ width: montado ? `${entrou}%` : "0%", background: "linear-gradient(90deg,#FF7A1A,#34D399)" }} /></div>
+            <div className="vg-trilho mt-3"><span style={{ width: montado ? `${entrou}%` : "0%", background: "linear-gradient(90deg,#F40505,#34D399)" }} /></div>
             <p className="text-[11px] mt-1.5" style={{ color: CK.suave }}>{carregando ? "total vendido no período" : `${Math.round(entrou)}% do vendido já entrou`}</p>
             {variacao && <div className="mt-1.5">{variacao}</div>}
           </div>
@@ -504,7 +504,7 @@ export function HeroReceita({ recebido, meta, faturamento, recebidoDasVendas, em
           <div className="vg-bloco p-4 min-w-0" {...clk(onMeta)}>
             <p className="vg-rotulo">Meta do mês{onMeta ? " ↗" : ""}</p>
             <p className="text-2xl font-bold tabular-nums mt-1" style={{ color: CK.tinta }}>{meta > 0 ? brl(meta) : "sem meta"}</p>
-            <div className="vg-trilho mt-3"><span style={{ width: montado && meta > 0 ? `${Math.min(100, pct)}%` : "0%", background: pct >= 100 ? CK.verde : "linear-gradient(90deg,#E91D2D,#FF8A3D)" }} /></div>
+            <div className="vg-trilho mt-3"><span style={{ width: montado && meta > 0 ? `${Math.min(100, pct)}%` : "0%", background: pct >= 100 ? CK.verde : "linear-gradient(90deg,#E91D2D,#FF4D4D)" }} /></div>
             <p className="text-[11px] mt-1.5" style={{ color: meta > 0 && falta <= 0 ? CK.verde : CK.suave }}>
               {meta <= 0 ? "cadastre a meta de receita do mês" : carregando ? "a meta conta sobre a receita recebida" : falta > 0 ? `Faltam ${brl(falta)} de receita` : `Meta batida, ${brl(recebido - meta)} acima`}
             </p>
