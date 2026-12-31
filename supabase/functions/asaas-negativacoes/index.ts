@@ -25,14 +25,19 @@
 // avisando que foi negativado, esse de que foi negativado, no dia que efetivar de fato a mensagem tem que ir
 // automática", "e avisar qual CPF ou CNPJ que foi negativado".
 //   O aviso de que VAI ser negativado é a regra "Véspera da negativação" da régua (billing-notifications).
-//   O aviso de que FOI negativado sai daqui. O Asaas não informa o dia em que a negativação passa a valer no
-//   Serasa: pela central de ajuda dele, é o 16º dia depois de a negativação entrar em "Em negativação" (5 dias
-//   da carta + prazo do estado, 10 no padrão + 1 de atualização). A rotina anota o dia em que viu a negativação
-//   entrar em "Em negativação", calcula o dia em que ela passa a valer e manda o aviso nesse dia, se a cobrança
-//   continuar em aberto. Uma linha por negativação em asaas_negativacao_avisos.
+//   O aviso de que FOI negativado sai daqui, no dia em que a negativação entra em "Em negativação" no Asaas.
+//   Decisão do Fabrício no mesmo dia: "quero que avise já no dia que entra em negativação" (a primeira versão
+//   esperava o 16º dia, que é quando a restrição passa a valer no Serasa pela central de ajuda do Asaas).
+//   A rotina de hora em hora vê a negativação entrar em "Em negativação" e manda o aviso na mesma passada, se a
+//   cobrança continuar em aberto. Uma linha por negativação em asaas_negativacao_avisos.
+//   Depois, no mesmo dia: "quero que avise por email tbm", "através do email" dele (caixa do Gmail conectada no
+//   Nexus, definida em asaas_negativacao_config.aviso_email_remetente), e o botão Avisar também para quem está
+//   "No prazo de negativação" (pedido feito, ainda não enviado ao Serasa): aí vai o aviso de que VAI ser
+//   negativado. Todo envio, de qualquer tipo e canal, fica em asaas_negativacao_envios.
 //   { action: "mensagens" }                      os dois textos e se estão ligados
 //   { action: "salvar_mensagens", vespera, efetivada }   grava texto e liga/desliga
-//   { action: "avisar_negativado", id, dry_run } manda o aviso de uma negativação à mão (dry_run só mostra)
+//   { action: "avisar_negativado", id, mensagem?, dry_run }   manda à mão o aviso de uma negativação: "foi" se
+//                                                ela está "Em negativação", "vai" se ainda está pendente
 //   { action: "avisos_rotina", dry_run }         o que a rotina faz a cada hora, separado, pra conferir
 import { createClient } from "@supabase/supabase-js";
 
@@ -330,13 +335,8 @@ async function ativarNovas(supabase: any, apiKey: string, dry: boolean, limite: 
 }
 
 // ───────────── Aviso ao cliente de que a negativação passou a valer (31/12/2026) ─────────────
-// Prazo, em dias corridos, entre a carta do Serasa e a negativação valer. Estados com lei própria, pela central
-// de ajuda do Asaas; os demais ficam no padrão de 10. Somam-se 5 dias da carta e 1 de atualização.
-const PRAZO_UF: Record<string, number> = { AM: 15, MT: 45, PR: 30, PE: 20, PI: 15 };
-const PRAZO_PADRAO = 10;
 const hojeBrasil = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const horaBrasil = () => new Date(Date.now() - 3 * 3600000).getUTCHours();
-const somaDias = (dia: string, n: number) => new Date(Date.parse(dia) + n * 86400000).toISOString().slice(0, 10);
 const diaBr = (d: string | null | undefined) => { const [a, m, dd] = String(d || "").slice(0, 10).split("-"); return dd ? `${dd}/${m}/${a}` : ""; };
 const reais = (v: unknown) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const PAGAS = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH", "DUNNING_RECEIVED", "REFUNDED", "REFUND_REQUESTED", "REFUND_IN_PROGRESS"];
@@ -351,6 +351,78 @@ Vencimento: {{vencimento}}
 Com o pagamento, a baixa da negativação é pedida ao Serasa e sai em até 5 dias úteis.
 
 Para regularizar: {{link_pagamento}}`;
+
+const TEXTO_PREVIO = `Olá, {{nome_cliente}}.
+
+Aviso importante: a parcela abaixo está em atraso e o {{tipo_documento}} {{documento}} está em processo de negativação no Serasa.
+
+*{{descricao}}*
+Valor: {{valor}}
+Vencimento: {{vencimento}}
+
+Pagando agora, a negativação não é concluída.
+
+Para regularizar: {{link_pagamento}}`;
+const ASSUNTO: Record<string, string> = {
+  vai: "Aviso importante: parcela em processo de negativação no Serasa",
+  foi: "Aviso de negativação no Serasa",
+};
+
+function emailDe(x: { emp: any; c: any }): string | null {
+  for (const bruto of [x.emp?.email, x.c?.email]) {
+    const e = String(bruto || "").split(/[;,\s]+/).map((p) => p.trim()).find((p) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p));
+    if (e) return e.toLowerCase();
+  }
+  return null;
+}
+const b64 = (t: string) => { let bin = ""; for (const b of new TextEncoder().encode(t)) bin += String.fromCharCode(b); return btoa(bin); };
+const emLinhas = (t: string) => t.replace(/(.{76})/g, "$1\r\n");
+function htmlDoTexto(t: string) {
+  const corpo = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>");
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111111">${corpo}</div>`;
+}
+
+// E-mail pela caixa do Gmail conectada no Nexus (mesmo acesso do módulo de e-mail: mail_accounts + user_google_tokens).
+async function enviarEmail(supabase: any, remetente: string, para: string, assunto: string, texto: string): Promise<{ ok: boolean; motivo: string | null }> {
+  if (!remetente) return { ok: false, motivo: "Nenhum e-mail remetente definido para o aviso" };
+  const { data: caixa } = await supabase.from("mail_accounts").select("user_id, email").ilike("email", remetente).limit(1).maybeSingle();
+  if (!caixa?.user_id) return { ok: false, motivo: `A caixa ${remetente} não está conectada no e-mail do Nexus` };
+  const { data: t } = await supabase.from("user_google_tokens").select("access_token, refresh_token, token_expires_at").eq("user_id", caixa.user_id).maybeSingle();
+  if (!t) return { ok: false, motivo: `O Google da caixa ${remetente} não está conectado` };
+  let token = String(t.access_token || "");
+  if (!(t.token_expires_at && new Date(t.token_expires_at).getTime() > Date.now() + 60000)) {
+    const id = Deno.env.get("GOOGLE_CLIENT_ID") || ""; const segredo = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
+    if (!t.refresh_token || !id || !segredo) return { ok: false, motivo: `O acesso ao Gmail de ${remetente} venceu: reconecte o Google` };
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: id, client_secret: segredo, refresh_token: t.refresh_token, grant_type: "refresh_token" }),
+    });
+    if (!r.ok) return { ok: false, motivo: `Não consegui renovar o acesso ao Gmail de ${remetente}: reconecte o Google` };
+    const novo = await r.json();
+    token = String(novo.access_token || "");
+    await supabase.from("user_google_tokens").update({ access_token: token, token_expires_at: new Date(Date.now() + (novo.expires_in || 3600) * 1000).toISOString() }).eq("user_id", caixa.user_id);
+  }
+  const lim = "nexus_" + crypto.randomUUID().replace(/-/g, "");
+  const mime = [
+    `From: =?UTF-8?B?${b64("UNV Holdings")}?= <${caixa.email}>`, `To: ${para}`, `Subject: =?UTF-8?B?${b64(assunto)}?=`, "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${lim}"`, "",
+    `--${lim}`, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", emLinhas(b64(texto.replace(/\*([^*\n]+)\*/g, "$1"))),
+    `--${lim}`, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", emLinhas(b64(htmlDoTexto(texto))),
+    `--${lim}--`,
+  ].join("\r\n");
+  try {
+    const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ raw: b64(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") }),
+    });
+    if (r.ok) return { ok: true, motivo: null };
+    const d = await r.json().catch(() => null);
+    return { ok: false, motivo: `O Gmail recusou o envio (${r.status})${d?.error?.message ? ": " + String(d.error.message).slice(0, 120) : ""}` };
+  } catch (e) {
+    return { ok: false, motivo: `Sem resposta do Gmail: ${String((e as any)?.message || e).slice(0, 80)}` };
+  }
+}
 
 function telefoneDe(emp: any): string | null {
   let f = soNumeros(emp?.phone);
@@ -399,7 +471,7 @@ async function alertarFalha(supabase: any, texto: string) {
 
 async function configAvisos(supabase: any) {
   const { data: cfg } = await supabase.from("asaas_negativacao_config")
-    .select("aviso_efetivada_ativo, aviso_efetivada_texto, aviso_efetivada_instancia, aviso_efetivada_desde").eq("id", true).maybeSingle();
+    .select("aviso_efetivada_ativo, aviso_efetivada_texto, aviso_efetivada_instancia, aviso_efetivada_desde, aviso_email_ativo, aviso_email_remetente").eq("id", true).maybeSingle();
   const { data: regra } = await supabase.from("billing_notification_rules")
     .select("id, name, is_active, days_offset, send_hour, send_minute, message_template, whatsapp_instance_name")
     .eq("somente_negativacao", true).order("created_at", { ascending: true }).limit(1).maybeSingle();
@@ -408,6 +480,8 @@ async function configAvisos(supabase: any) {
     texto: String(cfg?.aviso_efetivada_texto || TEXTO_EFETIVADA),
     instancia: String(cfg?.aviso_efetivada_instancia || regra?.whatsapp_instance_name || ""),
     desde: cfg?.aviso_efetivada_desde || null,
+    emailAtivo: cfg?.aviso_email_ativo !== false && !!cfg?.aviso_email_remetente,
+    remetente: String(cfg?.aviso_email_remetente || ""),
     regra: regra || null,
   };
 }
@@ -426,10 +500,10 @@ async function dadosDoAviso(supabase: any, apiKey: string, d: any) {
     }
   }
   let emp: any = null;
-  if (inv?.company_id) emp = (await supabase.from("onboarding_companies").select("id, name, phone, status").eq("id", inv.company_id).maybeSingle()).data || null;
+  if (inv?.company_id) emp = (await supabase.from("onboarding_companies").select("id, name, phone, email, status").eq("id", inv.company_id).maybeSingle()).data || null;
   const doc = soNumeros(c?.cpfCnpj);
   if (!emp && (doc.length === 11 || doc.length === 14)) {
-    const { data: lista } = await supabase.from("onboarding_companies").select("id, name, phone, status").in("cnpj", [doc, comPontuacao(doc)]).limit(5);
+    const { data: lista } = await supabase.from("onboarding_companies").select("id, name, phone, email, status").in("cnpj", [doc, comPontuacao(doc)]).limit(5);
     emp = ((lista || []) as any[]).find((e) => e.status === "active") || (lista || [])[0] || null;
   }
   return { p, c, inv, emp, doc, uf: String(c?.state || "").toUpperCase().slice(0, 2) || null };
@@ -450,8 +524,56 @@ function textoDoAviso(modelo: string, d: any, x: { p: any; c: any; inv: any; emp
 
 const cobrancaPaga = (x: { p: any; inv: any }) => PAGAS.includes(String(x.p?.status || "")) || x.inv?.status === "paid";
 
-// Manda o aviso de UMA negativação e grava o resultado. origem: "rotina" ou quem clicou.
-async function mandarAviso(supabase: any, cfg: any, d: any, x: any, linha: any | null, origem: string, dry: boolean) {
+type Canal = { status: string; destino: string | null; motivo: string | null };
+
+// Entrega um aviso pelos canais (WhatsApp e e-mail) e registra cada tentativa em asaas_negativacao_envios.
+// Canal que já saiu para aquela negativação e aquele tipo não sai de novo.
+async function entregar(supabase: any, cfg: any, d: any, x: any, tipo: "vai" | "foi", mensagem: string, origem: string, dry: boolean,
+  opc: { canais?: string[]; deNovo?: boolean } = {}): Promise<{ whatsapp?: Canal; email?: Canal }> {
+  const canais = opc.canais || ["whatsapp", "email"];
+  const { data: ja } = await supabase.from("asaas_negativacao_envios").select("canal").eq("dunning_id", d.id).eq("tipo", tipo).eq("status", "enviado").limit(20);
+  const feitos = new Set<string>(opc.deNovo ? [] : ((ja || []) as any[]).map((e) => e.canal));
+  const registrar = async (canal: string, c: Canal) => {
+    if (dry) return;
+    const { error } = await supabase.from("asaas_negativacao_envios").insert({ dunning_id: d.id, tipo, canal, destino: c.destino, status: c.status, motivo: c.motivo, mensagem, origem });
+    if (error) console.error("[negativacao-aviso] registrar", error.message);
+  };
+  const out: { whatsapp?: Canal; email?: Canal } = {};
+  if (canais.includes("whatsapp")) {
+    const fone = telefoneDe(x.emp);
+    if (feitos.has("whatsapp")) out.whatsapp = { status: "ja_enviado", destino: fone, motivo: null };
+    else if (!fone) {
+      out.whatsapp = { status: "sem_destino", destino: null, motivo: x.emp ? "Empresa sem telefone válido no cadastro" : "Sem cadastro no Nexus para achar o telefone" };
+      await registrar("whatsapp", out.whatsapp);
+    } else if (!cfg.instancia) {
+      out.whatsapp = { status: "falhou", destino: fone, motivo: "Nenhum número de WhatsApp definido para o aviso" };
+      await registrar("whatsapp", out.whatsapp);
+    } else if (dry) out.whatsapp = { status: "enviaria", destino: fone, motivo: null };
+    else {
+      const r = await enviarWhats(supabase, cfg.instancia, fone, mensagem);
+      out.whatsapp = { status: r.ok ? "enviado" : "falhou", destino: fone, motivo: r.motivo };
+      await registrar("whatsapp", out.whatsapp);
+    }
+  }
+  if (canais.includes("email") && cfg.emailAtivo) {
+    const para = emailDe(x);
+    if (feitos.has("email")) out.email = { status: "ja_enviado", destino: para, motivo: null };
+    else if (!para) {
+      out.email = { status: "sem_destino", destino: null, motivo: "Sem e-mail no cadastro do Nexus nem no do Asaas" };
+      await registrar("email", out.email);
+    } else if (dry) out.email = { status: "enviaria", destino: para, motivo: null };
+    else {
+      const r = await enviarEmail(supabase, cfg.remetente, para, ASSUNTO[tipo], mensagem);
+      out.email = { status: r.ok ? "enviado" : "falhou", destino: para, motivo: r.motivo };
+      await registrar("email", out.email);
+    }
+  }
+  return out;
+}
+const saiu = (c?: Canal) => !!c && ["enviado", "enviaria", "ja_enviado"].includes(c.status);
+
+// Manda o aviso de que FOI negativado de UMA negativação e grava a situação dela. origem: "rotina" ou quem clicou.
+async function mandarAviso(supabase: any, cfg: any, d: any, x: any, linha: any | null, origem: string, dry: boolean, pronta?: string) {
   const base = {
     dunning_id: d.id, payment_id: d.payment || null, invoice_id: x.inv?.id || null, company_id: x.emp?.id || null,
     documento: x.doc || null, uf: x.uf, origem, atualizado_em: new Date().toISOString(),
@@ -467,28 +589,18 @@ async function mandarAviso(supabase: any, cfg: any, d: any, x: any, linha: any |
     await gravar({ status: "falhou", motivo: "Cliente sem CPF ou CNPJ no Asaas", tentativas: 9 });
     return { ok: false, status: "falhou", motivo: "Cliente sem CPF ou CNPJ no Asaas", nome };
   }
-  const fone = telefoneDe(x.emp);
-  const mensagem = textoDoAviso(cfg.texto, d, x);
-  if (!fone) {
-    const motivo = x.emp ? "Empresa sem telefone válido no cadastro" : "Sem cadastro no Nexus para achar o telefone";
-    await gravar({ status: "sem_telefone", motivo, mensagem, tentativas });
-    return { ok: false, status: "sem_telefone", motivo, nome, mensagem };
-  }
-  if (!cfg.instancia) {
-    await gravar({ status: "falhou", motivo: "Nenhum número de WhatsApp definido para o aviso", mensagem, telefone: fone, tentativas });
-    return { ok: false, status: "falhou", motivo: "Nenhum número de WhatsApp definido para o aviso", nome, mensagem, telefone: fone };
-  }
-  if (dry) return { ok: true, status: "enviaria", motivo: null, nome, mensagem, telefone: fone, instancia: cfg.instancia };
-  const r = await enviarWhats(supabase, cfg.instancia, fone, mensagem);
-  await gravar(r.ok
-    ? { status: "enviado", motivo: null, mensagem, telefone: fone, tentativas, enviado_em: new Date().toISOString() }
-    : { status: "falhou", motivo: r.motivo, mensagem, telefone: fone, tentativas });
-  return { ok: r.ok, status: r.ok ? "enviado" : "falhou", motivo: r.motivo, nome, mensagem, telefone: fone, instancia: cfg.instancia };
+  const mensagem = pronta || textoDoAviso(cfg.texto, d, x);
+  const e = await entregar(supabase, cfg, d, x, "foi", mensagem, origem, dry);
+  const w = e.whatsapp!;
+  const status = w.status === "enviado" || w.status === "ja_enviado" ? "enviado" : w.status === "sem_destino" ? "sem_telefone" : w.status === "enviaria" ? "enviaria" : "falhou";
+  await gravar({ status, motivo: w.motivo, mensagem, telefone: w.destino, tentativas, ...(w.status === "enviado" ? { enviado_em: new Date().toISOString() } : {}) });
+  return { ok: saiu(w) || saiu(e.email), status, motivo: w.motivo, nome, mensagem, telefone: w.destino, instancia: cfg.instancia, email: e.email || null };
 }
 
 // Rotina de hora em hora. Na primeira vez só anota quem já estava negativado (essas não recebem aviso automático,
 // porque não dá para saber o dia em que entraram). Daí em diante: anota cada negativação que entrou em
-// "Em negativação", com o dia em que passa a valer, e manda o aviso quando esse dia chega.
+// "Em negativação" e manda o aviso na mesma passada (efetiva_em = o próprio dia). Fora do horário comercial,
+// o envio fica para a primeira passada do dia seguinte.
 async function avisosRotina(supabase: any, apiKey: string, dry: boolean) {
   const cfg = await configAvisos(supabase);
   const hoje = hojeBrasil();
@@ -497,7 +609,7 @@ async function avisosRotina(supabase: any, apiKey: string, dry: boolean) {
     .select("dunning_id, status, efetiva_em, tentativas, alertado_em, atualizado_em").limit(2000);
   if (error) throw new Error(`asaas_negativacao_avisos: ${error.message}`);
   const linhas = new Map<string, any>(((linhasBrutas || []) as any[]).map((l) => [l.dunning_id, l]));
-  const resumo = { semeadas: 0, novas: 0, enviados: 0, falhas: 0, sem_telefone: 0, encerradas: 0, desligados: 0, aguardando: 0 };
+  const resumo = { semeadas: 0, novas: 0, enviados: 0, falhas: 0, sem_telefone: 0, encerradas: 0, desligados: 0, aguardando: 0, emails: 0, emails_sem_destino: 0, emails_falhos: 0 };
   const detalhes: any[] = [];
   const emNeg = noAsaas.filter((d) => d.status === "PROCESSED");
 
@@ -521,11 +633,11 @@ async function avisosRotina(supabase: any, apiKey: string, dry: boolean) {
     if (linhas.has(d.id)) continue;
     let uf: string | null = null; let doc = ""; let inv: any = null; let emp: any = null;
     try { const x = await dadosDoAviso(supabase, apiKey, d); uf = x.uf; doc = x.doc; inv = x.inv; emp = x.emp; } catch (e) { console.error("[negativacao-aviso] dados", d.id, String(e)); }
-    const efetiva = somaDias(hoje, 6 + (PRAZO_UF[uf || ""] ?? PRAZO_PADRAO));
+    const efetiva = hoje;
     const nova = { dunning_id: d.id, payment_id: d.payment || null, invoice_id: inv?.id || null, company_id: emp?.id || null, documento: doc || null, uf,
       em_negativacao_em: hoje, efetiva_em: efetiva, status: "aguardando", origem: "rotina", tentativas: 0 };
     resumo.novas++;
-    detalhes.push({ negativacao: d.id, empresa: emp?.name || null, passo: "entrou em negativação", passa_a_valer_em: efetiva });
+    detalhes.push({ negativacao: d.id, empresa: emp?.name || null, passo: "entrou em negativação" });
     if (!dry) {
       const { error: e2 } = await supabase.from("asaas_negativacao_avisos").upsert(nova, { onConflict: "dunning_id", ignoreDuplicates: true });
       if (e2) console.error("[negativacao-aviso] nova", e2.message);
@@ -560,12 +672,31 @@ async function avisosRotina(supabase: any, apiKey: string, dry: boolean) {
     if (r.status === "enviado" || r.status === "enviaria") resumo.enviados++;
     else if (r.status === "sem_telefone") resumo.sem_telefone++;
     else resumo.falhas++;
-    if (!dry && !r.ok && !l.alertado_em) {
-      await alertarFalha(supabase, `Nexus, negativação: o aviso de que foi negativado NÃO saiu para ${r.nome}. Motivo: ${r.motivo}. Dá para mandar pelo botão Avisar em Financeiro, Negativados.`);
+    if (!dry && r.status !== "enviado" && !l.alertado_em) {
+      await alertarFalha(supabase, `Nexus, negativação: o aviso de que foi negativado NÃO saiu no WhatsApp para ${r.nome}. Motivo: ${r.motivo}.${r.email?.status === "enviado" ? " O e-mail saiu." : ""} Dá para mandar pelo botão Avisar em Financeiro, Negativados.`);
       await supabase.from("asaas_negativacao_avisos").update({ alertado_em: new Date().toISOString() }).eq("dunning_id", l.dunning_id);
     }
   }
-  return { ok: true, simulacao: dry, ligado: cfg.ativo, numero: cfg.instancia || null, ...resumo, detalhes: detalhes.slice(0, 60) };
+
+  // 3. e-mail de quem já recebeu (ou deveria ter recebido) o aviso de negativado só no WhatsApp. Uma tentativa por negativação.
+  if (cfg.emailAtivo && horaBoa) {
+    const { data: tentados } = await supabase.from("asaas_negativacao_envios").select("dunning_id").eq("tipo", "foi").eq("canal", "email").limit(5000);
+    const comEmail = new Set<string>(((tentados || []) as any[]).map((e) => e.dunning_id));
+    const { data: avisados } = await supabase.from("asaas_negativacao_avisos").select("dunning_id, mensagem").in("status", ["enviado", "falhou", "sem_telefone"]).limit(2000);
+    for (const l of (avisados || []) as any[]) {
+      if (comEmail.has(l.dunning_id) || !l.mensagem) continue;
+      const d = noAsaas.find((n) => n.id === l.dunning_id);
+      if (!d || d.status !== "PROCESSED") continue;
+      let x: any;
+      try { x = await dadosDoAviso(supabase, apiKey, d); } catch (e) { console.error("[negativacao-aviso] dados", d.id, String(e)); continue; }
+      if (cobrancaPaga(x)) continue;
+      const e = await entregar(supabase, cfg, d, x, "foi", l.mensagem, "rotina", dry, { canais: ["email"] });
+      const c = e.email;
+      if (saiu(c)) resumo.emails++; else if (c?.status === "sem_destino") resumo.emails_sem_destino++; else resumo.emails_falhos++;
+      detalhes.push({ negativacao: d.id, empresa: x.emp?.name || x.c?.name || null, passo: `e-mail ${c?.status}`, ...(c?.motivo ? { motivo: c.motivo } : {}) });
+    }
+  }
+  return { ok: true, simulacao: dry, ligado: cfg.ativo, numero: cfg.instancia || null, email: cfg.emailAtivo ? cfg.remetente : null, ...resumo, detalhes: detalhes.slice(0, 60) };
 }
 
 Deno.serve(async (req) => {
@@ -617,7 +748,8 @@ Deno.serve(async (req) => {
       return json({
         ok: true,
         vespera: cfg.regra ? { ativo: !!cfg.regra.is_active, texto: cfg.regra.message_template || "", dias: cfg.regra.days_offset, hora: cfg.regra.send_hour, numero: cfg.regra.whatsapp_instance_name || null } : null,
-        efetivada: { ativo: cfg.ativo, texto: cfg.texto, numero: cfg.instancia || null, desde: cfg.desde, prazo_padrao: 6 + PRAZO_PADRAO },
+        efetivada: { ativo: cfg.ativo, texto: cfg.texto, numero: cfg.instancia || null, desde: cfg.desde },
+        email: cfg.emailAtivo ? cfg.remetente : null,
       });
     }
     if (body?.action === "salvar_mensagens") {
@@ -655,22 +787,38 @@ Deno.serve(async (req) => {
       console.log(`[asaas-negativacoes] salvar_mensagens por=${quem} vespera=${v ? Object.keys(v).join("+") : "-"} efetivada=${e ? Object.keys(e).join("+") : "-"}`);
       return json({ ok: true });
     }
-    // Aviso de que foi negativado, mandado à mão para uma negativação. dry_run devolve o texto e o telefone.
+    // Aviso mandado à mão para uma negativação: "foi negativado" se ela está "Em negativação", "vai ser
+    // negativado" se o pedido ainda está pendente. dry_run devolve o texto e para onde vai.
     if (body?.action === "avisar_negativado") {
       if (!String(quem).startsWith("staff:")) return json({ ok: false, error: "Só alguém do time manda o aviso" }, 403);
       const id = String(body.id || "");
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return json({ ok: false, error: "id inválido" }, 400);
       const d = await asaas(`/paymentDunnings/${id}`, ASAAS_API_KEY);
-      if (d?.status !== "PROCESSED") return json({ ok: false, motivo: `Essa negativação está como "${SITUACAO[d?.status] || d?.status}" no Asaas, não como "Em negativação"` });
+      const tipo: "vai" | "foi" | null = d?.status === "PROCESSED" ? "foi" : ["PENDING", "AWAITING_APPROVAL"].includes(d?.status) ? "vai" : null;
+      if (!tipo) return json({ ok: false, motivo: `Essa negativação está como "${SITUACAO[d?.status] || d?.status}" no Asaas: não há o que avisar` });
       const cfg = await configAvisos(supabase);
       const x = await dadosDoAviso(supabase, ASAAS_API_KEY, d);
       if (cobrancaPaga(x)) return json({ ok: false, motivo: "Essa cobrança já consta como paga" });
-      const { data: linha } = await supabase.from("asaas_negativacao_avisos").select("dunning_id, status, tentativas, efetiva_em, enviado_em").eq("dunning_id", id).maybeSingle();
-      if (linha?.status === "enviado" && body.de_novo !== true) return json({ ok: false, motivo: `O aviso já foi enviado em ${diaBr(linha.enviado_em)}` });
+      if (x.doc.length !== 11 && x.doc.length !== 14) return json({ ok: false, motivo: "Cliente sem CPF ou CNPJ no Asaas" });
+      const { data: ja } = await supabase.from("asaas_negativacao_envios").select("criado_em").eq("dunning_id", id).eq("tipo", tipo).eq("canal", "whatsapp").eq("status", "enviado")
+        .order("criado_em", { ascending: false }).limit(1).maybeSingle();
+      if (ja && body.de_novo !== true) return json({ ok: false, motivo: `Esse aviso já foi enviado em ${diaBr(new Date(Date.parse(ja.criado_em) - 3 * 3600000).toISOString())}` });
+      const proprio = typeof body.mensagem === "string" ? body.mensagem.trim() : "";
+      if (proprio && (proprio.length < 20 || proprio.length > 2000)) return json({ ok: false, motivo: "O texto precisa ter entre 20 e 2000 letras" });
+      const mensagem = proprio || textoDoAviso(tipo === "foi" ? cfg.texto : TEXTO_PREVIO, d, x);
       const dry = body.dry_run === true;
-      const r = await mandarAviso(supabase, cfg, d, x, linha || null, quem!, dry);
-      if (!dry) console.log(`[asaas-negativacoes] avisar_negativado por=${quem} ${id} ${r.status}`);
-      return json({ ...r, simulacao: dry, passa_a_valer_em: linha?.efetiva_em || null });
+      const nome = x.emp?.name || x.c?.name || "Cliente";
+      let r: any;
+      if (tipo === "foi") {
+        const { data: linha } = await supabase.from("asaas_negativacao_avisos").select("dunning_id, status, tentativas").eq("dunning_id", id).maybeSingle();
+        r = await mandarAviso(supabase, cfg, d, x, linha || null, quem!, dry, mensagem);
+      } else {
+        const e = await entregar(supabase, cfg, d, x, "vai", mensagem, quem!, dry);
+        const w = e.whatsapp!;
+        r = { ok: saiu(w) || saiu(e.email), status: w.status, motivo: w.motivo, nome, mensagem, telefone: w.destino, instancia: cfg.instancia, email: e.email || null };
+      }
+      if (!dry) console.log(`[asaas-negativacoes] avisar_negativado por=${quem} ${id} tipo=${tipo} whatsapp=${r.status} email=${r.email?.status || "-"}`);
+      return json({ ...r, tipo, simulacao: dry, remetente: cfg.emailAtivo ? cfg.remetente : null });
     }
     if (body?.action === "avisos_rotina") {
       const r = await avisosRotina(supabase, ASAAS_API_KEY, body.dry_run === true);
@@ -800,6 +948,16 @@ Deno.serve(async (req) => {
     const avisoDe = new Map<string, any>();
     for (const a of await emPedacos<any>(lista.map((d) => d.id), async (p) => (await supabase.from("asaas_negativacao_avisos")
       .select("dunning_id, status, motivo, em_negativacao_em, efetiva_em, enviado_em, origem").in("dunning_id", p)).data || [])) avisoDe.set(a.dunning_id, a);
+    const enviosDe = new Map<string, any[]>();
+    for (const e of await emPedacos<any>(lista.map((d) => d.id), async (p) => (await supabase.from("asaas_negativacao_envios")
+      .select("dunning_id, tipo, canal, status, motivo, criado_em").in("dunning_id", p).order("criado_em", { ascending: true }).limit(1000)).data || [])) {
+      // fica o último de cada tipo e canal; o que saiu não é trocado por uma falha posterior
+      const lst = enviosDe.get(e.dunning_id) || [];
+      const i = lst.findIndex((o) => o.tipo === e.tipo && o.canal === e.canal);
+      const item = { tipo: e.tipo, canal: e.canal, status: e.status, motivo: e.motivo || null, em: e.criado_em };
+      if (i < 0) lst.push(item); else if (lst[i].status !== "enviado" || e.status === "enviado") lst[i] = item;
+      enviosDe.set(e.dunning_id, lst);
+    }
     const vesperaDe = new Map<string, string>();
     const { data: regraVespera } = await supabase.from("billing_notification_rules").select("id").eq("somente_negativacao", true).limit(5);
     const idsRegra = ((regraVespera || []) as any[]).map((r) => r.id);
@@ -836,6 +994,7 @@ Deno.serve(async (req) => {
         aviso: avisoDe.has(d.id) ? { situacao: avisoDe.get(d.id).status, motivo: avisoDe.get(d.id).motivo || null, em_negativacao_em: avisoDe.get(d.id).em_negativacao_em || null,
           passa_a_valer_em: avisoDe.get(d.id).efetiva_em || null, enviado_em: avisoDe.get(d.id).enviado_em || null } : null,
         aviso_vespera_em: inv?.id ? vesperaDe.get(inv.id) || null : null,
+        envios: enviosDe.get(d.id) || [],
       };
     });
     console.log(`[asaas-negativacoes] por=${quem} itens=${itens.length}`);
