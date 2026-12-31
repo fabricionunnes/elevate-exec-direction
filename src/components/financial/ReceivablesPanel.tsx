@@ -66,6 +66,7 @@ import { ReceivableEditDialog } from "./ReceivableEditDialog";
 import { DistributeAdjustmentDialog } from "./DistributeAdjustmentDialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Paginacao } from "@/components/crm/indicators/paginacao";
 
 interface Receivable {
   id: string;
@@ -1062,34 +1063,15 @@ export function ReceivablesPanel() {
       )}
 
       {/* Pagination */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          {filteredReceivables.length} registro(s)
-        </p>
-        <div className="flex items-center gap-2">
-          <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setCurrentPage(0); }}>
-            <SelectTrigger className="w-[130px] h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="10">10 por página</SelectItem>
-              <SelectItem value="50">50 por página</SelectItem>
-              <SelectItem value="100">100 por página</SelectItem>
-            </SelectContent>
-          </Select>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setCurrentPage(p => p - 1)}>
-                Anterior
-              </Button>
-              <span className="text-sm text-muted-foreground px-2">{currentPage + 1}/{totalPages}</span>
-              <Button variant="outline" size="sm" disabled={currentPage >= totalPages - 1} onClick={() => setCurrentPage(p => p + 1)}>
-                Próximo
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+      <Paginacao p={{
+        visiveis: paginatedReceivables,
+        total: filteredReceivables.length,
+        paginas: Math.max(1, totalPages),
+        pagina: Math.min(currentPage, Math.max(1, totalPages) - 1),
+        porPagina: pageSize,
+        setPagina: (p) => setCurrentPage(p),
+        setPorPagina: (n) => { setPageSize(n); setCurrentPage(0); },
+      }} />
 
       {/* Payment Dialog */}
       <ReceivablePaymentDialog

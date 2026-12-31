@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -12,6 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, startOfMonth, endOfMonth, startOfYear, endOfYear, subDays, subMonths, startOfWeek, endOfWeek, startOfDay, endOfDay } from "date-fns";
 import { PeriodNavigator, getDateRangeForPeriod, type PeriodType } from "./PeriodNavigator";
+import { Paginacao } from "@/components/crm/indicators/paginacao";
 import { ptBR } from "date-fns/locale";
 import {
   Loader2, TrendingUp, TrendingDown, Search, FileSpreadsheet,
@@ -57,7 +57,7 @@ export function GeneralStatementPanel() {
   const [banks, setBanks] = useState<FilterOption[]>([]);
 
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 15;
+  const [PAGE_SIZE, setPageSize] = useState(10);
 
   useEffect(() => {
     loadFilters();
@@ -504,22 +504,15 @@ export function GeneralStatementPanel() {
             </Table>
 
             {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-2 border-t">
-                <p className="text-xs text-muted-foreground">
-                  {filteredEntries.length} lançamento(s)
-                </p>
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-                    Anterior
-                  </Button>
-                  <span className="text-xs text-muted-foreground px-2">{page + 1}/{totalPages}</span>
-                  <Button variant="ghost" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
-                    Próximo
-                  </Button>
-                </div>
-              </div>
-            )}
+            <Paginacao className="px-4 py-2 border-t" p={{
+              visiveis: paginatedEntries,
+              total: filteredEntries.length,
+              paginas: Math.max(1, totalPages),
+              pagina: Math.min(page, Math.max(1, totalPages) - 1),
+              porPagina: PAGE_SIZE,
+              setPagina: (p) => setPage(p),
+              setPorPagina: (n) => { setPageSize(n); setPage(0); },
+            }} />
           </CardContent>
         </Card>
       )}

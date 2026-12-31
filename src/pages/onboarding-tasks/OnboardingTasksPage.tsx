@@ -3199,7 +3199,7 @@ const OnboardingTasksPage = () => {
 
         {/* Menu lateral no padrão do CRM (31/12/2026): no computador troca a área sem a faixa de abas */}
         <div className="xl:flex xl:items-start xl:gap-4">
-        <MenuLateral grupos={GRUPOS_PAINEL_NEXUS} ativo={activeDashboardTab} onChange={(id) => { setActiveDashboardTab(id); setCurrentPage(1); }} rotulo="Áreas do painel" />
+        <MenuLateral grupos={GRUPOS_PAINEL_NEXUS} ativo={activeDashboardTab} onChange={(id) => { setActiveDashboardTab(id); setCurrentPage(1); window.scrollTo({ top: 0 }); }} rotulo="Áreas do painel" />
         <div className="min-w-0 xl:flex-1">
         {/* Pending Meetings Alert */}
         <PendingMeetingsAlert />
