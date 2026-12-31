@@ -2,6 +2,7 @@
 // Os formulários públicos avisam cada tela aberta (RPC form_track, tabela crm_form_sessions);
 // aqui o funil pergunta a pergunta vem da RPC form_funnel, chamada uma vez por formulário
 // marcado e somada na tela. Abandono = parado há 30 min.
+import { Paginacao, usePaginacao } from "./paginacao";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiSearchableSelect } from "@/components/ui/multi-searchable-select";
-import { Loader2, RefreshCw, AlertTriangle, ExternalLink, MessageCircle, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, RefreshCw, AlertTriangle, ExternalLink, MessageCircle, Check } from "lucide-react";
 import { toast } from "sonner";
 
 type Totais = {
@@ -127,8 +128,6 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
   // Visitas recentes: filtro por formulário (todos marcados; dá pra desmarcar todos e ir marcando
   // um a um) e 10 por página (Fabrício, 21/10/2026)
   const [formsLista, setFormsLista] = useState<string[]>(FORMS.map((f) => f.value));
-  const [pagina, setPagina] = useState(1);
-  const POR_PAGINA = 10;
 
   const carregar = async () => {
     if (!forms.length) { setPorForm([]); setCarregando(false); return; }
@@ -156,8 +155,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
     filtroSit === "todas" ? true
       : filtroSit === "recuperaveis" ? (s.situacao === "abandonou" && !!s.contato_whatsapp)
       : s.situacao === filtroSit);
-  const totalPaginas = Math.max(1, Math.ceil(recentes.length / POR_PAGINA));
-  const paginaAtual = Math.min(pagina, totalPaginas);
+  const pagRecentes = usePaginacao(recentes);
   const pendentes = (soma?.recentes || []).filter((s) => s.situacao === "abandonou" && s.contato_whatsapp && !s.recuperacao_em);
 
   const textoRecuperacao = (s: Sessao) => {
@@ -407,7 +405,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">Visitas recentes</h3>
                 <div className="w-56">
-                  <SearchableSelect value={filtroSit} onValueChange={(v) => { setFiltroSit(v); setPagina(1); }}
+                  <SearchableSelect value={filtroSit} onValueChange={(v) => { setFiltroSit(v); pagRecentes.setPagina(0); }}
                     options={[{ value: "todas", label: "Todas as situações" }, { value: "recuperaveis", label: "Recuperáveis (abandonou com WhatsApp)" }, ...Object.entries(SITUACAO).map(([v, s]) => ({ value: v, label: s.label }))]}
                     placeholder="Situação" />
                 </div>
@@ -421,7 +419,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
                         checked={formsLista.includes(f.value)}
                         onCheckedChange={(v) => {
                           setFormsLista((prev) => (v ? [...new Set([...prev, f.value])] : prev.filter((x) => x !== f.value)));
-                          setPagina(1);
+                          pagRecentes.setPagina(0);
                         }}
                       />
                       {f.label}
@@ -432,7 +430,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
                     onClick={() => {
                       const todos = forms.every((f) => formsLista.includes(f));
                       setFormsLista(todos ? [] : FORMS.map((f) => f.value));
-                      setPagina(1);
+                      pagRecentes.setPagina(0);
                     }}
                   >
                     {forms.every((f) => formsLista.includes(f)) ? "Desmarcar todos" : "Marcar todos"}
@@ -446,7 +444,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
                     <th className="px-2">Respostas</th><th className="px-2">Origem</th><th className="pl-2">Aparelho</th>
                   </tr></thead>
                   <tbody>
-                    {recentes.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA).map((s) => {
+                    {pagRecentes.visiveis.map((s) => {
                       const sit = SITUACAO[s.situacao] || { label: s.situacao, cls: "" };
                       return (
                         <tr key={s.id} className="border-b align-top last:border-0">
@@ -485,18 +483,7 @@ export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
                   </tbody>
                 </table>
               </div>
-              {recentes.length > POR_PAGINA && (
-                <div className="mt-3 flex items-center justify-end gap-2 text-xs text-muted-foreground">
-                  <span>{(paginaAtual - 1) * POR_PAGINA + 1}–{Math.min(paginaAtual * POR_PAGINA, recentes.length)} de {recentes.length}</span>
-                  <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)} title="Página anterior">
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="tabular-nums">Página {paginaAtual} de {totalPaginas}</span>
-                  <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(paginaAtual + 1)} title="Próxima página">
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
+              <Paginacao p={pagRecentes} />
               <p className="mt-2 text-[11px] text-muted-foreground">
                 Abandonou = parou há mais de 30 minutos sem enviar. Nome e WhatsApp só ficam guardados de quem passou da pergunta do WhatsApp; e-mail nunca.
               </p>
