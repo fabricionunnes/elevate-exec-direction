@@ -33,7 +33,8 @@ import { toast } from "sonner";
 import { trackMeetingEvent, getCurrentStaffId } from "@/components/crm/LeadMeetingActions";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
-import { BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_AZ_HEX, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
+import { BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_AZ_HEX, VG_TINTA, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
+import { PainelIndicador, clicavel, useDetalhe, usePontoGrafico } from "@/components/crm/indicators/cockpit";
 
 interface SDRMetrics {
   id: string;
@@ -150,6 +151,9 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
   const isSDRUser = staffRole === "sdr" || staffRole === "social_setter" || staffRole === "bdr";
   const isAdmin = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const [loading, setLoading] = useState(true);
+  // Cockpit (31/12/2026): todo cartão e todo ponto de gráfico abre o detalhe; Esc volta
+  const detalhe = useDetalhe();
+  const pontoGrafico = usePontoGrafico();
   const [sdrs, setSDRs] = useState<SDRMetrics[]>([]);
   const [salesBySDR, setSalesBySDR] = useState<SaleBySDR[]>([]);
   // filtros multi-seleção: array vazio = todos
@@ -917,11 +921,11 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
     </BlocoVG>
   );
   const corMetric = (color: string | undefined, label: string, value: string | number) =>
-    color === "#f87171" || color === "#fb923c" ? VG_VERMELHO : color === "#34d399" && /meta|projet/i.test(label) && String(value).includes("%") ? VG_VERDE : VG_NAVY;
+    color === "#f87171" || color === "#fb923c" ? VG_VERMELHO : color === "#34d399" && /meta|projet/i.test(label) && String(value).includes("%") ? VG_VERDE : VG_TINTA;
   const Metric = ({ label, value, color, big, onClick }: { tone?: string; label: string; value: string | number; color?: string; big?: boolean; onClick?: () => void }) => (
     <div
-      className={cn("rounded-lg border border-border/60 bg-card p-3 min-w-0", onClick && "cursor-pointer hover:border-[#0D2B5E]/40 transition-colors")}
-      onClick={onClick}
+      className="rounded-lg border border-border/60 bg-card p-3 min-w-0"
+      {...clicavel(onClick || (() => detalhe.abrir({ titulo: label, conteudo: <PainelIndicador valor={value} /> })))}
     >
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}{onClick ? " ›" : ""}</p>
       <p className={cn("font-semibold mt-1 tabular-nums", big ? "text-2xl" : "text-lg")} style={{ color: corMetric(color, label, value) }}>{value}</p>
@@ -931,7 +935,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
   const cabecalho = (
     <>
       <div>
-        <h2 className="text-lg font-bold" style={{ color: VG_NAVY }}>Pré vendas</h2>
+        <h2 className="text-lg font-bold" style={{ color: VG_TINTA }}>Pré vendas</h2>
         <p className="text-xs text-muted-foreground">Leads, agendamentos, reuniões e desempenho dos SDRs no período.</p>
       </div>
 
@@ -996,7 +1000,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
     <>
       {/* ── Funil de Conversão 3D: Leads → Agendamentos → Realizadas → Vendas ── */}
       <div className="rounded-lg border border-border/60 bg-card p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold mb-2" style={{ color: VG_NAVY }}>
+        <div className="flex items-center gap-2 text-sm font-semibold mb-2" style={{ color: VG_TINTA }}>
           <Filter className="h-4 w-4" /> Funil de conversão
         </div>
         {(() => {
@@ -1008,10 +1012,10 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
           ];
           // Cone 3D estilo infográfico (mesmo desenho do Quadro de Gestão à Vista)
           const PAL = [
-            { main: "#B9C6DA", light: "#DCE3EE", dark: "#8FA2C2" },
-            { main: "#7C93B8", light: "#A9B9D3", dark: "#5A729A" },
-            { main: "#3B5B8C", light: "#6D86AE", dark: "#2A4168" },
-            { main: "#0D2B5E", light: "#3B5B8C", dark: "#081C3F" },
+            { main: "#FFD0A8", light: "#FFE4CC", dark: "#E8A878" },
+            { main: "#FFAA66", light: "#FFC799", dark: "#D98744" },
+            { main: "#FF8A3D", light: "#FFAA66", dark: "#CC6520" },
+            { main: "#E8590C", light: "#FF7A1A", dark: "#A63E05" },
           ];
           const n = steps.length;
           const sliceH = 44, gap = 10, cx = 118, top = 36;
@@ -1196,7 +1200,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
             </h3>
             <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailyMeetingsData}>
+                <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={dailyMeetingsData}>
                   <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))" }} />
@@ -1221,7 +1225,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
             </h3>
             <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={noShowData}>
+                <LineChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={noShowData}>
                   <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10 }} domain={[0, 50]} axisLine={false} tickLine={false} />
                   <Tooltip formatter={(value: number) => `${value.toFixed(1)}%`} contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))" }} />
@@ -1251,7 +1255,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
           </h3>
           <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={callsVsCompletedData}>
+              <LineChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={callsVsCompletedData}>
                 <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))" }} />
@@ -1275,7 +1279,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
       <div className="space-y-2.5">
         <Section tone={TONE.green} label="Vendas Geradas" cols="grid-cols-3">
           <Metric tone={TONE.green} label="Faturamento" value={formatCurrency(salesSummary.faturamento)} color={TONE.green} />
-          <Metric tone={TONE.green} label="Receita" value={formatCurrency(salesSummary.receita)} color={TONE.green} />
+          <Metric tone={TONE.green} label="Faturamento" value={formatCurrency(salesSummary.receita)} color={TONE.green} />
           <Metric tone={TONE.green} label="Quantidade" value={salesSummary.quantidade} />
         </Section>
       </div>
@@ -1307,7 +1311,7 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
                 <TableHead>Serviço</TableHead>
                 <TableHead>SDR</TableHead>
                 <TableHead className="text-right">Faturamento</TableHead>
-                <TableHead className="text-right">Receita</TableHead>
+                <TableHead className="text-right">Faturamento</TableHead>
                 <TableHead>Closer</TableHead>
               </TableRow>
             </TableHeader>
