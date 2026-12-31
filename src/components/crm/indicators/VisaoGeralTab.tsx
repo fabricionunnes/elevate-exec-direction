@@ -15,6 +15,7 @@ import { duracao } from "@/lib/exportXlsx";
 import { toast } from "sonner";
 import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
+import { CRMCommissionCard } from "@/components/crm/CRMCommissionCard";
 import { MenuLateral, SecaoAtendimento, SecoesSubmenus, gruposDoMenu } from "@/components/crm/indicators/visaoGeralSecoes";
 import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey , SecoesVisiveisContext } from "./dashboardShared";
 import { CK, COCKPIT_CSS, DetalheProvider, Nota, PagamentosLista, PainelIndicador, VendasLista, funilDeEvento, useDetalhe, useFatiaGrafico, useLinhaGenerica, usePontoGrafico, useVendasFinanceiro } from "./cockpit";
@@ -55,6 +56,9 @@ interface Props {
   mostrarComercial?: boolean;
   /** Blocos da antiga aba Pré vendas: todos menos closer. */
   mostrarPreVendas?: boolean;
+  /** Rótulo do item de remuneração no menu lateral; null quando o papel não vê remuneração. */
+  remuneracao?: string | null;
+  isMaster?: boolean;
 }
 
 /** Exportação da Visão geral somada aos blocos de vendas. Fica num componente próprio pra a lista
@@ -351,7 +355,7 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
 }
 
 
-function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true }: Props) {
+function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true, remuneracao = null, isMaster = false }: Props) {
   // funis, tráfego, percurso, formulários e carteira são só da gestão, como nos submenus
   const gestao = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const detalhe = useDetalhe();
@@ -561,7 +565,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
 
   // "sales" e "presales" eram abas; agora são seções desta tela, então o clique rola até elas.
   // Menu lateral (Fabrício, 31/12/2026): uma área por vez no lugar da página comprida e das abas do topo.
-  const grupos = useMemo(() => gruposDoMenu({ gestao, comercial: mostrarComercial, preVendas: mostrarPreVendas }), [gestao, mostrarComercial, mostrarPreVendas]);
+  const grupos = useMemo(() => gruposDoMenu({ gestao, comercial: mostrarComercial, preVendas: mostrarPreVendas, remuneracao }), [gestao, mostrarComercial, mostrarPreVendas, remuneracao]);
   const areas = useMemo(() => grupos.flatMap((g) => g.areas), [grupos]);
   const [areaSalva, setAreaSalva] = useState<string>(() => { try { return localStorage.getItem("vg-area") || "visao"; } catch { return "visao"; } });
   const area = areas.some((a) => a.chave === areaSalva) ? areaSalva : "visao";
@@ -569,7 +573,12 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
   const mudarArea = useCallback((chave: string) => {
     setAreaSalva(chave);
     try { localStorage.setItem("vg-area", chave); } catch { /* sem armazenamento */ }
-    requestAnimationFrame(() => topoRef.current?.scrollIntoView({ block: "start" }));
+    // trocar de área nunca desce a página: só volta ao topo quem já tinha rolado para baixo
+    let el: HTMLElement | null = topoRef.current;
+    while (el) {
+      if (el.scrollTop > 0) el.scrollTop = 0;
+      el = el.parentElement;
+    }
   }, []);
   const visiveis = useMemo(() => new Set(areas.find((a) => a.chave === area)?.secoes || []), [areas, area]);
   // filtros do topo: os de funil, origem, campanha, produto e equipe valem para os blocos de resultado;
@@ -654,10 +663,10 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
   return (
     <div className="vg-cockpit" onClick={linhaGenerica}>
       <style>{VG_CSS}{COCKPIT_CSS}</style>
-    <div ref={topoRef} className="vg-tab vg-conteudo p-4 md:p-6 max-w-[1560px] mx-auto lg:flex lg:gap-5 scroll-mt-2">
+    <div ref={topoRef} className="vg-tab vg-conteudo p-4 md:p-6 max-w-[1560px] mx-auto xl:flex xl:gap-5">
       <MenuLateral grupos={grupos} ativo={area} onChange={mudarArea} />
       <SecoesVisiveisContext.Provider value={visiveis}>
-      <div className="flex-1 min-w-0 space-y-4 mt-3 lg:mt-0">
+      <div className="flex-1 min-w-0 space-y-4 mt-3 xl:mt-0">
       <div className="flex flex-wrap items-start gap-2">
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2.5" style={{ color: TINTA }}><span className="vg-ponto" />Resultado comercial</h2>
@@ -1124,6 +1133,11 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
             <SecoesSubmenus periodo={periodo} staffId={staffId} lockedStaffId={lockedStaffId} gestao={gestao} />
             <SecaoAtendimento periodo={periodo} lockedStaffId={lockedStaffId} resumo={vCalorAtend} />
 
+            {remuneracao && (
+              <SecaoVG id="remuneracao" titulo={remuneracao} sub="Fixo, comissão e bônus do mês, pela regra de remuneração de cada um.">
+                <CRMCommissionCard staffId={staffId} staffRole={staffRole ?? null} isMaster={!!isMaster} />
+              </SecaoVG>
+            )}
             {area === "visao" && vAtencao}
             {usaDados && vRodape}
             <ExportarJunto open={exportOpen} onOpenChange={setExportOpen} base={blocosExport} extra={S && !S.carregando ? S.blocosExport : null} nomeArquivo={`visao-geral-${periodo.key}`} />
