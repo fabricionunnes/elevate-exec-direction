@@ -6,18 +6,24 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ExternalLink, Eye, EyeOff, Loader2, RefreshCw, Scale, Search, ShieldAlert, ShieldOff } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Loader2, MessageSquare, Pencil, RefreshCw, Scale, Search, Send, ShieldAlert, ShieldOff } from "lucide-react";
 
 // Negativações (Serasa) da conta Asaas, lidas na hora pela função asaas-negativacoes (23/12/2026).
 // 30/12/2026, Fabrício: a tela mostra só quem está negativado de fato ou já em atraso (com ou sem negativação
 // ligada), e a parcela em atraso tem o botão de negativar aqui mesmo. Negativação ligada em parcela que ainda
 // não venceu fica fora da visão padrão (filtro "Ligada, ainda não venceu").
 // Botão Ignorar: a linha some de todas as visões e só aparece no filtro "Ignorados".
+// 31/12/2026, Fabrício: dois avisos ao cliente. "Vai ser negativado" é a regra da véspera na régua; "foi
+// negativado" sai sozinho no dia em que a negativação passa a valer no Serasa e diz o CPF ou CNPJ. Os dois
+// textos aparecem e são editados aqui; cada linha mostra o aviso que já saiu e tem o botão de avisar à mão.
 
 interface Negativacao {
   id: string;
@@ -36,7 +42,30 @@ interface Negativacao {
   parcela_id: string | null;
   chave_ignorar?: string;
   ignorado?: boolean;
+  aviso?: { situacao: string; motivo: string | null; em_negativacao_em: string | null; passa_a_valer_em: string | null; enviado_em: string | null } | null;
+  aviso_vespera_em?: string | null;
 }
+
+interface Mensagens {
+  vespera: { ativo: boolean; texto: string; dias: number; hora: number; numero: string | null } | null;
+  efetivada: { ativo: boolean; texto: string; numero: string | null; desde: string | null; prazo_padrao: number };
+}
+
+interface Previa {
+  linha: Linha;
+  ok: boolean;
+  status: string;
+  motivo: string | null;
+  mensagem?: string;
+  telefone?: string;
+  instancia?: string;
+  passa_a_valer_em?: string | null;
+}
+
+const VARIAVEIS: Record<"vespera" | "efetivada", string[]> = {
+  vespera: ["{{nome_cliente}}", "{{descricao}}", "{{valor}}", "{{vencimento}}", "{{multa}}", "{{juros}}", "{{total_atualizado}}", "{{link_pagamento}}"],
+  efetivada: ["{{nome_cliente}}", "{{tipo_documento}}", "{{documento}}", "{{descricao}}", "{{valor}}", "{{vencimento}}", "{{link_pagamento}}"],
+};
 
 interface Atrasada {
   parcela_id: string;
@@ -76,6 +105,12 @@ interface Linha {
   diasAtraso: number;
   chaveIgnorar: string | null;
   ignorado: boolean;
+  negId: string | null;
+  avisoSit: string | null;
+  avisoMotivo: string | null;
+  passaAValer: string | null;
+  avisoEm: string | null;
+  vesperaEm: string | null;
 }
 
 const COR: Record<string, string> = {
@@ -107,6 +142,12 @@ const dataBr = (d: string | null | undefined) => {
   const [a, m, dia] = d.slice(0, 10).split("-");
   return dia && m && a ? `${dia}/${m}/${a}` : d;
 };
+const dataHora = (d: string | null | undefined) =>
+  d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", " às") : "";
+const foneBr = (f: string | null | undefined) => {
+  const n = String(f || "").replace(/\D/g, "").replace(/^55/, "");
+  return n.length >= 10 ? `(${n.slice(0, 2)}) ${n.slice(2, n.length - 4)}-${n.slice(-4)}` : String(f || "");
+};
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de.slice(0, 10))) / 86400000);
@@ -122,6 +163,69 @@ export function NegativacoesPanel() {
   const [filtro, setFiltro] = useState("padrao");
   const [confirmar, setConfirmar] = useState<{ linha: Linha; acao: "ligar" | "desligar" } | null>(null);
   const [agindo, setAgindo] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Mensagens | null>(null);
+  const [editando, setEditando] = useState<{ tipo: "vespera" | "efetivada"; texto: string } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [previa, setPrevia] = useState<Previa | null>(null);
+
+  const carregarMsgs = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", { body: { action: "mensagens" } });
+      if (error) throw error;
+      if (data?.ok) setMsgs({ vespera: data.vespera || null, efetivada: data.efetivada });
+    } catch { /* o bloco dos avisos só não aparece */ }
+  }, []);
+  useEffect(() => { carregarMsgs(); }, [carregarMsgs]);
+
+  const salvarMsg = async (tipo: "vespera" | "efetivada", mud: { ativo?: boolean; texto?: string }) => {
+    setSalvando(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", { body: { action: "salvar_mensagens", [tipo]: mud } });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || "Não gravou");
+      await carregarMsgs();
+      toast.success(mud.texto !== undefined ? "Texto do aviso salvo" : mud.ativo ? "Aviso ligado" : "Aviso desligado");
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : "Não consegui gravar");
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  // Aviso de negativado à mão: primeiro mostra para quem vai e o texto; só envia depois do sim.
+  const abrirPrevia = async (l: Linha) => {
+    if (!l.negId) return;
+    setAgindo(l.chave);
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", { body: { action: "avisar_negativado", id: l.negId, dry_run: true } });
+      if (error) throw error;
+      if (!data?.mensagem && !data?.ok) { toast.error(data?.motivo || data?.error || "Não dá para avisar essa negativação"); return; }
+      setPrevia({ linha: l, ok: !!data.ok, status: data.status, motivo: data.motivo || null, mensagem: data.mensagem, telefone: data.telefone, instancia: data.instancia, passa_a_valer_em: data.passa_a_valer_em || null });
+    } catch (e) {
+      toast.error("Não consegui montar o aviso" + (e instanceof Error && e.message ? `: ${e.message}` : ""));
+    } finally {
+      setAgindo(null);
+    }
+  };
+  const enviarAviso = async () => {
+    if (!previa?.linha.negId) return;
+    const l = previa.linha;
+    setPrevia(null);
+    setAgindo(l.chave);
+    try {
+      const { data, error } = await supabase.functions.invoke("asaas-negativacoes", { body: { action: "avisar_negativado", id: l.negId } });
+      if (error) throw error;
+      if (data?.ok) toast.success(`Aviso enviado para ${l.nome}`);
+      else toast.error(data?.motivo || data?.error || "O aviso não saiu");
+      await carregar();
+    } catch (e) {
+      toast.error("O aviso não saiu" + (e instanceof Error && e.message ? `: ${e.message}` : ""));
+    } finally {
+      setAgindo(null);
+    }
+  };
 
   const carregar = useCallback(async (avisar = false) => {
     setLoading(true);
@@ -175,6 +279,12 @@ export function NegativacoesPanel() {
         diasAtraso: vencida && venc ? diasEntre(venc, hoje) : 0,
         chaveIgnorar: i.chave_ignorar || null,
         ignorado: !!i.ignorado,
+        negId: i.id,
+        avisoSit: i.aviso?.situacao || null,
+        avisoMotivo: i.aviso?.motivo || null,
+        passaAValer: i.aviso?.passa_a_valer_em || null,
+        avisoEm: i.aviso?.enviado_em || null,
+        vesperaEm: i.aviso_vespera_em || null,
       };
     });
     const doNexus: Linha[] = atrasadas.map((a) => ({
@@ -199,6 +309,12 @@ export function NegativacoesPanel() {
       diasAtraso: a.dias_atraso,
       chaveIgnorar: a.chave_ignorar || null,
       ignorado: !!a.ignorado,
+      negId: null,
+      avisoSit: null,
+      avisoMotivo: null,
+      passaAValer: null,
+      avisoEm: null,
+      vesperaEm: null,
     }));
     return [...doAsaas, ...doNexus];
   }, [itens, atrasadas]);
@@ -277,6 +393,54 @@ export function NegativacoesPanel() {
     return null;
   };
 
+  // O que já saiu (ou vai sair) de aviso para o cliente daquela linha.
+  const avisos = (l: Linha): { texto: string; alerta?: boolean }[] => {
+    const out: { texto: string; alerta?: boolean }[] = [];
+    if (l.vesperaEm) out.push({ texto: `Aviso de véspera enviado em ${dataHora(l.vesperaEm)}` });
+    if (l.situacao !== "PROCESSED") return out;
+    if (l.avisoSit === "enviado") out.push({ texto: `Aviso de negativado enviado em ${dataHora(l.avisoEm)}` });
+    else if (l.avisoSit === "aguardando" && l.passaAValer) out.push({ texto: `Passa a valer no Serasa em ${dataBr(l.passaAValer)} (previsão). O aviso de negativado sai nesse dia.` });
+    else if (l.avisoSit === "anterior") out.push({ texto: "Já estava negativada antes do aviso automático. Para avisar, use o botão Avisar." });
+    else if (l.avisoSit && ["falhou", "sem_telefone", "desligado"].includes(l.avisoSit)) out.push({ texto: `Aviso de negativado não saiu: ${l.avisoMotivo || "motivo não registrado"}`, alerta: true });
+    return out;
+  };
+  const podeAvisar = (l: Linha) => l.situacao === "PROCESSED" && !!l.negId && l.avisoSit !== "enviado" && !l.ignorado;
+
+  const cartaoAviso = (tipo: "vespera" | "efetivada") => {
+    const m = tipo === "vespera" ? msgs?.vespera : msgs?.efetivada;
+    if (!m) return null;
+    const quando = tipo === "vespera"
+      ? `Sai sozinho às ${msgs?.vespera?.hora}h no ${msgs?.vespera?.dias}º dia de atraso, um dia antes de o Asaas enviar ao Serasa. Só vai para parcela com a negativação ligada.`
+      : `Sai sozinho no dia em que a negativação passa a valer no Serasa e diz o CPF ou CNPJ negativado. O Asaas não informa esse dia: pela regra dele é o ${msgs?.efetivada.prazo_padrao}º dia depois de entrar em "Em negativação" (mais tempo em AM, MT, PR, PE e PI). Se a parcela for paga antes, o aviso não sai.`;
+    return (
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 font-medium">
+                <MessageSquare className="h-4 w-4 shrink-0 text-primary" />
+                {tipo === "vespera" ? "1. Vai ser negativado" : "2. Foi negativado"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{quando}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-xs text-muted-foreground">{m.ativo ? "Ligado" : "Desligado"}</span>
+              <Switch checked={m.ativo} disabled={salvando} onCheckedChange={(v) => salvarMsg(tipo, { ativo: v })} aria-label={tipo === "vespera" ? "Ligar o aviso de que vai ser negativado" : "Ligar o aviso de que foi negativado"} />
+            </div>
+          </div>
+          <div className="max-h-44 overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-xs">{m.texto}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{m.numero ? `Vai pelo WhatsApp ${m.numero}` : "Sem número de WhatsApp definido"}</p>
+            <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditando({ tipo, texto: m.texto })}>
+              <Pencil className="h-3.5 w-3.5" />
+              Editar texto
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -313,6 +477,16 @@ export function NegativacoesPanel() {
           <p className="text-sm text-muted-foreground">{brl(soma(semNeg))}</p>
         </CardContent></Card>
       </div>
+
+      {msgs && (
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Avisos ao cliente pelo WhatsApp</p>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {cartaoAviso("vespera")}
+            {cartaoAviso("efetivada")}
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[240px] flex-1">
@@ -377,6 +551,9 @@ export function NegativacoesPanel() {
                       <TableCell>
                         {selo(l)}
                         {detalhe(l) && <p className="mt-1 max-w-[260px] text-xs text-muted-foreground">{detalhe(l)}</p>}
+                        {avisos(l).map((a) => (
+                          <p key={a.texto} className={`mt-1 max-w-[260px] text-xs ${a.alerta ? "font-medium text-destructive" : "text-muted-foreground"}`}>{a.texto}</p>
+                        ))}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
@@ -390,6 +567,13 @@ export function NegativacoesPanel() {
                             <Button size="sm" variant="outline" className="gap-1" disabled={agindo === l.chave} onClick={() => setConfirmar({ linha: l, acao: "desligar" })}>
                               {agindo === l.chave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldOff className="h-3.5 w-3.5" />}
                               Desligar
+                            </Button>
+                          )}
+                          {podeAvisar(l) && (
+                            <Button size="sm" variant="outline" className="gap-1" disabled={agindo === l.chave} onClick={() => abrirPrevia(l)}
+                              title="Mandar ao cliente o aviso de que foi negativado. Antes de enviar, mostra o texto e o telefone.">
+                              {agindo === l.chave ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                              Avisar
                             </Button>
                           )}
                           {l.chaveIgnorar && (
@@ -441,6 +625,61 @@ export function NegativacoesPanel() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={!!previa} onOpenChange={(aberto) => { if (!aberto) setPrevia(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Avisar {previa?.linha.nome} que foi negativado?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                {previa?.telefone
+                  ? <p>Vai pelo WhatsApp {previa.instancia || "do Financeiro"} para {foneBr(previa.telefone)}.</p>
+                  : <p className="font-medium text-destructive">{previa?.motivo || "Sem telefone para enviar."}</p>}
+                {previa?.passa_a_valer_em && previa.passa_a_valer_em > hojeIso() && (
+                  <p className="font-medium text-amber-500">
+                    Pela regra do Serasa, essa negativação só passa a valer em {dataBr(previa.passa_a_valer_em)}. O aviso automático sai nesse dia.
+                  </p>
+                )}
+                {previa?.mensagem && (
+                  <div className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-xs text-foreground">{previa.mensagem}</div>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            {previa?.telefone && previa.ok && <AlertDialogAction onClick={enviarAviso}>Enviar aviso</AlertDialogAction>}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={!!editando} onOpenChange={(aberto) => { if (!aberto) setEditando(null); }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editando?.tipo === "vespera" ? "Texto do aviso: vai ser negativado" : "Texto do aviso: foi negativado"}</DialogTitle>
+            <DialogDescription>
+              O que está entre chaves é trocado pelo dado do cliente na hora do envio.
+              {editando?.tipo === "efetivada" ? " {{documento}} é o CPF ou CNPJ negativado e precisa ficar no texto." : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea rows={13} value={editando?.texto || ""} onChange={(e) => setEditando((p) => (p ? { ...p, texto: e.target.value } : p))} className="text-sm" />
+          <div className="flex flex-wrap gap-1.5">
+            {editando && VARIAVEIS[editando.tipo].map((v) => (
+              <button key={v} type="button" className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
+                title="Colocar no fim do texto" onClick={() => setEditando((p) => (p ? { ...p, texto: `${p.texto}${p.texto.endsWith(" ") || p.texto.endsWith("\n") || !p.texto ? "" : " "}${v}` } : p))}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditando(null)}>Voltar</Button>
+            <Button disabled={salvando || !editando} onClick={async () => { if (editando && await salvarMsg(editando.tipo, { texto: editando.texto })) setEditando(null); }}>
+              {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Salvar texto
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
