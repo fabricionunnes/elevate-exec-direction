@@ -171,7 +171,12 @@ export function MenuCelular({ apps, acoes, atalhos, empresas, aoAbrirPerfil, aoS
                         type="button"
                         className={`${linha} font-semibold`}
                         aria-expanded={expandido}
-                        onClick={() => setGrupoAberto(expandido ? null : g.nome)}
+                        onClick={(e) => {
+                          setGrupoAberto(expandido ? null : g.nome);
+                          // ao abrir, sobe o grupo para o topo da lista: os itens aparecem sem precisar rolar
+                          const alvo = e.currentTarget;
+                          if (!expandido) setTimeout(() => alvo.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+                        }}
                       >
                         <Icone className={`h-[18px] w-[18px] shrink-0 ${expandido ? "text-primary" : "text-muted-foreground"}`} />
                         <span className="min-w-0 flex-1">{g.nome}</span>
