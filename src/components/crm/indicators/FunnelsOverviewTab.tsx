@@ -1,3 +1,4 @@
+import { Paginacao, usePaginacao } from "./paginacao";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -165,6 +166,8 @@ export const FunnelsOverviewTab = ({ embutido }: { embutido?: boolean } = {}) =>
   const [quality, setQuality] = useState<{ categoria: string; total: number }[]>([]);
   const [pipeFilter, setPipeFilter] = useState<string[]>([]);
   const [drill, setDrill] = useState<{ categoria: string; rows: any[]; loading: boolean } | null>(null);
+  const drillRows = useMemo(() => drill?.rows || [], [drill]);
+  const pagDrill = usePaginacao<any>(drillRows);
 
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const applyQuick = (days: number) => {
@@ -396,9 +399,10 @@ export const FunnelsOverviewTab = ({ embutido }: { embutido?: boolean } = {}) =>
           ) : drill?.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground py-8 text-center">Nenhum lead nesta categoria.</p>
           ) : (
+            <>
             <ScrollArea className="max-h-[60vh]">
               <div className="space-y-1.5 pr-3">
-                {drill?.rows.map((l: any) => (
+                {pagDrill.visiveis.map((l: any) => (
                   <button
                     key={l.id}
                     type="button"
@@ -425,6 +429,8 @@ export const FunnelsOverviewTab = ({ embutido }: { embutido?: boolean } = {}) =>
                 ))}
               </div>
             </ScrollArea>
+            <Paginacao p={pagDrill} />
+            </>
           )}
         </DialogContent>
       </Dialog>
