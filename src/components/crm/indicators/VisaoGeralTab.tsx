@@ -722,7 +722,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {usaDados && <div className="w-[180px]"><SearchableSelect value={funilSel} onChange={setFunilSel} options={[{ value: "all", label: "Todos os funis" }, ...funis.map((f) => ({ value: f.id, label: f.name }))]} /></div>}
           {usaDados && <div className="w-[180px]"><SearchableSelect value={origem} onChange={setOrigem} options={[{ value: "all", label: "Todas as origens" }, ...origens.map((o) => ({ value: o.id, label: o.name }))]} /></div>}
-          {usaDados && <div className="w-[200px]"><SearchableSelect value={campanha} onChange={setCampanha} options={campanhasOpcoes} /></div>}
+          {usaDados && <div className="w-[260px] max-w-full"><SearchableSelect value={campanha} onChange={setCampanha} options={campanhasOpcoes} /></div>}
           {usaDados && <div className="w-[170px]"><SearchableSelect value={produto} onChange={setProduto} options={[{ value: "all", label: "Todos os produtos" }, ...produtos.map((p) => ({ value: p.name, label: p.name }))]} /></div>}
           {usaDados && !lockedStaffId && escopo?.mostrando !== "proprio" && <div className="w-[180px]"><SearchableSelect value={equipe} onChange={setEquipe} options={[{ value: "all", label: escopo?.mostrando === "equipe" ? "Toda a minha equipe" : "Toda a equipe" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]} /></div>}
           {usaPeriodo && <PeriodoFiltro value={periodo} onChange={setPeriodo} />}
