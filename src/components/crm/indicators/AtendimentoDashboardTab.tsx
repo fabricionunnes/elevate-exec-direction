@@ -17,6 +17,82 @@ import {
   C, SERIES, tipStyle, n, pct, diaCurto, DOW, dataHora,
   Kpi, Grafico, ExportarDialog, PeriodoFiltro, intervalo, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type Periodo,
 } from "./dashboardShared";
+import { Campos, CK, Linhas, Nota, useDetalhe } from "./cockpit";
+
+// ------------------------------------------------------------------ lista por trás de cada cartão
+type TipoListaAtend = "iniciadas" | "recebidas" | "finalizadas" | "abertas" | "aguardando" | "sem_resposta" | "resposta" | "humana" | "fora_5min" | "fora_expediente";
+interface FiltroAtend { from: string; to: string; atendente: string | null; setor: string | null }
+const situacaoConversa = (c: any) => (c.status === "closed" ? "finalizada" : c.aguardando ? "aguardando resposta" : "em aberto");
+
+function ConversaPeriodoPainel({ c }: { c: any }) {
+  const d = useDetalhe();
+  const botao = "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold";
+  return (
+    <>
+      <Campos itens={[
+        ["Canal", c.canal || (c.plataforma === "instagram" ? "Instagram" : "WhatsApp")], ["Atendente", c.atendente || "sem atendente"], ["Setor", c.setor],
+        ["Situação", situacaoConversa(c)], ["Aberta em", c.created_at ? dataHora(c.created_at) : null], ["Última mensagem", c.last_message_at ? dataHora(c.last_message_at) : null],
+        ["1ª resposta (tempo útil)", !c.recebeu ? "cliente não escreveu" : c.inicio_util_s != null ? duracao(c.inicio_util_s) : "sem resposta"],
+        ["1ª resposta (corrido)", c.inicio_s != null ? duracao(c.inicio_s) : null],
+        ["1ª resposta humana (tempo útil)", c.resposta_util_s != null ? duracao(c.resposta_util_s) : null],
+        ["Chegou fora do expediente", c.fora_expediente ? "sim" : null],
+      ]} />
+      <div className="flex flex-wrap gap-2">
+        <Link to={c.plataforma === "instagram" ? "/crm/inbox" : `/crm/inbox?conversation=${c.id}`} onClick={() => d.fecharTudo()} className={`${botao} text-white`} style={{ background: "linear-gradient(90deg,#E91D2D,#FF8A3D)" }}>Abrir no Atendimento</Link>
+        {c.lead_id && <Link to={`/crm/leads/${c.lead_id}`} onClick={() => d.fecharTudo()} className={botao} style={{ border: "1px solid rgba(255,255,255,.16)", color: CK.tinta }}>Abrir o lead</Link>}
+      </div>
+    </>
+  );
+}
+
+/** Conversas que formam o número do cartão, com as mesmas regras do painel (período, atendente, setor e papel). */
+function ConversasListaPainel({ tipo, filtro }: { tipo: TipoListaAtend; filtro: FiltroAtend }) {
+  const d = useDetalhe();
+  const [dados, setDados] = useState<any>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (supabase as any).rpc("crm_atendimento_lista", { p_from: filtro.from, p_to: filtro.to, p_atendente: filtro.atendente, p_setor: filtro.setor, p_tipo: tipo, p_limit: 300 })
+      .then(({ data, error }: any) => { if (!vivo) return; if (error) setErro(error.message); else setDados(data || { lista: [], total: 0 }); });
+    return () => { vivo = false; };
+  }, [tipo, filtro.from, filtro.to, filtro.atendente, filtro.setor]);
+  if (erro) return <Nota>Não deu para carregar a lista: {erro}</Nota>;
+  if (!dados) return <p className="text-sm py-6 text-center" style={{ color: CK.suave }}><Loader2 className="h-4 w-4 animate-spin inline mr-2" />Carregando as conversas...</p>;
+  const lista: any[] = dados.lista || [];
+  const valor = (c: any) => (
+    tipo === "resposta" || tipo === "fora_5min" ? (c.inicio_util_s != null ? duracao(c.inicio_util_s) : "sem resposta")
+      : tipo === "humana" ? duracao(c.resposta_util_s)
+      : situacaoConversa(c)
+  );
+  return (
+    <>
+      {tipo === "fora_5min" && <Nota>Conversas em que o cliente escreveu e a 1ª resposta passou de 5 minutos de tempo útil, ou não veio. As sem resposta aparecem primeiro.</Nota>}
+      {(tipo === "resposta" || tipo === "humana") && <Nota>Da resposta mais demorada para a mais rápida, em tempo útil.</Nota>}
+      <Linhas vazio="Nenhuma conversa aqui com esses filtros." itens={lista.map((c) => ({
+        chave: `${c.plataforma}-${c.id}`,
+        titulo: c.contato || "Contato",
+        sub: [c.canal || c.plataforma, c.atendente || "sem atendente", `aberta em ${dataHora(c.created_at)}`].filter(Boolean).join(" · "),
+        valor: valor(c),
+        onClick: () => d.abrir({ titulo: c.contato || "Contato", sub: "Conversa", conteudo: <ConversaPeriodoPainel c={c} /> }),
+      }))} />
+      {n(dados.total) > lista.length && <Nota>Mostrando {lista.length} de {n(dados.total).toLocaleString("pt-BR")}.</Nota>}
+    </>
+  );
+}
+
+/** Atendentes com conversa no período; cada um abre as conversas dele. */
+function AtendentesPainel({ atendentes, filtro }: { atendentes: any[]; filtro: FiltroAtend }) {
+  const d = useDetalhe();
+  return (
+    <Linhas vazio="Nenhum atendente com conversa no período." itens={atendentes.map((a) => ({
+      chave: String(a.id),
+      titulo: a.nome,
+      sub: `${n(a.abertas).toLocaleString("pt-BR")} em aberto · ${n(a.aguardando).toLocaleString("pt-BR")} aguardando resposta · ${n(a.sem_resposta).toLocaleString("pt-BR")} sem nenhuma resposta`,
+      valor: `${n(a.total).toLocaleString("pt-BR")} conversas`,
+      onClick: () => d.abrir({ titulo: a.nome, sub: "Conversas iniciadas no período", conteudo: <ConversasListaPainel tipo="iniciadas" filtro={{ ...filtro, atendente: a.id }} /> }),
+    }))} />
+  );
+}
 
 interface Props {
   /** Fora da gestão, o painel fica travado no próprio atendente. */
@@ -61,6 +137,10 @@ export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExtern
   useEffect(() => { carregar(); }, [carregar]);
 
   const k = dados?.kpis || {};
+  const filtroLista: FiltroAtend = useMemo(() => {
+    const { from, to } = intervalo(periodo.key === "custom" && (!periodo.from || !periodo.to) ? { key: "30" } : periodo);
+    return { from: from.toISOString(), to: to.toISOString(), atendente: atendente === "all" ? null : atendente, setor: setor === "all" ? null : setor };
+  }, [periodo, atendente, setor]);
   const { texto } = intervalo(periodo);
   const lista: any[] = useMemo(() => (dados?.lista || []).filter((c: any) =>
     (filtroPlataforma === "all" || c.plataforma === filtroPlataforma) &&
@@ -125,24 +205,24 @@ export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExtern
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
-            <Kpi label="Conversas iniciadas" valor={n(k.iniciadas).toLocaleString("pt-BR")} sub="inclui disparos" cor={C.azul} destaque />
-            <Kpi label="Cliente escreveu" valor={n(k.recebidas).toLocaleString("pt-BR")} sub={`${pct(n(k.recebidas), n(k.iniciadas))} das iniciadas`} cor={C.azul} />
-            <Kpi label="Finalizadas" valor={n(k.finalizadas).toLocaleString("pt-BR")} sub={pct(n(k.finalizadas), n(k.iniciadas))} cor={C.verde} />
-            <Kpi label="Em aberto" valor={n(k.abertas).toLocaleString("pt-BR")} cor={C.violeta} />
-            <Kpi label="Aguardando resposta" valor={n(k.aguardando).toLocaleString("pt-BR")} sub="cliente falou por último" cor={C.amarelo} destaque />
-            <Kpi label="Sem nenhuma resposta" valor={n(k.sem_resposta).toLocaleString("pt-BR")} sub="cliente escreveu, ninguém respondeu" cor={C.vermelho} />
+            <Kpi painel={<ConversasListaPainel tipo="iniciadas" filtro={filtroLista} />} label="Conversas iniciadas" valor={n(k.iniciadas).toLocaleString("pt-BR")} sub="inclui disparos" cor={C.azul} destaque />
+            <Kpi painel={<ConversasListaPainel tipo="recebidas" filtro={filtroLista} />} label="Cliente escreveu" valor={n(k.recebidas).toLocaleString("pt-BR")} sub={`${pct(n(k.recebidas), n(k.iniciadas))} das iniciadas`} cor={C.azul} />
+            <Kpi painel={<ConversasListaPainel tipo="finalizadas" filtro={filtroLista} />} label="Finalizadas" valor={n(k.finalizadas).toLocaleString("pt-BR")} sub={pct(n(k.finalizadas), n(k.iniciadas))} cor={C.verde} />
+            <Kpi painel={<ConversasListaPainel tipo="abertas" filtro={filtroLista} />} label="Em aberto" valor={n(k.abertas).toLocaleString("pt-BR")} cor={C.violeta} />
+            <Kpi painel={<ConversasListaPainel tipo="aguardando" filtro={filtroLista} />} label="Aguardando resposta" valor={n(k.aguardando).toLocaleString("pt-BR")} sub="cliente falou por último" cor={C.amarelo} destaque />
+            <Kpi painel={<ConversasListaPainel tipo="sem_resposta" filtro={filtroLista} />} label="Sem nenhuma resposta" valor={n(k.sem_resposta).toLocaleString("pt-BR")} sub="cliente escreveu, ninguém respondeu" cor={C.vermelho} />
           </div>
           {/* Tempo de resposta nos 2 lados: útil (dentro do expediente) como principal, corrido embaixo */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
-            <Kpi label="1ª resposta (tempo útil)" valor={duracao(k.inicio_util_medio_s)} sub={`mediana ${duracao(k.inicio_util_mediana_s)}. Corrido: ${duracao(k.inicio_medio_s)} (mediana ${duracao(k.inicio_mediana_s)})`} cor={C.azul} destaque
+            <Kpi painel={<ConversasListaPainel tipo="resposta" filtro={filtroLista} />} label="1ª resposta (tempo útil)" valor={duracao(k.inicio_util_medio_s)} sub={`mediana ${duracao(k.inicio_util_mediana_s)}. Corrido: ${duracao(k.inicio_medio_s)} (mediana ${duracao(k.inicio_mediana_s)})`} cor={C.azul} destaque
               dica={`Pessoa ou IA. ${DICA_TEMPO_UTIL}`} />
-            <Kpi label="1ª resposta humana (tempo útil)" valor={duracao(k.resposta_util_media_s)} sub={`mediana ${duracao(k.resposta_util_mediana_s)}. Corrido: ${duracao(k.resposta_media_s)} (mediana ${duracao(k.resposta_mediana_s)})`} cor={C.verde}
+            <Kpi painel={<ConversasListaPainel tipo="humana" filtro={filtroLista} />} label="1ª resposta humana (tempo útil)" valor={duracao(k.resposta_util_media_s)} sub={`mediana ${duracao(k.resposta_util_mediana_s)}. Corrido: ${duracao(k.resposta_media_s)} (mediana ${duracao(k.resposta_mediana_s)})`} cor={C.verde}
               dica={`Só mensagens de atendente. ${DICA_TEMPO_UTIL}`} />
-            <Kpi label="Respondidas em até 5 min (útil)" valor={pct(n(k.respondidas_5min_util), n(k.recebidas))} sub={`${n(k.respondidas_5min_util).toLocaleString("pt-BR")} de ${n(k.recebidas).toLocaleString("pt-BR")}. Corrido: ${pct(n(k.respondidas_5min), n(k.recebidas))}`} cor={C.verde}
+            <Kpi painel={<ConversasListaPainel tipo="fora_5min" filtro={filtroLista} />} label="Respondidas em até 5 min (útil)" valor={pct(n(k.respondidas_5min_util), n(k.recebidas))} sub={`${n(k.respondidas_5min_util).toLocaleString("pt-BR")} de ${n(k.recebidas).toLocaleString("pt-BR")}. Corrido: ${pct(n(k.respondidas_5min), n(k.recebidas))}`} cor={C.verde}
               dica={`SLA de 5 minutos sobre as conversas em que o cliente escreveu. ${DICA_TEMPO_UTIL}`} />
-            <Kpi label="Fora do expediente" valor={n(k.fora_expediente).toLocaleString("pt-BR")} sub={`${pct(n(k.fora_expediente), n(k.recebidas))} das conversas. Espera corrida média ${duracao(k.fora_expediente_espera_media_s)}`} cor={C.laranja}
+            <Kpi painel={<ConversasListaPainel tipo="fora_expediente" filtro={filtroLista} />} label="Fora do expediente" valor={n(k.fora_expediente).toLocaleString("pt-BR")} sub={`${pct(n(k.fora_expediente), n(k.recebidas))} das conversas. Espera corrida média ${duracao(k.fora_expediente_espera_media_s)}`} cor={C.laranja}
               dica={`Conversas em que a 1ª mensagem do cliente chegou fora do horário de trabalho. A espera corrida delas é o custo de não ter atendimento à noite e no fim de semana (dentro do expediente a espera média é ${duracao(k.dentro_expediente_espera_media_s)}). ${n(k.fora_expediente_sem_resposta)} ainda sem resposta.`} />
-            <Kpi label="Atendentes ativos" valor={String(porAtendente.filter((a: any) => a.id).length)} cor={C.violeta} />
+            <Kpi painel={<AtendentesPainel atendentes={porAtendente.filter((a: any) => a.id)} filtro={filtroLista} />} label="Atendentes ativos" valor={String(porAtendente.filter((a: any) => a.id).length)} cor={C.violeta} />
           </div>
 
           <div className="grid gap-3 lg:grid-cols-3">
