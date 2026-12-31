@@ -15,6 +15,13 @@ on:
         required: false
         type: string
 
+# Um deploy por vez: as migrations começam revogando o execute de todas as funções e vão devolvendo
+# arquivo por arquivo. Dois deploys em paralelo (ex.: main + branch realinhada no mesmo commit) já fizeram
+# um falhar no meio e deixar o painel sem permissão (29/12). Na fila, nenhum é cancelado no meio.
+concurrency:
+  group: yasfood-deploy
+  cancel-in-progress: false
+
 env:
   SUPABASE_PROJECT_REF: xrncvhzxjmddqluxoosu
   ADMIN_EMAIL: yasmimaguiarsc@gmail.com
