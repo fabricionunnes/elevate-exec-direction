@@ -496,12 +496,12 @@ export function HeroReceita({ recebido, meta, faturamento, recebidoDasVendas, em
             </p>
           </div>
           {(extras || []).length > 0 && (
-            <div className="sm:col-span-3 grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <div className={`sm:col-span-3 grid grid-cols-2 gap-2 ${(extras || []).length > 2 ? "lg:grid-cols-4" : ""}`}>
               {(extras || []).map((x) => (
                 <div key={x.rotulo} className="vg-bloco px-3 py-2.5 min-w-0" {...clk(x.onClick)}>
-                  <p className="vg-rotulo truncate">{x.rotulo}</p>
+                  <p className="vg-rotulo">{x.rotulo}</p>
                   <p className="text-base font-semibold tabular-nums mt-0.5 truncate" style={{ color: x.cor || CK.tinta }}>{x.valor}</p>
-                  {x.sub && <p className="text-[11px] truncate" style={{ color: CK.suave }} title={x.sub}>{x.sub}</p>}
+                  {x.sub && <p className="text-[11px] leading-snug" style={{ color: CK.suave }}>{x.sub}</p>}
                 </div>
               ))}
             </div>
