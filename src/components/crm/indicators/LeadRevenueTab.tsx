@@ -55,7 +55,7 @@ const PERIODOS = [
   { r: "30 dias", d: 30 }, { r: "90 dias", d: 90 }, { r: "6 meses", d: 180 }, { r: "12 meses", d: 365 },
 ];
 
-export function LeadRevenueTab() {
+export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
   const [dias, setDias] = useState(90);
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
@@ -133,7 +133,7 @@ export function LeadRevenueTab() {
   const periodoLivre = !!(de || ate);
 
   return (
-    <div className="p-4 space-y-4">
+    <div className={embutido ? "space-y-4" : "p-4 space-y-4"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex rounded-lg border border-border overflow-hidden h-9">
           <button
