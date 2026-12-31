@@ -25,6 +25,7 @@ import { FINANCIAL_PERMISSION_KEYS } from "@/types/staffPermissions";
 import { motion, AnimatePresence } from "framer-motion";
 import * as XLSX from "xlsx";
 import { CompanyImportDialog } from "@/components/financial/CompanyImportDialog";
+import { Paginacao } from "@/components/crm/indicators/paginacao";
 
 interface Invoice {
   id: string;
@@ -120,7 +121,7 @@ export default function FinancialOverdueTab({
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [showCompanyImport, setShowCompanyImport] = useState(false);
-  const ITEMS_PER_PAGE = 10;
+  const [ITEMS_PER_PAGE, setItemsPerPage] = useState(10);
 
   const toggleSort = (column: string) => {
     if (sortColumn === column) {
@@ -824,38 +825,15 @@ export default function FinancialOverdueTab({
       </motion.div>
 
       {/* Pagination */}
-      {totalPages > 1 && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="flex flex-col sm:flex-row items-center justify-between gap-2"
-        >
-          <p className="text-sm text-muted-foreground">
-            Mostrando {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, sortedInvoices.length)} de {sortedInvoices.length}
-          </p>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>Anterior</Button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-              .reduce<(number | string)[]>((acc, p, idx, arr) => {
-                if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("...");
-                acc.push(p);
-                return acc;
-              }, [])
-              .map((p, i) =>
-                typeof p === "string" ? (
-                  <span key={`e${i}`} className="px-2 text-muted-foreground">…</span>
-                ) : (
-                  <Button key={p} variant={p === currentPage ? "default" : "outline"} size="sm" className="h-8 w-8 p-0" onClick={() => setCurrentPage(p as number)}>
-                    {p}
-                  </Button>
-                )
-              )}
-            <Button variant="outline" size="sm" disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>Próxima</Button>
-          </div>
-        </motion.div>
-      )}
+      <Paginacao p={{
+        visiveis: paginated,
+        total: sortedInvoices.length,
+        paginas: Math.max(1, totalPages),
+        pagina: Math.min(currentPage - 1, Math.max(1, totalPages) - 1),
+        porPagina: ITEMS_PER_PAGE,
+        setPagina: (p) => setCurrentPage(p + 1),
+        setPorPagina: (n) => { setItemsPerPage(n); setCurrentPage(1); },
+      }} />
     </div>
   );
 }
