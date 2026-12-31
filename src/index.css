@@ -935,8 +935,14 @@
 
 /* Mobile input styles */
 @media (max-width: 640px) {
-  input, textarea, select, button {
+  input, textarea, select {
     font-size: 16px !important; /* Prevents iOS zoom on focus */
+  }
+  /* Botão não dá zoom no iPhone: forçar 16px nele estourava abas, filtros e etiquetas no celular
+     ("Tod...", "Emp", "Ag"). Nas telas do Nexus (tema escuro) o botão fica no tamanho do desenho;
+     fora delas (portal do cliente e páginas públicas) segue como sempre foi. 31/12/2026. */
+  html:not(.crm-cockpit) button {
+    font-size: 16px !important;
   }
 }
 
