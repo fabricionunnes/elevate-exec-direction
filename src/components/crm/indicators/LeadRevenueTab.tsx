@@ -79,7 +79,7 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
       const [{ data: p }, { data: o }, { data: st }] = await Promise.all([
         supabase.from("crm_pipelines").select("id, name").order("name"),
         supabase.from("crm_origins").select("id, name").order("name"),
-        supabase.from("crm_stages").select("id, name, pipeline_id").order("position"),
+        supabase.from("crm_stages").select("id, name, pipeline_id").order("sort_order"),
       ]);
       setFunis((p || []).map((x: any) => ({ value: x.id, label: x.name })));
       setOrigens((o || []).map((x: any) => ({ value: x.id, label: x.name })));
