@@ -1,21 +1,27 @@
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+// Curto, médio e longo prazo: faturamento de cada mês contra a média dos 3 meses anteriores (QTR),
+// do ano (YTD) e dos 12 meses anteriores (MAT). Visual no padrão do painel novo do CRM
+// (Fabrício, 31/12/2026: "quero modernizar ele pra não destoar tanto do novo dashboard").
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  ComposedChart,
-  Area,
-  Line,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
-  Tooltip,
-  Legend,
-  CartesianGrid,
-} from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { parseDateLocal } from "@/lib/dateUtils";
-import { TrendingUp, TrendingDown, Minus, Eye } from "lucide-react";
+import { Campos, CK, VendasLista, brl, ckTip, useDetalhe, useVendasFinanceiro } from "@/components/crm/indicators/cockpit";
+
+/** Vendas fechadas no mês clicado, cada uma abrindo com as parcelas. */
+function VendasDoMes({ mes, ponto }: { mes: string; ponto: ChartDataPoint }) {
+  const [ini, fim] = useMemo(() => { const [a, m] = mes.split("-").map(Number); return [new Date(a, m - 1, 1), new Date(a, m, 0)] as const; }, [mes]);
+  const fin = useVendasFinanceiro(ini, fim);
+  return (
+    <>
+      <Campos itens={[["Faturamento do mês", brl(ponto.revenue)], ["Média de 3 meses", brl(ponto.qtr)], ["Média do ano", brl(ponto.ytd)], ["Média de 12 meses", brl(ponto.mat)]]} />
+      {fin.carregando ? <p className="text-sm py-6 text-center" style={{ color: CK.suave }}>Carregando as vendas...</p>
+        : fin.erro ? <p className="text-sm py-6 text-center" style={{ color: CK.rosa }}>Não consegui ler as vendas: {fin.erro}</p>
+        : <VendasLista vendas={fin.vendas} vazio="Nenhuma venda fechada neste mês." />}
+    </>
+  );
+}
 
 interface ChartDataPoint {
   month: string;
@@ -32,6 +38,7 @@ interface TermVisionChartProps {
 }
 
 export const TermVisionChart = ({ className }: TermVisionChartProps) => {
+  const d = useDetalhe();
   const [loading, setLoading] = useState(true);
   const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
   const [kpis, setKpis] = useState({
@@ -87,7 +94,6 @@ export const TermVisionChart = ({ className }: TermVisionChartProps) => {
         }
       }
       
-      console.log("Total sales records fetched:", allSalesData.length);
       
       // Group by month
       const monthlyRevenue: Record<string, number> = {};
@@ -99,7 +105,6 @@ export const TermVisionChart = ({ className }: TermVisionChartProps) => {
         monthlyRevenue[monthKey] = (monthlyRevenue[monthKey] || 0) + value;
       });
       
-      console.log("Monthly revenue aggregated:", monthlyRevenue);
 
       // Build chart data for the last 12 months
       const data: ChartDataPoint[] = [];
@@ -211,204 +216,103 @@ export const TermVisionChart = ({ className }: TermVisionChartProps) => {
     return value.toString();
   };
 
-  const VariationBadge = ({ 
-    value, 
-    label 
-  }: { 
-    value: number; 
-    label: string;
-  }) => {
-    const isPositive = value > 0;
-    const isNeutral = Math.abs(value) < 0.1;
-    const Icon = isNeutral ? Minus : isPositive ? TrendingUp : TrendingDown;
-    const colorClass = isNeutral 
-      ? "text-muted-foreground" 
-      : isPositive 
-        ? "text-green-600" 
-        : "text-red-500";
-    
+  const SERIES = [
+    { chave: "revenue", nome: "Faturamento do mês", cor: CK.laranja },
+    { chave: "qtr", nome: "Média de 3 meses", cor: CK.azul },
+    { chave: "ytd", nome: "Média do ano", cor: CK.violeta },
+    { chave: "mat", nome: "Média de 12 meses", cor: CK.agua },
+  ] as const;
+
+  const Variacao = ({ value, contra }: { value: number; contra: string }) => {
+    const neutro = Math.abs(value) < 0.1;
+    const cor = neutro ? CK.suave : value > 0 ? CK.verde : CK.rosa;
     return (
-      <span className={`text-xs flex items-center gap-0.5 ${colorClass}`}>
-        <Icon className="h-3 w-3" />
-        {Math.abs(value).toFixed(1)}% {label}
-      </span>
+      <p className="text-[11px] mt-1 leading-snug" style={{ color: CK.suave }}>
+        <span className="font-semibold tabular-nums" style={{ color: cor }}>{neutro ? "igual" : `${value > 0 ? "▲" : "▼"} ${Math.abs(value).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</span> {contra}
+      </p>
     );
   };
 
   if (loading) {
     return (
-      <Card className={className}>
-        <CardContent className="flex items-center justify-center h-[400px]">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </CardContent>
-      </Card>
+      <div className={`vg-bloco p-4 ${className || ""}`}>
+        <p className="text-sm py-16 text-center" style={{ color: CK.suave }}>Carregando o histórico de vendas...</p>
+      </div>
     );
   }
 
+  const blocos = [
+    { ...SERIES[0], valor: kpis.currentMonth, extra: <Variacao value={kpis.currentVsQtr} contra="contra a média de 3 meses" /> },
+    { ...SERIES[1], valor: kpis.qtr, extra: <Variacao value={kpis.qtrVsYtd} contra="contra a média do ano" /> },
+    { ...SERIES[2], valor: kpis.ytd, extra: <Variacao value={kpis.ytdVsMat} contra="contra a média de 12 meses" /> },
+    { ...SERIES[3], valor: kpis.mat, extra: <p className="text-[11px] mt-1 leading-snug" style={{ color: CK.suave }}>base de comparação do longo prazo</p> },
+  ];
+  const ultimo = chartData.length - 1;
+  const abrirMes = (st: any) => {
+    const p: ChartDataPoint | undefined = st?.activePayload?.[0]?.payload;
+    if (!p || !d.ativo) return;
+    d.abrir({ titulo: `${p.monthLabel} de ${p.month.slice(0, 4)}`, sub: "Curto, médio e longo prazo", conteudo: <VendasDoMes mes={p.month} ponto={p} /> });
+  };
+
   return (
-    <Card className={className}>
-      <CardHeader className="pb-2">
-        <div className="flex items-center justify-center">
-          <CardTitle className="text-base sm:text-lg font-bold">VISÃO DE CURTO, MÉDIO E LONGO PRAZO</CardTitle>
+    <div className={`vg-bloco p-4 ${className || ""}`}>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold" style={{ color: CK.tinta }}>Curto, médio e longo prazo</p>
+          <p className="text-xs" style={{ color: CK.suave }}>Faturamento de cada mês contra a média dos 3 meses anteriores, do ano e dos 12 meses anteriores. Clique no mês para ver as vendas.</p>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
-          {/* QTR */}
-          <div className="border rounded-lg p-3 bg-card">
-            <p className="text-xs font-medium text-muted-foreground text-center mb-1">QTR</p>
-            <p className="text-lg sm:text-xl font-bold text-center">{formatCurrency(kpis.qtr)}</p>
-            <div className="flex justify-center">
-              <VariationBadge value={kpis.qtrVsYtd} label="from YTD" />
-            </div>
-          </div>
-          
-          {/* YTD */}
-          <div className="border rounded-lg p-3 bg-card">
-            <p className="text-xs font-medium text-muted-foreground text-center mb-1">YTD</p>
-            <p className="text-lg sm:text-xl font-bold text-center">{formatCurrency(kpis.ytd)}</p>
-            <div className="flex justify-center">
-              <VariationBadge value={kpis.ytdVsMat} label="from MAT" />
-            </div>
-          </div>
-          
-          {/* MAT */}
-          <div className="border rounded-lg p-3 bg-card">
-            <p className="text-xs font-medium text-muted-foreground text-center mb-1">MAT</p>
-            <p className="text-lg sm:text-xl font-bold text-center">{formatCurrency(kpis.mat)}</p>
-            <div className="flex justify-center">
-              <span className="text-xs text-muted-foreground">0.0% from MAT</span>
-            </div>
-          </div>
-          
-          {/* Current Month */}
-          <div className="border rounded-lg p-3 bg-card">
-            <p className="text-xs font-medium text-muted-foreground text-center mb-1">RECEITA</p>
-            <p className="text-lg sm:text-xl font-bold text-center">{formatCurrency(kpis.currentMonth)}</p>
-            <div className="flex justify-center">
-              <VariationBadge value={kpis.currentVsQtr} label="from QTR" />
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {SERIES.map((x) => (
+            <span key={x.chave} className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: CK.suave }}>
+              <span className="h-2 w-2 rounded-full" style={{ background: x.cor }} />{x.nome}
+            </span>
+          ))}
         </div>
+      </div>
 
-        {/* Chart Title */}
-        <div className="text-center">
-          <h3 className="font-semibold text-base">RECEITA</h3>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+        {blocos.map((b) => (
+          <div key={b.chave} className="vg-bloco p-3 min-w-0">
+            <p className="vg-rotulo flex items-center gap-1.5"><span className="h-2 w-2 rounded-full shrink-0" style={{ background: b.cor }} />{b.nome}</p>
+            <p className="text-xl font-semibold tabular-nums mt-1" style={{ color: CK.tinta }}>{brl(b.valor)}</p>
+            {b.extra}
+          </div>
+        ))}
+      </div>
 
-        {/* Line Chart */}
-        <div className="h-[320px] sm:h-[380px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-              <defs>
-                <linearGradient id="gradTermRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22C55E" stopOpacity={0.34} />
-                  <stop offset="65%" stopColor="#22C55E" stopOpacity={0.08} />
-                  <stop offset="100%" stopColor="#22C55E" stopOpacity={0} />
-                </linearGradient>
-                <filter id="glowTermRevenue" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="3" result="b" />
-                  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-                </filter>
-              </defs>
-              <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.08} strokeDasharray="4 4" />
-              <XAxis
-                dataKey="shortLabel"
-                tick={{ fontSize: 10 }}
-                interval={0}
-                angle={-45}
-                textAnchor="end"
-                height={50}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tickFormatter={formatAxisValue}
-                tick={{ fontSize: 10 }}
-                width={50}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip 
-                formatter={(value: number, name: string) => {
-                  const labels: Record<string, string> = {
-                    revenue: "Receita",
-                    qtr: "QTR",
-                    ytd: "YTD",
-                    mat: "MAT"
-                  };
-                  return [formatCurrency(value), labels[name] || name];
-                }}
-                labelFormatter={(label, payload) => {
-                  if (payload && payload[0]) {
-                    return payload[0].payload.monthLabel;
-                  }
-                  return label;
-                }}
-              />
-              <Legend 
-                wrapperStyle={{ fontSize: "12px", paddingTop: "10px" }}
-                payload={[
-                  { value: 'RECEITA', type: 'line', color: '#22C55E' },
-                  { value: 'QTR', type: 'line', color: '#8B5CF6' },
-                  { value: 'YTD', type: 'line', color: '#3B82F6' },
-                  { value: 'MAT', type: 'line', color: '#F59E0B' },
-                ]}
-              />
-              
-              {/* Receita — área com gradiente e brilho (linha protagonista) */}
-              <Area
-                type="monotone"
-                dataKey="revenue"
-                name="revenue"
-                stroke="#22C55E"
-                strokeWidth={3}
-                strokeLinecap="round"
-                fill="url(#gradTermRevenue)"
-                style={{ filter: "url(#glowTermRevenue)" }}
-                dot={{ fill: "#22C55E", stroke: "#fff", strokeWidth: 1.5, r: 3.5 }}
-                activeDot={{ r: 6, strokeWidth: 2 }}
-                label={({ x, y, value }) => (
-                  <text x={x} y={y - 12} fill="#22C55E" fontSize={9} fontWeight={600} textAnchor="middle">
-                    {formatCurrency(value)}
-                  </text>
-                )}
-              />
-              
-              {/* QTR - solid purple line */}
-              <Line 
-                type="monotone"
-                dataKey="qtr" 
-                name="qtr"
-                stroke="#8B5CF6"
-                strokeWidth={2}
-                dot={{ fill: "#8B5CF6", strokeWidth: 0, r: 2 }}
-              />
-              
-              {/* YTD - solid blue line */}
-              <Line 
-                type="monotone"
-                dataKey="ytd" 
-                name="ytd"
-                stroke="#3B82F6"
-                strokeWidth={2}
-                dot={{ fill: "#3B82F6", strokeWidth: 0, r: 2 }}
-              />
-              
-              {/* MAT - solid orange line */}
-              <Line 
-                type="monotone"
-                dataKey="mat" 
-                name="mat"
-                stroke="#F59E0B"
-                strokeWidth={2}
-                dot={{ fill: "#F59E0B", strokeWidth: 0, r: 2 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="h-[300px] sm:h-[340px] mt-3">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={chartData} margin={{ top: 22, right: 26, left: 0, bottom: 0 }} onClick={abrirMes} style={{ cursor: d.ativo ? "pointer" : undefined }}>
+            <defs>
+              <linearGradient id="gradTermFat" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={CK.laranja} stopOpacity={0.32} />
+                <stop offset="70%" stopColor={CK.laranja} stopOpacity={0.05} />
+                <stop offset="100%" stopColor={CK.laranja} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke="rgba(255,255,255,.07)" />
+            <XAxis dataKey="shortLabel" tick={{ fontSize: 11, fill: CK.suave }} interval={0} axisLine={false} tickLine={false} />
+            <YAxis tickFormatter={formatAxisValue} tick={{ fontSize: 10, fill: CK.suave }} width={44} axisLine={false} tickLine={false} />
+            <Tooltip
+              contentStyle={ckTip}
+              cursor={{ stroke: "rgba(255,255,255,.18)" }}
+              formatter={(value: number, name: string) => [brl(value), SERIES.find((x) => x.chave === name)?.nome || name]}
+              labelFormatter={(label, payload) => (payload && payload[0] ? `${payload[0].payload.monthLabel} de ${String(payload[0].payload.month).slice(0, 4)}` : label)}
+            />
+            <Line type="monotoneX" dataKey="mat" name="mat" stroke={CK.agua} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "#12141B", strokeWidth: 2 }} />
+            <Line type="monotoneX" dataKey="ytd" name="ytd" stroke={CK.violeta} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "#12141B", strokeWidth: 2 }} />
+            <Line type="monotoneX" dataKey="qtr" name="qtr" stroke={CK.azul} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "#12141B", strokeWidth: 2 }} />
+            <Area
+              type="monotoneX" dataKey="revenue" name="revenue" stroke={CK.laranja} strokeWidth={2.5} strokeLinecap="round" fill="url(#gradTermFat)"
+              dot={{ fill: CK.laranja, stroke: "#12141B", strokeWidth: 2, r: 4 }}
+              activeDot={{ r: 6, stroke: "#12141B", strokeWidth: 2 }}
+              label={({ x, y, value, index }: any) => (index === ultimo ? (
+                <text x={x} y={y - 12} fill={CK.tinta} fontSize={11} fontWeight={600} textAnchor="end">{formatCurrency(value)}</text>
+              ) : <g />)}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 };
