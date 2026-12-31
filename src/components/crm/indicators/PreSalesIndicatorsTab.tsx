@@ -1013,9 +1013,9 @@ export const PreSalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, sdrE
           // Cone 3D estilo infográfico (mesmo desenho do Quadro de Gestão à Vista)
           const PAL = [
             { main: "#FFD0A8", light: "#FFE4CC", dark: "#E8A878" },
-            { main: "#FFAA66", light: "#FFC799", dark: "#D98744" },
-            { main: "#FF8A3D", light: "#FFAA66", dark: "#CC6520" },
-            { main: "#E8590C", light: "#FF7A1A", dark: "#A63E05" },
+            { main: "#FF7A7A", light: "#FFC799", dark: "#D98744" },
+            { main: "#FF4D4D", light: "#FF7A7A", dark: "#B30404" },
+            { main: "#D90404", light: "#F40505", dark: "#8F0303" },
           ];
           const n = steps.length;
           const sliceH = 44, gap = 10, cx = 118, top = 36;
