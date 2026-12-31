@@ -2,9 +2,9 @@
 // negócios, atividades, funis, tráfego pago, percurso, formulários e faturamento dos leads.
 // Cada aba é montada só quando a seção chega perto da tela, para a Visão geral não abrir
 // carregando oito consultas de uma vez.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Banknote, Briefcase, ClipboardList, Filter, LayoutDashboard, ListChecks, Loader2, Megaphone, MessageSquare, PhoneCall, Radio, Route, Target, Trophy, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { duracao } from "@/lib/exportXlsx";
 import { KpiVG, BlocoVG, SecaoVG, n, type Periodo } from "@/components/crm/indicators/dashboardShared";
@@ -193,21 +193,53 @@ export function SecoesSubmenus({ periodo, staffId, lockedStaffId, gestao }: { pe
   );
 }
 
-/** Atalhos para pular entre as seções da Visão geral (quebra de linha, não rola de lado). */
-export function IrPara({ itens }: { itens: [string, string][] }) {
-  const ir = (id: string) => document.getElementById(`vg-secao-${id}`)?.scrollIntoView({ block: "start" }); // salto direto: rolagem suave montaria as seções do caminho e a tela andaria
-  // só mostra o atalho da seção que existe na tela (depende do papel de quem está vendo)
-  const [existem, setExistem] = useState<string>("");
-  useEffect(() => {
-    const agora = itens.filter(([id]) => document.getElementById(`vg-secao-${id}`)).map(([id]) => id).join(",");
-    if (agora !== existem) setExistem(agora);
-  });
-  const ids = existem.split(",");
-  if (!existem) return null;
+// ------------------------------------------------------------------ menu lateral da Visão geral
+export interface AreaMenu { chave: string; rotulo: string; icone: LucideIcon; secoes: string[] }
+export interface GrupoMenu { titulo: string; areas: AreaMenu[] }
+
+/** Áreas do dashboard, agrupadas. Uma área por vez na tela; o papel de quem vê decide quais existem. */
+export function gruposDoMenu({ gestao, comercial, preVendas }: { gestao: boolean; comercial: boolean; preVendas: boolean }): GrupoMenu[] {
+  const g: GrupoMenu[] = [
+    { titulo: "Resultado", areas: [
+      { chave: "visao", rotulo: "Visão geral", icone: LayoutDashboard, secoes: ["meta", "receita"] },
+      ...(comercial ? [{ chave: "vendas", rotulo: "Closers e vendas", icone: Trophy, secoes: ["vendas"] }] : []),
+      ...(preVendas ? [{ chave: "prevendas", rotulo: "Pré-vendas", icone: PhoneCall, secoes: ["prevendas"] }] : []),
+      { chave: "pipeline", rotulo: "Pipeline e forecast", icone: Target, secoes: ["pipeline"] },
+    ] },
+    { titulo: "Operação", areas: [
+      { chave: "negocios", rotulo: "Negócios", icone: Briefcase, secoes: ["negocios"] },
+      { chave: "atividades", rotulo: "Atividades", icone: ListChecks, secoes: ["atividades"] },
+      { chave: "atendimento", rotulo: "Atendimento", icone: MessageSquare, secoes: ["atendimento"] },
+    ] },
+    { titulo: "Aquisição", areas: [
+      { chave: "aquisicao", rotulo: "Aquisição e custo", icone: Megaphone, secoes: ["aquisicao"] },
+      ...(gestao ? [
+        { chave: "trafego", rotulo: "Tráfego pago", icone: Radio, secoes: ["trafego"] },
+        { chave: "funis", rotulo: "Funis", icone: Filter, secoes: ["funis"] },
+        { chave: "formularios", rotulo: "Formulários", icone: ClipboardList, secoes: ["formularios"] },
+      ] : []),
+    ] },
+    ...(gestao ? [{ titulo: "Carteira", areas: [
+      { chave: "percurso", rotulo: "Percurso do contrato", icone: Route, secoes: ["percurso"] },
+      { chave: "carteira", rotulo: "Faturamento dos leads", icone: Banknote, secoes: ["carteira"] },
+    ] }] : []),
+  ];
+  return g;
+}
+
+export function MenuLateral({ grupos, ativo, onChange }: { grupos: GrupoMenu[]; ativo: string; onChange: (chave: string) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="vg-rotulo mr-1">Ir para</span>
-      {itens.filter(([id]) => ids.includes(id)).map(([id, rotulo]) => <button type="button" key={id} className="vg-chip" onClick={() => ir(id)}>{rotulo}</button>)}
-    </div>
+    <nav className="vg-menu" aria-label="Áreas do dashboard">
+      {grupos.map((g) => (
+        <Fragment key={g.titulo}>
+          <p className="vg-menu-grupo">{g.titulo}</p>
+          {g.areas.map((a) => (
+            <button type="button" key={a.chave} className="vg-menu-item" data-ativo={ativo === a.chave ? "1" : undefined} aria-current={ativo === a.chave ? "page" : undefined} onClick={() => onChange(a.chave)}>
+              <a.icone /> {a.rotulo}
+            </button>
+          ))}
+        </Fragment>
+      ))}
+    </nav>
   );
 }
