@@ -1,6 +1,7 @@
 // Dashboard de Atendimento (benchmark Datacrazy, 30/09/2026): quanto entrou, quem atendeu,
 // quanto demorou. Tudo vem de crm_atendimento_dashboard(p_from, p_to, p_atendente, p_setor).
 // WhatsApp (Evolution e API oficial) e Instagram juntos. Portado do UNV Sales.
+import { Paginacao, usePaginacao } from "./paginacao";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,6 +66,7 @@ export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExtern
     (filtroPlataforma === "all" || c.plataforma === filtroPlataforma) &&
     (filtroStatus === "all" || (filtroStatus === "aguardando" ? c.aguardando : filtroStatus === "sem_resposta" ? (c.recebeu && c.inicio_s == null) : filtroStatus === "closed" ? c.status === "closed" : true))
   ), [dados, filtroPlataforma, filtroStatus]);
+  const pagLista = usePaginacao(lista);
   const porDia = useMemo(() => (dados?.por_dia || []).map((d: any) => ({ dia: diaCurto(d.dia), iniciadas: n(d.iniciadas), finalizadas: n(d.finalizadas), whatsapp: n(d.whatsapp), instagram: n(d.instagram), sem_resposta: n(d.sem_resposta) })), [dados]);
   const porAtendente = useMemo(() => (dados?.por_atendente || []).map((a: any) => ({ ...a, total: n(a.total), finalizadas: n(a.finalizadas), abertas: n(a.abertas), aguardando: n(a.aguardando), sem_resposta: n(a.sem_resposta) })), [dados]);
   const porSetor = useMemo(() => (dados?.por_setor || []).map((a: any) => ({ ...a, total: n(a.total), finalizadas: n(a.finalizadas) })), [dados]);
@@ -291,7 +293,7 @@ export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExtern
                     <th className="text-right font-medium" title={DICA_TEMPO_UTIL}>Espera útil</th><th className="text-right font-medium">Corrido</th><th className="text-right font-medium" title="1ª resposta de atendente: tempo útil (corrido)">Humana</th><th></th>
                   </tr></thead>
                   <tbody>
-                    {lista.map((c: any) => (
+                    {pagLista.visiveis.map((c: any) => (
                       <tr key={c.id} className="border-b last:border-0">
                         <td className="py-1.5">{c.lead_id ? <Link to={`/crm/leads/${c.lead_id}`} className="hover:underline">{c.contato || "Contato"}</Link> : (c.contato || "Contato")}</td>
                         <td className="text-xs text-muted-foreground">{c.canal}</td>
@@ -318,6 +320,7 @@ export function AtendimentoDashboardTab({ lockedStaffId, embutido, periodoExtern
                   </tbody>
                 </table>
               </div>
+              <Paginacao p={pagLista} />
             </CardContent>
           </Card>
           <p className="text-[11px] text-muted-foreground">
