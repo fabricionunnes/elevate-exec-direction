@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Paginacao } from "@/components/crm/indicators/paginacao";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -65,7 +66,7 @@ export function BankStatementDialog({ account, open, onOpenChange, formatCurrenc
   const [search, setSearch] = useState("");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 20;
+  const [PAGE_SIZE, setPageSize] = useState(10);
 
   useEffect(() => {
     if (open && account) {
@@ -252,22 +253,15 @@ export function BankStatementDialog({ account, open, onOpenChange, formatCurrenc
               </ScrollArea>
 
               {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-1">
-                  <p className="text-xs text-muted-foreground">
-                    {filteredTransactions.length} lançamento(s)
-                  </p>
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-                      Anterior
-                    </Button>
-                    <span className="text-xs text-muted-foreground px-2">{page + 1}/{totalPages}</span>
-                    <Button variant="ghost" size="sm" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>
-                      Próximo
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <Paginacao p={{
+                visiveis: paginatedTransactions,
+                total: filteredTransactions.length,
+                paginas: Math.max(1, totalPages),
+                pagina: Math.min(page, Math.max(1, totalPages) - 1),
+                porPagina: PAGE_SIZE,
+                setPagina: (p) => setPage(p),
+                setPorPagina: (n) => { setPageSize(n); setPage(0); },
+              }} />
             </>
           )}
         </div>
