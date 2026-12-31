@@ -22,6 +22,8 @@ const num = (v: number) => Math.round(v).toLocaleString("pt-BR");
 const pctTxt = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null);
 const NAVY = "#082B48";
+// Barra do realizado: o azul-marinho da marca some no fundo escuro do Nexus (Fabrício, 31/12/2026: "aqui ficou tudo muito apagado").
+const AZUL_BARRA = "#4C9BE8";
 // 14/12/2026 (Fabrício: "as vendas do mastermind tem que aparecer aqui também"): valor fechado nas duas primeiras vendas, Meire e Sueli.
 const MASTERMIND_MES = 2000;
 
@@ -116,7 +118,7 @@ function Trilho({ real, proj, meta, s, alto = false }: { real: number; proj: num
   return (
     <div className={`relative w-full rounded-full bg-slate-100 ${alto ? "h-2" : "h-1.5"}`}>
       <div className={`absolute inset-y-0 left-0 rounded-full ${TOM[s].bar}`} style={{ width: `${Math.max(w, real > 0 ? 2 : 0)}%` }} />
-      {meta > 0 && <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-slate-900" style={{ left: `calc(${mk}% - 1px)` }} title="Onde deveria estar hoje" />}
+      {meta > 0 && <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-foreground" style={{ left: `calc(${mk}% - 1px)` }} title="Onde deveria estar hoje" />}
     </div>
   );
 }
@@ -151,10 +153,10 @@ function Placar({ d }: { d: DesenhoDados }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-slate-900">Ritmo da turma</h2>
-          <p className="text-sm text-slate-500">Cada número contra onde ele deveria estar hoje. O traço preto na barra é o projetado.</p>
+          <p className="text-sm text-slate-500">Cada número contra onde ele deveria estar hoje. O traço na barra é o projetado.</p>
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
-          {r.diaN && <span className="rounded-md bg-slate-900 px-2.5 py-1 font-medium text-white">Dia {r.diaN} de {r.totalDias}</span>}
+          {r.diaN && <span className="rounded-md bg-foreground px-2.5 py-1 font-medium text-background">Dia {r.diaN} de {r.totalDias}</span>}
           <span className="rounded-md bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">{Math.round(r.fT * 100)}% do tráfego</span>
           <span className="rounded-md bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">{Math.round(r.fCurva * 100)}% da curva de vendas</span>
         </div>
@@ -386,7 +388,7 @@ function No({ titulo, sub, valor, meta, destaque, pos, passo }: {
   return (
     <div className={`relative h-full rounded-xl bg-white p-4 ring-1 ${destaque ? "ring-slate-300 shadow-sm" : "ring-slate-200/80"}`} style={pos}>
       <div className="flex items-center gap-2">
-        {passo !== undefined && <span className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-semibold ${destaque ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}>{passo}</span>}
+        {passo !== undefined && <span className={`flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-semibold ${destaque ? "bg-foreground text-background" : "bg-slate-100 text-slate-600"}`}>{passo}</span>}
         <div className="text-[13px] font-medium text-slate-700">{titulo}</div>
       </div>
       {valor !== undefined && (
@@ -494,7 +496,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
             <div className="flex items-baseline justify-between">
               <div className="text-[13px] font-semibold text-slate-900">Vendas por dia</div>
               <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: NAVY }} />Realizado</span>
+                <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: AZUL_BARRA }} />Realizado</span>
                 <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-slate-200" />Curva de referência</span>
               </div>
             </div>
@@ -504,7 +506,7 @@ export default function FunilDesenho({ d }: { d: DesenhoDados }) {
                   <span className="text-xs tabular-nums text-slate-900"><b className="font-semibold">{x.vendas}</b><span className="text-slate-400">{x.ref !== null ? ` / ${x.ref}` : ""}</span></span>
                   <div className="relative flex w-full max-w-[56px] flex-1 items-end">
                     <div className="w-full rounded-md bg-slate-100" style={{ height: `${((x.ref || 0) / d.maxDia) * 100}%` }} />
-                    <div className="absolute bottom-0 left-2 right-2 rounded-md" style={{ height: `${(x.vendas / d.maxDia) * 100}%`, background: NAVY }} />
+                    <div className="absolute bottom-0 left-2 right-2 rounded-md" style={{ height: `${(x.vendas / d.maxDia) * 100}%`, background: AZUL_BARRA }} />
                   </div>
                   <span className={`text-[11px] ${x.ymd === hoje ? "font-semibold text-slate-900" : i === pico ? "font-medium text-slate-700" : "text-slate-500"}`}>
                     {x.rotulo}{x.ymd === hoje ? " · hoje" : i === pico ? " · pico" : ""}

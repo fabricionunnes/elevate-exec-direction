@@ -256,6 +256,15 @@
   /* ---- cores claras fixas -> escuro ---- */
   html.crm-cockpit .bg-white:not(.tema-papel, .tema-papel *) { background-color: hsl(var(--card)); }
   html.crm-cockpit .text-black:not(.tema-papel, .tema-papel *) { color: hsl(var(--foreground)); }
+  /* Azul-marinho da marca escrito fixo no texto (telas de Mini eventos): some no fundo escuro.
+     Fabrício, 31/12/2026: "aqui ficou tudo muito apagado". Fundo azul-marinho segue como está. */
+  html.crm-cockpit .text-\[\#082B48\]:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .hover\:text-\[\#082B48\]:not(.tema-papel, .tema-papel *):hover { color: hsl(var(--foreground)); }
+  /* Cinza claro com transparência (bg-slate-50/60 e parecidos) ficava claro com o texto já branco */
+  html.crm-cockpit [class*="bg-slate-50/"]:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit [class*="bg-gray-50/"]:not(.tema-papel, .tema-papel *) { background-color: rgba(255, 255, 255, 0.03); }
+  html.crm-cockpit [class*="bg-slate-100/"]:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit [class*="bg-gray-100/"]:not(.tema-papel, .tema-papel *) { background-color: rgba(255, 255, 255, 0.06); }
   html.crm-cockpit .bg-gray-50:not(.tema-papel, .tema-papel *),
   html.crm-cockpit .bg-slate-50:not(.tema-papel, .tema-papel *),
   html.crm-cockpit .bg-zinc-50:not(.tema-papel, .tema-papel *),
