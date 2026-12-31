@@ -3,6 +3,7 @@
 // lista de negócios em aberto com dias em aberto e dias parado na etapa, com ações na linha
 // (abrir lead, mover etapa, criar atividade). Dados: crm_negocios_dashboard(...), que ordena
 // e limita a lista no banco (117k leads abertos na base, quase tudo disparo antigo).
+import { Paginacao, usePaginacao } from "./paginacao";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +24,56 @@ import {
   C, tipStyle, n, pct, moeda, dataHora,
   Kpi, Grafico, ExportarDialog, PeriodoFiltro, intervalo, useStaffOptions, ThOrdenavel, RodapeEscopo, type Periodo,
 } from "./dashboardShared";
+import { Campos, CK, Linhas, Nota, useDetalhe } from "./cockpit";
+
+// ------------------------------------------------------------------ lista por trás de cada cartão
+type TipoLista = "criados" | "ganhos" | "perdidos" | "abertos_periodo" | "abertos";
+interface FiltroLista { from: string; to: string; pipeline: string | null; owner: string | null }
+const dia = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "");
+
+function NegocioPainel({ l }: { l: any }) {
+  const d = useDetalhe();
+  return (
+    <>
+      <Campos itens={[
+        ["Valor", n(l.valor) > 0 ? moeda(l.valor) : "sem valor"], ["Funil", l.funil], ["Etapa", l.etapa], ["Dono", l.dono || "sem dono"],
+        ["Criado em", dia(l.created_at)], ["Fechado em", dia(l.fechado_em)], ["Motivo da perda", l.motivo],
+      ]} />
+      <div className="flex flex-wrap gap-2">
+        <Link to={`/crm/leads/${l.id}`} onClick={() => d.fecharTudo()} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF8A3D)" }}>Abrir o lead</Link>
+      </div>
+    </>
+  );
+}
+
+/** Negócios que formam o número do cartão, com as mesmas regras do painel (período, funil, dono e papel). */
+function NegociosListaPainel({ tipo, filtro }: { tipo: TipoLista; filtro: FiltroLista }) {
+  const d = useDetalhe();
+  const [dados, setDados] = useState<any>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (supabase as any).rpc("crm_negocios_lista", { p_from: filtro.from, p_to: filtro.to, p_pipeline: filtro.pipeline, p_owner: filtro.owner, p_tipo: tipo, p_limit: 300 })
+      .then(({ data, error }: any) => { if (!vivo) return; if (error) setErro(error.message); else setDados(data || { lista: [], total: 0 }); });
+    return () => { vivo = false; };
+  }, [tipo, filtro.from, filtro.to, filtro.pipeline, filtro.owner]);
+  if (erro) return <Nota>Não deu para carregar a lista: {erro}</Nota>;
+  if (!dados) return <p className="text-sm py-6 text-center" style={{ color: CK.suave }}><Loader2 className="h-4 w-4 animate-spin inline mr-2" />Carregando os negócios...</p>;
+  const lista: any[] = dados.lista || [];
+  const fechado = tipo === "ganhos" || tipo === "perdidos";
+  return (
+    <>
+      <Linhas vazio="Nenhum negócio aqui com esses filtros." itens={lista.map((l) => ({
+        chave: l.id,
+        titulo: l.empresa ? `${l.nome || "Sem nome"} · ${l.empresa}` : (l.nome || "Sem nome"),
+        sub: [l.funil, l.etapa, l.dono || "sem dono", fechado ? (l.fechado_em ? `fechado em ${dia(l.fechado_em)}` : "") : `criado em ${dia(l.created_at)}`, tipo === "perdidos" ? (l.motivo || "sem motivo") : ""].filter(Boolean).join(" · "),
+        valor: n(l.valor) > 0 ? moeda(l.valor) : "sem valor",
+        onClick: () => d.abrir({ titulo: l.nome || "Negócio", sub: l.empresa || undefined, conteudo: <NegocioPainel l={l} /> }),
+      }))} />
+      {n(dados.total) > lista.length && <Nota>Mostrando os {lista.length} de maior valor entre {n(dados.total).toLocaleString("pt-BR")}.</Nota>}
+    </>
+  );
+}
 
 interface Props {
   staffId?: string | null;
@@ -83,6 +134,10 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
 
   const k = dados?.kpis || {};
   const { texto } = intervalo(periodo);
+  const filtroLista: FiltroLista = useMemo(() => {
+    const { from, to } = intervalo(periodo);
+    return { from: from.toISOString(), to: to.toISOString(), pipeline: funil === "all" ? null : funil, owner: dono === "all" ? null : dono };
+  }, [periodo, funil, dono]);
   const porDono = useMemo(() => (dados?.por_dono || []).map((d: any) => ({ ...d, criados: n(d.criados), ganhos: n(d.ganhos), perdidos: n(d.perdidos), abertos: n(d.abertos), ganhos_valor: n(d.ganhos_valor), abertos_valor: n(d.abertos_valor) })), [dados]);
   const porFunil = useMemo(() => (dados?.por_funil || []).map((d: any) => ({ ...d, criados: n(d.criados), ganhos: n(d.ganhos), perdidos: n(d.perdidos), abertos: n(d.abertos), ganhos_valor: n(d.ganhos_valor), abertos_valor: n(d.abertos_valor) })), [dados]);
   const porEtapa: any[] = dados?.por_etapa || [];
@@ -102,6 +157,7 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
     });
     return rows;
   }, [dados, sort]);
+  const pagLista = usePaginacao(lista);
   const onSort = (key: string) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: ["nome", "funil", "dono"].includes(key) ? "asc" : "desc" }));
 
   const blocosExport = useMemo(() => [
@@ -198,16 +254,17 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <Kpi label="Criados" valor={n(k.criados).toLocaleString("pt-BR")} sub={moeda(k.criados_valor)} cor={C.azul} destaque />
-            <Kpi label="Ganhos" valor={n(k.ganhos).toLocaleString("pt-BR")} sub={`${moeda(k.ganhos_valor)}, ticket ${moeda(k.ticket_ganho)}`} cor={C.verde} destaque />
-            <Kpi label="Perdidos" valor={n(k.perdidos).toLocaleString("pt-BR")} sub={moeda(k.perdidos_valor)} cor={C.vermelho} destaque />
-            <Kpi label="Em aberto (criados no período)" valor={n(k.abertos_periodo).toLocaleString("pt-BR")} sub={moeda(k.abertos_periodo_valor)} cor={C.violeta} destaque />
+            <Kpi label="Criados" valor={n(k.criados).toLocaleString("pt-BR")} sub={moeda(k.criados_valor)} cor={C.azul} destaque painel={<NegociosListaPainel tipo="criados" filtro={filtroLista} />} />
+            <Kpi label="Ganhos" valor={n(k.ganhos).toLocaleString("pt-BR")} sub={`${moeda(k.ganhos_valor)}, ticket ${moeda(k.ticket_ganho)}`} cor={C.verde} destaque painel={<NegociosListaPainel tipo="ganhos" filtro={filtroLista} />} />
+            <Kpi label="Perdidos" valor={n(k.perdidos).toLocaleString("pt-BR")} sub={moeda(k.perdidos_valor)} cor={C.vermelho} destaque painel={<NegociosListaPainel tipo="perdidos" filtro={filtroLista} />} />
+            <Kpi label="Em aberto (criados no período)" valor={n(k.abertos_periodo).toLocaleString("pt-BR")} sub={moeda(k.abertos_periodo_valor)} cor={C.violeta} destaque painel={<NegociosListaPainel tipo="abertos_periodo" filtro={filtroLista} />} />
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <Kpi label="Em aberto (total)" valor={n(k.abertos_total).toLocaleString("pt-BR")} sub={`${n(k.abertos_com_valor).toLocaleString("pt-BR")} com valor, ${moeda(k.abertos_total_valor)}`} cor={C.cinza} />
+            <Kpi label="Em aberto (total)" valor={n(k.abertos_total).toLocaleString("pt-BR")} sub={`${n(k.abertos_com_valor).toLocaleString("pt-BR")} com valor, ${moeda(k.abertos_total_valor)}`} cor={C.cinza} painel={<NegociosListaPainel tipo="abertos" filtro={filtroLista} />} />
             <Kpi label="Conversão" valor={pct(n(k.ganhos), n(k.ganhos) + n(k.perdidos))} sub="ganhos sobre fechados no período" cor={C.verde} />
-            <Kpi label="Ciclo médio" valor={k.ciclo_medio_dias != null ? `${n(k.ciclo_medio_dias)}d` : "-"} sub="da criação ao ganho" cor={C.amarelo} />
-            <Kpi label="Motivos de perda" valor={String(motivos.length)} sub={motivos[0] ? `${motivos[0].nome}: ${n(motivos[0].total)}` : "nenhum perdido no período"} cor={C.laranja} />
+            <Kpi label="Ciclo médio" valor={k.ciclo_medio_dias != null ? `${n(k.ciclo_medio_dias)}d` : "-"} sub="da criação ao ganho" cor={C.amarelo} painel={<NegociosListaPainel tipo="ganhos" filtro={filtroLista} />} />
+            <Kpi label="Motivos de perda" valor={String(motivos.length)} sub={motivos[0] ? `${motivos[0].nome}: ${n(motivos[0].total)}` : "nenhum perdido no período"} cor={C.laranja}
+              painel={<Linhas vazio="Nenhum perdido no período." itens={motivos.map((m: any) => ({ chave: String(m.nome), titulo: m.nome, sub: n(m.valor) > 0 ? moeda(m.valor) : "sem valor", valor: n(m.total).toLocaleString("pt-BR") }))} />} />
           </div>
 
           <div className="grid gap-3 lg:grid-cols-3">
@@ -313,7 +370,8 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
                 </div>
               </div>
               {lista.length === 0 ? <p className="text-sm text-muted-foreground py-8 text-center">Nenhum negócio em aberto com esses filtros.</p> : (
-                <div className="overflow-x-auto max-h-[560px]">
+                <>
+                <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-xs text-muted-foreground sticky top-0 bg-card"><tr className="border-b">
                       <ThOrdenavel label="Lead" chave="nome" sort={sort} onSort={onSort} />
@@ -326,7 +384,7 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
                       <th></th>
                     </tr></thead>
                     <tbody>
-                      {lista.map((l: any) => (
+                      {pagLista.visiveis.map((l: any) => (
                         <tr key={l.id} className="border-b last:border-0">
                           <td className="py-1.5">
                             <Link to={`/crm/leads/${l.id}`} className="hover:underline font-medium">{l.nome || "Lead"}</Link>
@@ -348,6 +406,8 @@ export function NegociosDashboardTab({ staffId, lockedStaffId, embutido, periodo
                     </tbody>
                   </table>
                 </div>
+                <Paginacao p={pagLista} />
+                </>
               )}
             </CardContent>
           </Card>
