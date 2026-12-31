@@ -41,14 +41,14 @@ export const VG_CSS = `
 /** Moldura de seção da Visão geral: título navy, subtítulo discreto, sem fundo colorido. */
 export function BlocoVG({ titulo, sub, children, acao, dica, className }: { titulo: string; sub?: string; children: ReactNode; acao?: ReactNode; dica?: string; className?: string }) {
   return (
-    <Card className={cn("border-border/60 shadow-none", className)}>
+    <Card className={cn("border-border/60 shadow-none min-w-0", className)}>
       <CardContent className="p-4">
-        <div className="flex items-start gap-2 mb-3">
+        <div className="flex flex-wrap items-start gap-2 mb-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold" style={{ color: VG_TINTA }} title={dica}>{titulo}</p>
             {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
           </div>
-          {acao && <div className="ml-auto shrink-0">{acao}</div>}
+          {acao && <div className="ml-auto max-w-full min-w-0">{acao}</div>}
         </div>
         {children}
       </CardContent>
