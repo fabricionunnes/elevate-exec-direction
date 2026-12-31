@@ -27,7 +27,15 @@ export const COCKPIT_CSS = `
 /* Janelas (Dialog) abertas de dentro do painel: o fundo delas é branco fixo no tema claro, e o texto claro sumia. Ficam escuras como o painel, com a fonte do CRM. */
 body:has(.vg-cockpit) [role="dialog"]:not(.vg-painel),body:has(.vg-cockpit) [role="alertdialog"]{background:#12141B !important;color:#EEF1F7;border-color:rgba(255,255,255,.12) !important;font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 30px 80px rgba(0,0,0,.6)}
 body:has(.vg-cockpit) [role="dialog"]:not(.vg-painel) :where(h1,h2,h3,h4,h5,h6),body:has(.vg-cockpit) [role="alertdialog"] :where(h1,h2,h3,h4,h5,h6){font-family:inherit;color:#EEF1F7}
-.vg-cockpit{position:relative;isolation:isolate;min-height:100%;background:#08090D;overflow:hidden;color:#EEF1F7}
+.vg-cockpit{position:relative;isolation:isolate;min-height:100%;background:#08090D;overflow:hidden;overflow:clip;color:#EEF1F7}
+.vg-menu{position:sticky;top:12px;align-self:flex-start;width:212px;flex:none;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(18,20,27,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:8px 8px 10px;max-height:calc(100vh - 24px);overflow-y:auto}
+.vg-menu-grupo{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#6F7590;padding:12px 10px 4px}
+.vg-menu-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border-radius:10px;padding:7px 10px;font-size:13px;color:#A9AFC3;transition:background .16s ease,color .16s ease,transform .16s ease}
+.vg-menu-item svg{width:15px;height:15px;flex:none;opacity:.8}
+.vg-menu-item:hover{background:rgba(255,255,255,.05);color:#EEF1F7;transform:translateX(2px)}
+.vg-menu-item[data-ativo]{background:linear-gradient(90deg,rgba(233,29,45,.24),rgba(255,138,61,.16));color:#fff;box-shadow:inset 2px 0 0 #FF8A3D;font-weight:600}
+.vg-menu-item[data-ativo] svg{opacity:1;color:#FF8A3D}
+@media (max-width:1023px){.vg-menu{position:static;width:auto;max-height:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vg-menu-grupo{display:none}.vg-menu-item{width:auto;border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:5px 11px;font-size:12px}.vg-menu-item:hover{transform:none}.vg-menu-item[data-ativo]{box-shadow:none;border-color:rgba(255,138,61,.6)}}
 .vg-cockpit::before{content:"";position:absolute;left:-10%;right:-10%;top:-120px;height:980px;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 12% 14%,rgba(255,106,26,.24),transparent 70%),radial-gradient(560px 420px at 88% 22%,rgba(233,29,45,.15),transparent 70%),radial-gradient(640px 460px at 55% 88%,rgba(76,141,255,.12),transparent 70%);animation:vgGlow 18s ease-in-out infinite alternate}
 .vg-cockpit::after{content:"";position:absolute;left:0;right:0;top:0;height:520px;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .vg-cockpit .vg-conteudo{animation:vgSobe .5s ease both}

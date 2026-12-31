@@ -1,18 +1,9 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { FunnelsOverviewTab } from "@/components/crm/indicators/FunnelsOverviewTab";
-import { CRMTrafficTab } from "@/components/crm/traffic/CRMTrafficTab";
-import { LeadRevenueTab } from "@/components/crm/indicators/LeadRevenueTab";
-import { AtendimentoDashboardTab } from "@/components/crm/indicators/AtendimentoDashboardTab";
-import { AtividadesDashboardTab } from "@/components/crm/indicators/AtividadesDashboardTab";
-import { NegociosDashboardTab } from "@/components/crm/indicators/NegociosDashboardTab";
 import { VisaoGeralTab } from "@/components/crm/indicators/VisaoGeralTab";
-import { FormulariosTab } from "@/components/crm/indicators/FormulariosTab";
-import { PercursoTab } from "@/components/crm/indicators/PercursoTab";
 import { CRMCommissionCard, CommissionSummary } from "@/components/crm/CRMCommissionCard";
-import { DollarSign, ChevronDown, TrendingUp, Wallet, Megaphone, Filter, Banknote, MessageSquare, ListChecks, Briefcase, LayoutDashboard, ClipboardList, Route } from "lucide-react";
+import { DollarSign, ChevronDown, TrendingUp, Wallet } from "lucide-react";
 
 export const CRMIndicatorsPage = () => {
   const { staffRole, staffId } = useOutletContext<{ staffRole: string; isAdmin: boolean; staffId: string | null }>();
@@ -28,7 +19,6 @@ export const CRMIndicatorsPage = () => {
   // o painel fica travado no próprio usuário (dono / atendente / responsável).
   const lockedStaffId = isAdmin ? null : staffId;
   // Visão geral (do digital) é a aba principal do CRM Comercial (Fabrício, 30/09/2026)
-  const [activeTab, setActiveTab] = useState("visao");
   const [commissionOpen, setCommissionOpen] = useState(false);
   const [summary, setSummary] = useState<CommissionSummary | null>(null);
 
@@ -77,127 +67,15 @@ export const CRMIndicatorsPage = () => {
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
-        <div className="border-b border-border bg-card px-4">
-          <TabsList className="h-12 bg-transparent">
-            <TabsTrigger
-              value="visao"
-              className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" /> Visão geral
-            </TabsTrigger>
-            <TabsTrigger
-              value="negocios"
-              className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-            >
-              <Briefcase className="h-3.5 w-3.5" /> Negócios
-            </TabsTrigger>
-            <TabsTrigger
-              value="atendimento"
-              className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-            >
-              <MessageSquare className="h-3.5 w-3.5" /> Atendimento
-            </TabsTrigger>
-            <TabsTrigger
-              value="atividades"
-              className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-            >
-              <ListChecks className="h-3.5 w-3.5" /> Atividades
-            </TabsTrigger>
-            {/* Funis: visão geral de todos os funis por etapa — só gestão */}
-            {isAdmin && (
-              <TabsTrigger
-                value="funnels"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-              >
-                <Filter className="h-3.5 w-3.5" /> Funis
-              </TabsTrigger>
-            )}
-            {/* Tráfego Pago: só gestão (master/admin/head) — SDR e Closer não veem */}
-            {isAdmin && (
-              <TabsTrigger
-                value="traffic"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-              >
-                <Megaphone className="h-3.5 w-3.5" /> Tráfego Pago
-              </TabsTrigger>
-            )}
-            {/* Percurso do contrato: o que um contrato precisa pra fechar; só gestão */}
-            {isAdmin && (
-              <TabsTrigger
-                value="percurso"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-              >
-                <Route className="h-3.5 w-3.5" /> Percurso
-              </TabsTrigger>
-            )}
-            {/* Onde o lead para nos formulários de diagnóstico (Ads, Social, Finance): só gestão */}
-            {isAdmin && (
-              <TabsTrigger
-                value="formularios"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-              >
-                <ClipboardList className="h-3.5 w-3.5" /> Formulários
-              </TabsTrigger>
-            )}
-            {/* Faturamento dos leads: leitura de carteira, só gestão */}
-            {isAdmin && (
-              <TabsTrigger
-                value="leadrevenue"
-                className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary px-6 gap-1.5"
-              >
-                <Banknote className="h-3.5 w-3.5" /> Faturamento dos leads
-              </TabsTrigger>
-            )}
-          </TabsList>
-        </div>
-
+      {/* As abas Negócios, Atendimento, Atividades, Funis, Tráfego Pago, Percurso, Formulários e Faturamento
+          dos leads viraram o menu lateral da Visão geral (Fabrício, 31/12/2026). O recorte por papel
+          (gestão, closer, SDR) é resolvido lá dentro. */}
+      <div className="flex flex-col h-full">
         <div className="flex-1 overflow-auto">
-          <TabsContent value="visao" className="m-0 h-full">
-            <VisaoGeralTab staffId={staffId} lockedStaffId={lockedStaffId} staffRole={staffRole}
-              mostrarComercial={showSales} mostrarPreVendas={showPresales}
-              onNavigate={(tab) => {
-                // só abre abas que o papel do usuário enxerga (vendas e pré-vendas a Visão geral resolve sozinha)
-                const ok = ["funnels", "traffic", "leadrevenue", "formularios", "percurso"].includes(tab) ? isAdmin : true;
-                setActiveTab(ok ? tab : "negocios");
-              }} />
-          </TabsContent>
-          <TabsContent value="negocios" className="m-0 h-full">
-            <NegociosDashboardTab staffId={staffId} lockedStaffId={lockedStaffId} />
-          </TabsContent>
-          <TabsContent value="atendimento" className="m-0 h-full">
-            <AtendimentoDashboardTab lockedStaffId={lockedStaffId} />
-          </TabsContent>
-          <TabsContent value="atividades" className="m-0 h-full">
-            <AtividadesDashboardTab lockedStaffId={lockedStaffId} />
-          </TabsContent>
-          {isAdmin && (
-            <TabsContent value="funnels" className="m-0 h-full">
-              <FunnelsOverviewTab />
-            </TabsContent>
-          )}
-          {isAdmin && (
-            <TabsContent value="traffic" className="m-0 h-full p-4">
-              <CRMTrafficTab isAdmin={isAdmin} />
-            </TabsContent>
-          )}
-          {isAdmin && (
-            <TabsContent value="percurso" className="m-0 h-full">
-              <PercursoTab />
-            </TabsContent>
-          )}
-          {isAdmin && (
-            <TabsContent value="formularios" className="m-0 h-full">
-              <FormulariosTab />
-            </TabsContent>
-          )}
-          {isAdmin && (
-            <TabsContent value="leadrevenue" className="m-0 h-full">
-              <LeadRevenueTab />
-            </TabsContent>
-          )}
+          <VisaoGeralTab staffId={staffId} lockedStaffId={lockedStaffId} staffRole={staffRole}
+            mostrarComercial={showSales} mostrarPreVendas={showPresales} />
         </div>
-      </Tabs>
+      </div>
     </div>
   );
 };

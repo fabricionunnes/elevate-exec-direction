@@ -1,7 +1,7 @@
 // Peças comuns dos dashboards de Atendimento, Atividades e Negócios (benchmark Datacrazy,
 // 30/09/2026): filtro de período (presets + intervalo livre), cards de KPI, moldura de
 // gráfico, diálogo de exportação pra Excel e lista de staff pros filtros.
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode, createContext, useContext } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,10 +58,15 @@ export function BlocoVG({ titulo, sub, children, acao, dica, className }: { titu
 
 /** Seção da Visão geral: agrupa os blocos por assunto. Abre e fecha no título (a escolha fica
  *  guardada no navegador); fechada, os blocos continuam montados, só escondidos. */
+/** Seções visíveis na área escolhida no menu lateral da Visão geral. Sem provedor, todas aparecem. */
+export const SecoesVisiveisContext = createContext<Set<string> | null>(null);
+
 export function SecaoVG({ id, titulo, sub, acoes, children }: { id: string; titulo: string; sub?: string; acoes?: ReactNode; children: ReactNode }) {
+  const visiveis = useContext(SecoesVisiveisContext);
   const chave = `vg-secao-${id}`;
   const [aberta, setAberta] = useState<boolean>(() => { try { return localStorage.getItem(chave) !== "0"; } catch { return true; } });
   const alternar = () => setAberta((a) => { try { localStorage.setItem(chave, a ? "0" : "1"); } catch { /* sem armazenamento */ } return !a; });
+  if (visiveis && !visiveis.has(id)) return null;
   return (
     <section id={chave} className="scroll-mt-4 pt-3">
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-2 mb-3">
