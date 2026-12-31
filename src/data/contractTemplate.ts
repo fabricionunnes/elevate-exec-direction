@@ -22,8 +22,14 @@ III. As parcelas vencidas e não pagas ficarão sujeitas a:
 (c) correção monetária pelo IGP-M/FGV ou índice que venha a substituí-lo;
 (d) honorários advocatícios de 20% (vinte por cento) sobre o valor atualizado do débito, em caso de cobrança judicial ou extrajudicial, sem prejuízo das demais despesas processuais e custas judiciais.
 
-IV. A rescisão contratual somente produzirá efeitos após o cumprimento integral do aviso prévio e a quitação de todos os valores devidos até a data efetiva do encerramento.`
+IV. A rescisão contratual somente produzirá efeitos após o cumprimento integral do aviso prévio e a quitação de todos os valores devidos até a data efetiva do encerramento.
+
+V. O CONTRATANTE declara ciência de que a contratação implica a reserva de um profissional e de capacidade de atendimento da equipe da CONTRATADA dedicados à sua operação, os quais permanecem à sua disposição durante toda a vigência do contrato e deixam de ser alocados a outros clientes. Por essa razão, enquanto o contrato permanecer em vigor nos termos dos itens II e IV, as parcelas continuarão a ser geradas e serão integralmente devidas, ainda que o CONTRATANTE deixe de utilizar os serviços, de participar das reuniões ou de fornecer as informações necessárias à sua execução, e ainda que a prestação dos serviços esteja paralisada por esses motivos ou por inadimplência do CONTRATANTE.`
 };
+// Item V (31/12/2026), pedido do Fabrício: "o contrato continuando em aberto as parcelas continuam sendo geradas
+// mesmo que a prestação de serviços não esteja sendo feita mais", "porque tem um profissional disponível pra
+// aquela empresa", "ela ocupa o squad de alguém". ATENÇÃO: validar com advogado antes de uso, em especial o
+// trecho da paralisação por inadimplência.
 
 // Item V da CLÁUSULA 5 quando o pagamento é CARTÃO DE CRÉDITO (pagamento integral antecipado):
 // não cabe rescisão unilateral por desistência. ATENÇÃO: validar com advogado antes de uso.

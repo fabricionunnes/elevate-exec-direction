@@ -40,6 +40,7 @@ interface Negativacao {
   cliente: { id: string; nome: string | null; documento: string | null } | null;
   empresa: { id: string; nome: string; status: string | null } | null;
   parcela_id: string | null;
+  parcela_situacao?: string | null;
   chave_ignorar?: string;
   ignorado?: boolean;
   aviso?: { situacao: string; motivo: string | null; em_negativacao_em: string | null; passa_a_valer_em: string | null; enviado_em: string | null } | null;
@@ -120,6 +121,7 @@ interface Linha {
   avisoEm: string | null;
   vesperaEm: string | null;
   envios: Envio[];
+  pagaNoNexus: boolean;
 }
 
 const COR: Record<string, string> = {
@@ -301,6 +303,8 @@ export function NegativacoesPanel() {
         avisoEm: i.aviso?.enviado_em || null,
         vesperaEm: i.aviso_vespera_em || null,
         envios: i.envios || [],
+        // negativação viva no Asaas em cima de parcela que o Nexus já deu como paga: alguém precisa olhar
+        pagaNoNexus: grupo !== "encerrada" && i.parcela_situacao === "paid",
       };
     });
     const doNexus: Linha[] = atrasadas.map((a) => ({
@@ -332,6 +336,7 @@ export function NegativacoesPanel() {
       avisoEm: null,
       vesperaEm: null,
       envios: [],
+      pagaNoNexus: false,
     }));
     return [...doAsaas, ...doNexus];
   }, [itens, atrasadas]);
@@ -564,6 +569,7 @@ export function NegativacoesPanel() {
                         {l.inativa && <p className="text-xs text-muted-foreground">Cadastro inativo no Nexus</p>}
                         {l.semCadastro && <p className="text-xs text-muted-foreground">Sem cadastro no Nexus com esse documento</p>}
                         {l.semParcela && <p className="text-xs font-medium text-destructive">Sem parcela no Nexus</p>}
+                        {l.pagaNoNexus && <p className="max-w-[320px] text-xs font-medium text-destructive">Atenção: no Nexus esta parcela consta como paga. Confira antes de manter a negativação.</p>}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right">
                         <p>{brl(l.valor)}</p>

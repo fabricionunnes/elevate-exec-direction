@@ -526,6 +526,30 @@
 }
 
 @layer components {
+  /* Barra do topo da tela inicial do Nexus (OnboardingTasksPage). Com todos os menus do master a linha
+     passava da largura da página e as ações caíam para a segunda linha (31/12/2026). Os menus ficam só com
+     o nome: o ícone da frente sai, a seta fica pequena. Cabe numa linha a partir de 1280 px. */
+  .nx-topo {
+    margin-top: 12px;
+    padding: 6px 8px 6px 12px;
+    column-gap: 1px;
+    border: 1px solid hsl(var(--border) / 0.7);
+    border-radius: 16px;
+    background: hsl(var(--card) / 0.5);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .nx-topo > button { height: 34px; padding-inline: 7px; gap: 4px; border-radius: 10px; white-space: nowrap; font-weight: 500; }
+  .nx-topo > button > svg:first-child { display: none; }
+  .nx-topo > button > svg:last-child { width: 12px; height: 12px; opacity: 0.55; }
+  .nx-topo > div:last-child { margin-left: auto; padding-left: 10px; border-left: 1px solid hsl(var(--border) / 0.7); }
+  @media (min-width: 1280px) { .nx-topo { flex-wrap: nowrap; } }
+  @media (max-width: 1399px) {
+    .nx-topo > button { font-size: 13px; }
+    .nx-topo .nx-topo-rotulo { display: none; }
+  }
+  @media (max-width: 1279px) { .nx-topo > button > svg:last-child { display: none; } }
+
   /* Menu lateral das telas do Nexus (MenuPainel.tsx), no desenho do menu do dashboard do CRM.
      Só aparece no computador; em tela menor a tela usa a faixa de abas. */
   .nx-menu { display: none; }
