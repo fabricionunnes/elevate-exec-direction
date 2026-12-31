@@ -1407,14 +1407,16 @@ const DashboardMetricsInterno = ({
   return (
     <div className="space-y-4 sm:space-y-5 lg:space-y-3 mb-4 sm:mb-6 lg:mb-4">
       {/* Summary Row - Always Visible - Mobile Optimized */}
-      <div className="relative grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
+      {/* Celular (31/12/2026): os 8 indicadores em 2 fileiras de 4, sem o ícone, em vez de 5 cartões grandes
+          com um sobrando sozinho e 3 escondidos (NPS, Saúde e Meta só apareciam no computador). */}
+      <div className="relative grid grid-cols-4 lg:grid-cols-8 gap-1.5 sm:gap-2.5">
         {/* Natal 2026: festão nos indicadores até 25/12 */}
         {ehNatalTela() && <FestaoIndicadores />}
         <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirAtivas}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Ativas</p>
-              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-primary" />
               </div>
             </div>
@@ -1434,10 +1436,10 @@ const DashboardMetricsInterno = ({
           className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5"
           onClick={abrirProjetos}
         >
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Projetos</p>
-              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
                 <Package className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-500" />
               </div>
             </div>
@@ -1447,10 +1449,10 @@ const DashboardMetricsInterno = ({
         </Card>
 
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", projectMetrics.churnSignaled > 0 && "border-amber-500/40")} onClick={abrirPedidosCancelamento}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Solicitou Canc.</p>
-              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
                 <XCircle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", projectMetrics.churnSignaled > 0 ? "text-amber-500" : "text-muted-foreground")} />
               </div>
             </div>
@@ -1460,10 +1462,10 @@ const DashboardMetricsInterno = ({
         </Card>
 
         <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={() => abrirTarefas("today", todayTasks.map(t => t.id), "Tarefas de hoje")}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Hoje</p>
-              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
                 <ListTodo className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-blue-500" />
               </div>
             </div>
@@ -1473,10 +1475,10 @@ const DashboardMetricsInterno = ({
         </Card>
 
         <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", taskMetrics.overdueTasks > 0 && "border-red-500/40")} onClick={() => abrirTarefas("overdue", overdueTasks.map(t => t.id), "Tarefas atrasadas")}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Atrasadas</p>
-              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
                 <AlertTriangle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", taskMetrics.overdueTasks > 0 ? "text-red-500" : "text-muted-foreground")} />
               </div>
             </div>
@@ -1485,11 +1487,11 @@ const DashboardMetricsInterno = ({
           </CardContent>
         </Card>
 
-        <Card className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirNps}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+        <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirNps}>
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">NPS</p>
-              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
                 <Star className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", npsMetrics.averageNps === null ? "text-muted-foreground" : npsMetrics.averageNps >= 9 ? "text-green-500" : npsMetrics.averageNps >= 7 ? "text-yellow-500" : "text-red-500")} />
               </div>
             </div>
@@ -1501,16 +1503,16 @@ const DashboardMetricsInterno = ({
         </Card>
 
         <Card
-          className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 group relative"
+          className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 group relative"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('button')) return;
             abrirSaude();
           }}
         >
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Saúde</p>
-              <div className={cn("lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0",
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0",
                 healthMetrics.averageScore === null ? "bg-muted" :
                 healthMetrics.averageScore >= 80 ? "bg-green-500/10" :
                 healthMetrics.averageScore >= 60 ? "bg-yellow-500/10" :
@@ -1549,11 +1551,11 @@ const DashboardMetricsInterno = ({
           </CardContent>
         </Card>
 
-        <Card className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirMeta}>
-          <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
+        <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirMeta}>
+          <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Meta</p>
-              <div className="lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
                 <Target className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-teal-500" />
               </div>
             </div>
@@ -1568,15 +1570,16 @@ const DashboardMetricsInterno = ({
       {/* Tabbed Details - Mobile Optimized */}
       <Tabs value={abaAtiva} className="w-full" onValueChange={trocarAba}>
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
-        <TabsList className={cn("w-full lg:flex-1 grid grid-cols-8 h-8 sm:h-9", menuExterno && "xl:hidden")}>
-          <TabsTrigger value="empresas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Building2 className="h-3 w-3" /><span className="hidden sm:inline">Empresas</span><span className="sm:hidden">Emp</span></TabsTrigger>
-          <TabsTrigger value="agenda" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Calendar className="h-3 w-3" /><span className="hidden sm:inline">Agenda</span><span className="sm:hidden">Ag</span></TabsTrigger>
-          <TabsTrigger value="tarefas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><ListTodo className="h-3 w-3" /><span className="hidden sm:inline">Tarefas</span><span className="sm:hidden">Tar</span></TabsTrigger>
-          <TabsTrigger value="metas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Target className="h-3 w-3" />Metas</TabsTrigger>
-          <TabsTrigger value="cadastro" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><ClipboardCheck className="h-3 w-3" /><span className="hidden sm:inline">Cadastro</span><span className="sm:hidden">Cad</span></TabsTrigger>
-          <TabsTrigger value="parcelas" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><CreditCard className="h-3 w-3" /><span className="hidden sm:inline">Parcelas</span><span className="sm:hidden">Par</span></TabsTrigger>
-          <TabsTrigger value="nps" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><Star className="h-3 w-3" />NPS</TabsTrigger>
-          <TabsTrigger value="csat" className="text-[10px] sm:text-xs gap-0.5 sm:gap-1 px-0.5 sm:px-2"><SmilePlus className="h-3 w-3" />CSAT</TabsTrigger>
+        {/* Celular (31/12/2026): 2 fileiras de 4 com o nome inteiro, no lugar de 8 abas espremidas com sigla ("Emp", "Ag", "Tar"). */}
+        <TabsList className={cn("w-full lg:flex-1 grid grid-cols-4 sm:grid-cols-8 h-auto sm:h-9 gap-1 sm:gap-0", menuExterno && "xl:hidden")}>
+          <TabsTrigger value="empresas" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><Building2 className="h-3 w-3" />Empresas</TabsTrigger>
+          <TabsTrigger value="agenda" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><Calendar className="h-3 w-3" />Agenda</TabsTrigger>
+          <TabsTrigger value="tarefas" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><ListTodo className="h-3 w-3" />Tarefas</TabsTrigger>
+          <TabsTrigger value="metas" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><Target className="h-3 w-3" />Metas</TabsTrigger>
+          <TabsTrigger value="cadastro" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><ClipboardCheck className="h-3 w-3" />Cadastro</TabsTrigger>
+          <TabsTrigger value="parcelas" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><CreditCard className="h-3 w-3" />Parcelas</TabsTrigger>
+          <TabsTrigger value="nps" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><Star className="h-3 w-3" />NPS</TabsTrigger>
+          <TabsTrigger value="csat" className="text-[11px] sm:text-xs gap-1 px-1 sm:px-2 py-1.5 sm:py-1"><SmilePlus className="h-3 w-3" />CSAT</TabsTrigger>
         </TabsList>
         {/* Tela inicial compacta (30/11/2026): LTV e churn viram uma linha ao lado das abas; os dois
             gráficos grandes abrem em "ver gráficos". No celular os gráficos seguem sempre abertos. */}

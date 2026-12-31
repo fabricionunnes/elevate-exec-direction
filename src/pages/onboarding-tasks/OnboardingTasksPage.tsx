@@ -44,6 +44,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { BuscaAplicativos, type AppDaBusca } from "@/components/onboarding-tasks/BuscaAplicativos";
+import { MenuCelular, type AcaoMenu, type AtalhoMenu } from "@/components/onboarding-tasks/MenuCelular";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Select,
   SelectContent,
@@ -1908,6 +1910,7 @@ const OnboardingTasksPage = () => {
 
   // Catálogo da busca de aplicativos: mesmas regras de acesso dos menus da tela (21/10/2026).
   const ehCEO = currentUserEmail === "fabricio@universidadevendas.com.br";
+  const ehCelular = useIsMobile();
   const ehStaffInterno = isMaster || isAdmin || isCS || isConsultant || ["closer", "sdr", "social_setter", "bdr", "head_comercial", "rh", "financeiro", "marketing", "juridico"].includes(currentUserRole || "");
   // Projeto "Time de IA" da própria UNV (onboarding_projects); enquanto o módulo é só interno, o atalho aponta direto pra ele
   const TIME_IA_UNV_PATH = "/time-ia/30991de4-61d1-4261-af7e-d814b812c4ad";
@@ -2017,7 +2020,44 @@ const OnboardingTasksPage = () => {
     ] : []),
     ...(isAdmin ? [{ titulo: "Relatório de Vendas do Mês", caminho: "/sales-report", grupo: "Administrar" }] : []),
     ...(isAdmin && !ehCEO ? [{ titulo: "Painel do Líder", caminho: "/onboarding-tasks/leader", grupo: "Gestão" }] : []),
+    // Estavam nos menus do computador e faltavam aqui (31/12/2026). O menu do celular sai desta lista.
+    { titulo: "E-mail", caminho: "/email", grupo: "Operações", palavras: "caixa de entrada gmail mensagens" },
+    { titulo: isAdmin ? "Conexões WhatsApp" : "Conexão WhatsApp", caminho: isAdmin ? "/onboarding-tasks/conexoes-whatsapp" : "/onboarding-tasks/minhas-conexoes-whatsapp", grupo: "Operações", palavras: "instância qr code número conectar" },
+    ...(canCreateCompany ? [{ titulo: "Nova Empresa", caminho: "/onboarding-tasks/companies/new", grupo: "Administrar", palavras: "cadastrar cliente criar" }] : []),
+    ...(canAccessAnalytics && (isAdmin || isCS) ? [{ titulo: "Cancelamentos", caminho: "/onboarding-tasks/cancellations", grupo: "Sucesso do Cliente", palavras: "churn encerrados" }] : []),
+    ...(canAccessAnalytics && (isAdmin || hasMenuPerm("financial")) ? [{ titulo: "Régua de Cobranças (regras)", caminho: "/onboarding-tasks/billing-rules", grupo: "Sucesso do Cliente", palavras: "cobrança lembrete aviso" }] : []),
+    ...(canAccessAnalytics ? [{ titulo: "Gerador de Slides", caminho: "/onboarding-tasks/slide-generator", grupo: "Administrar", palavras: "apresentação deck" }] : []),
+    ...(canAccessAnalytics && isAdmin ? [{ titulo: "Backup & Restauração", caminho: "/onboarding-tasks/database-backup", grupo: "Administrar", palavras: "banco de dados cópia" }] : []),
+    ...(isWhiteLabel && isAdmin && !ehCEO ? [{ titulo: "Painel White-Label", caminho: "/whitelabel-admin", grupo: "Gestão" }] : []),
   ];
+
+  // Menu do celular (MenuCelular.tsx): o que abre janela na própria tela, com a mesma regra dos menus do computador.
+  const acoesDoMenu: AcaoMenu[] = [
+    ...(currentUserRole && currentStaffId ? [{ titulo: "Minhas Tarefas", grupo: "Operações", acao: () => setShowMyTasks(true) }] : []),
+    ...((canAccessCalendar || isConsultant || isCS) && currentStaffId ? [{ titulo: "Minhas Reuniões", grupo: "Operações", palavras: "agenda", acao: () => setShowMeetings(true) }] : []),
+    ...(canCreateCompany ? [{ titulo: "Novo Projeto", grupo: "Administrar", palavras: "criar projeto", acao: () => setShowCreateDialog(true) }] : []),
+    ...(canCreateCompany || isAdmin ? [{ titulo: "Painel NPS", grupo: "Engajamento", palavras: "satisfação pesquisa", acao: () => setShowNPSGlobalDialog(true) },
+                                       { titulo: "Painel CSAT", grupo: "Engajamento", palavras: "satisfação pesquisa", acao: () => setShowCSATGlobalDialog(true) }] : []),
+    ...(canAccessAnalytics && (isAdmin || isCS) ? [{ titulo: "Tarefas sem responsável", grupo: "Sucesso do Cliente", acao: () => setShowUnassignedTasks(true) }] : []),
+    ...(canAccessAnalytics && isAdmin ? [{ titulo: "Indicações", grupo: "Administrar", acao: () => setActiveDashboardTab("referrals") },
+                                         { titulo: "Enviar Comunicado", grupo: "Administrar", palavras: "aviso clientes", acao: () => setShowAnnouncementDialog(true) }] : []),
+    ...(isAdmin ? [{ titulo: "Controle de Acesso", grupo: "Administrar", palavras: "permissões", acao: () => setShowAccessControlPanel(true) }] : []),
+  ];
+  const atalhosDoMenu: AtalhoMenu[] = [
+    ...(ehCEO ? [{ titulo: "Cockpit", Icone: Gauge, destaque: true, caminho: "/onboarding-tasks/cockpit" }] : []),
+    ...(currentUserRole && currentStaffId ? [{ titulo: "Minhas tarefas", Icone: CheckCircle2, acao: () => setShowMyTasks(true) }] : []),
+    { titulo: "Gerenciador", Icone: LayoutGrid, caminho: "/onboarding-tasks/task-manager" },
+    { titulo: "E-mail", Icone: Mail, caminho: "/email" },
+    ...((canAccessCalendar || isConsultant || isCS) && currentStaffId ? [{ titulo: "Reuniões", Icone: Video, acao: () => setShowMeetings(true) }] : []),
+    ...(canAccessCRM ? [{ titulo: "CRM", Icone: Target, caminho: "/crm" }] : []),
+    ...(canAccessFinancial ? [{ titulo: "Financeiro", Icone: Calculator, caminho: "/onboarding-tasks/financeiro/recorrencias" }] : []),
+    ...(ehCEO || isMaster ? [{ titulo: "MRR", Icone: DollarSign, caminho: "/onboarding-tasks/mrr" }] : []),
+    ...(canCreateCompany ? [{ titulo: "Novo projeto", Icone: Plus, acao: () => setShowCreateDialog(true) },
+                            { titulo: "Nova empresa", Icone: Building2, caminho: "/onboarding-tasks/companies/new" }] : []),
+  ];
+  const empresasDoMenu = companies
+    .filter((c) => !(currentUserRole === "consultant" && currentStaffId) || c.consultant_id === currentStaffId || c.cs_id === currentStaffId)
+    .map((c) => ({ id: c.id, nome: c.name, ativa: c.status === "active" }));
 
   if (loading) {
     return (
@@ -2066,326 +2106,23 @@ const OnboardingTasksPage = () => {
               <WelcomeHeader className="text-xs sm:text-sm text-muted-foreground hidden sm:block" />
             </div>
             
-            {/* Mobile Actions - Compact */}
-            <div className="flex items-center gap-1 sm:hidden">
-              {/* Quick action buttons visible on mobile */}
+            {/* Celular (31/12/2026, Fabrício: "o acesso ao menu está muito ruim, tem um botão de + e nele que
+                acesso tudo e nem tem tudo lá"). Saiu a fileira de ícones sem nome e a lista solta do "+":
+                agora é a busca e um botão Menu, que abre tudo o que o computador tem (MenuCelular.tsx). */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
               {currentUserRole && currentStaffId && (
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setShowMyTasks(true)} title="Minhas Tarefas">
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setShowMyTasks(true)} title="Minhas Tarefas" aria-label="Minhas Tarefas">
                   <CheckCircle2 className="h-4 w-4" />
                 </Button>
               )}
-              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigate("/onboarding-tasks/task-manager")} title="Gerenciador">
-                <LayoutGrid className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigate("/email")} title="Meus e-mails">
-                <Mail className="h-4 w-4" />
-              </Button>
-              {(currentUserEmail === "fabricio@universidadevendas.com.br" || isMaster) && (
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigate("/onboarding-tasks/mrr")} title="MRR">
-                  <DollarSign className="h-4 w-4" />
-                </Button>
-              )}
-              {currentUserEmail === "fabricio@universidadevendas.com.br" && (
-                <Button variant="default" size="icon" className="h-8 w-8" onClick={() => navigate("/onboarding-tasks/cockpit")} title="Cockpit UNV">
-                  <Gauge className="h-4 w-4" />
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8">
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56 max-h-[70vh] overflow-y-auto">
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/companies/new")}>
-                      <Building2 className="h-4 w-4 mr-2" />
-                      Nova Empresa
-                    </DropdownMenuItem>
-                  )}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => setShowCreateDialog(true)}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      Novo Projeto
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  {/* Reuniões */}
-                  {(canAccessCalendar || isConsultant || isCS) && currentStaffId && (
-                    <DropdownMenuItem onClick={() => setShowMeetings(true)}>
-                      <Video className="h-4 w-4 mr-2" />
-                      Reuniões
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/office")}>
-                    <Video className="h-4 w-4 mr-2" />
-                    Escritório UNV
-                  </DropdownMenuItem>
-                {/* Escritório 3D dos agentes IA — somente master */}
-                  {isMaster && (
-                    <DropdownMenuItem onClick={() => navigate("/office")}>
-                      <Gamepad2 className="h-4 w-4 mr-2" />
-                      Escritório Agentes
-                    </DropdownMenuItem>
-                  )}
-                  {/* ROI dos Clientes */}
-                  {isAdmin && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/roi-clientes")}>
-                      <TrendingUp className="h-4 w-4 mr-2" />
-                      ROI dos Clientes
-                    </DropdownMenuItem>
-                  )}
-                  {/* Pipeline de Renovações */}
-                  {isAdmin && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/renovacoes")}>
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Pipeline de Renovações
-                    </DropdownMenuItem>
-                  )}
-                  {/* Contratos */}
-                  {(isAdmin || isCS || currentUserRole === "closer") && (
-                    <DropdownMenuItem onClick={() => navigate("/contratos?history=true")}>
-                      <FileText className="h-4 w-4 mr-2" />
-                      Contratos
-                    </DropdownMenuItem>
-                  )}
-                  {/* Assinaturas Eletrônicas */}
-                  {isAdmin && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/assinaturas")}>
-                      <FileSignature className="h-4 w-4 mr-2" />
-                      Assinaturas
-                    </DropdownMenuItem>
-                  )}
-                  {/* UNV Board */}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/board-unv")}>
-                      <Crown className="h-4 w-4 mr-2" />
-                      UNV Board
-                    </DropdownMenuItem>
-                  )}
-                  {/* Hotseat */}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/hotseat")}>
-                      <Heart className="h-4 w-4 mr-2" />
-                      Hotseat
-                    </DropdownMenuItem>
-                  )}
-                  {/* Consultorias */}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/consultorias")}>
-                      <Briefcase className="h-4 w-4 mr-2" />
-                      Consultorias
-                    </DropdownMenuItem>
-                  )}
-                  {/* Onboarding */}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding")}>
-                      <BookOpen className="h-4 w-4 mr-2" />
-                      Onboarding
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={() => navigate("/processos")}>
-                    <BookOpen className="h-4 w-4 mr-2" />
-                    Manual de Processos
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/nota-fiscal")}>
-                    <FileText className="h-4 w-4 mr-2" />
-                    Nota Fiscal
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/whatsapp")}>
-                    <MessageSquare className="h-4 w-4 mr-2" />
-                    UNV Disparador
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/whatsapp-hub")}>
-                    <MessageSquare className="h-4 w-4 mr-2" />
-                    WhatsApp Hub
-                  </DropdownMenuItem>
-                  {/* Vagas RH */}
-                  {canAccessHR && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/vagas")}>
-                      <Briefcase className="h-4 w-4 mr-2" />
-                      Vagas (RH)
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/b2b-prospection")}>
-                    <Target className="h-4 w-4 mr-2" />
-                    Prospecção B2B
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/slide-generator")}>
-                    <Presentation className="h-4 w-4 mr-2" />
-                    Gerador de Slides
-                  </DropdownMenuItem>
-                  {isAdmin && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setShowAnnouncementDialog(true)}>
-                        <Megaphone className="h-4 w-4 mr-2" />
-                        Enviar Comunicado
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/services")}>
-                        <Package className="h-4 w-4 mr-2" />
-                        Serviços
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/import")}>
-                        <Upload className="h-4 w-4 mr-2" />
-                        Importar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/reschedule")}>
-                        <CalendarClock className="h-4 w-4 mr-2" />
-                        Reagendar Tarefas
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/renewals")}>
-                        <RefreshCw className="h-4 w-4 mr-2" />
-                        Renovações
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/cancellations-retention")}>
-                        <AlertTriangle className="h-4 w-4 mr-2" />
-                        Cancelamentos & Retenção
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/activity-history")}>
-                        <History className="h-4 w-4 mr-2" />
-                        Histórico de Atividades
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setShowNPSGlobalDialog(true)}>
-                        <TrendingUp className="h-4 w-4 mr-2" />
-                        Painel NPS
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowCSATGlobalDialog(true)}>
-                        <MessageSquareHeart className="h-4 w-4 mr-2" />
-                        Painel CSAT
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/results")}>
-                        <BarChart3 className="h-4 w-4 mr-2" />
-                        Resultados
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/gamificacao-geral")}>
-                        <Gamepad2 className="h-4 w-4 mr-2" />
-                        Gamificação Geral
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/commercial-actions")}>
-                        <Target className="h-4 w-4 mr-2" />
-                        Ações Comerciais
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/churn-prediction")}>
-                        <TrendingDown className="h-4 w-4 mr-2" />
-                        Previsão de Churn
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/cohort-retention")}>
-                        <Users2 className="h-4 w-4 mr-2" />
-                        Análise de Cohort
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/executive")}>
-                        <Activity className="h-4 w-4 mr-2" />
-                        Dashboard Executivo
-                      </DropdownMenuItem>
-                      {currentUserEmail === "fabricio@universidadevendas.com.br" && (
-                        <>
-                          <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/master-ai")}>
-                            <Sparkles className="h-4 w-4 mr-2" />
-                            IA
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/ceo")}>
-                            <Crown className="h-4 w-4 mr-2" />
-                            Painel do CEO
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/cockpit")}>
-                            <Gauge className="h-4 w-4 mr-2" />
-                            Cockpit UNV
-                          </DropdownMenuItem>
-                          {isMaster && (
-                            <DropdownMenuItem onClick={() => navigate("/painel-de-controle")}>
-                              <Gauge className="h-4 w-4 mr-2" />
-                              Painel de Controle
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/mrr")}>
-                            <DollarSign className="h-4 w-4 mr-2" />
-                            MRR
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                      {canAccessFinancial && (
-                        <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/financeiro/recorrencias")}>
-                          <Calculator className="h-4 w-4 mr-2" />
-                          Financeiro
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setShowAccessControlPanel(true)}>
-                        <Eye className="h-4 w-4 mr-2" />
-                        Controle de Acesso
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {/* Ponto de Encontro no menu mobile */}
-                  {(isMaster || isAdmin || isCS || isConsultant || ["closer","sdr","social_setter","bdr","head_comercial","rh","financeiro","marketing","juridico"].includes(currentUserRole || "")) && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => navigate("/ponto-de-encontro")}
-                        className="text-violet-500 font-semibold focus:text-violet-400">
-                        <GraduationCap className="h-4 w-4 mr-2 text-violet-500" />
-                        Ponto de Encontro
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {canCreateCompany && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/staff")}>
-                      <Users className="h-4 w-4 mr-2" />
-                      Equipe
-                    </DropdownMenuItem>
-                  )}
-                  {/* Resultados for CS and consultants */}
-                  {canAccessCRM && (
-                    <DropdownMenuItem onClick={() => navigate("/crm")}>
-                      <Target className="h-4 w-4 mr-2" />
-                      CRM Comercial
-                    </DropdownMenuItem>
-                  )}
-                  {canAccessResults && !isAdmin && (
-                    <DropdownMenuItem onClick={() => navigate("/onboarding-tasks/results")}>
-                      <BarChart3 className="h-4 w-4 mr-2" />
-                      Resultados
-                    </DropdownMenuItem>
-                  )}
-                  {/* UNV Academy */}
-                  {canAccessAnalytics && (
-                    <>
-                      <DropdownMenuItem onClick={() => navigate("/pdi")}>
-                        <Target className="h-4 w-4 mr-2" />
-                        PDI
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/academy")}>
-                        <GraduationCap className="h-4 w-4 mr-2" />
-                        UNV Academy
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => navigate("/unv-profile")}>
-                        <Users className="h-4 w-4 mr-2" />
-                        UNV Profile
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {/* UNV Circle */}
-                  {canAccessCircle && (
-                    <DropdownMenuItem onClick={() => navigate("/circle")}>
-                      <Sparkles className="h-4 w-4 mr-2" />
-                      UNV Circle
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setShowStaffSettings(true)}>
-                    <User className="h-4 w-4 mr-2" />
-                    Meu Perfil
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={async () => {
-                    await supabase.auth.signOut();
-                    navigate("/onboarding-tasks/login");
-                  }}>
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Sair
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <MenuCelular
+                apps={appsDaBusca}
+                acoes={acoesDoMenu}
+                atalhos={atalhosDoMenu}
+                empresas={empresasDoMenu}
+                aoAbrirPerfil={() => setShowStaffSettings(true)}
+                aoSair={async () => { await supabase.auth.signOut(); navigate("/onboarding-tasks/login"); }}
+              />
             </div>
 
           </div>
@@ -3130,10 +2867,11 @@ const OnboardingTasksPage = () => {
               </div>
             </div>
 
-            {/* Filters Row - Horizontal Scroll on Mobile */}
-            <div className="flex items-end gap-2 overflow-x-auto pb-1 -mx-2 px-2 sm:mx-0 sm:px-0 sm:overflow-visible lg:pb-0 lg:shrink-0">
+            {/* Filtros: no celular ficam lado a lado na largura da tela e a saúde vai para a linha de baixo.
+                Antes era uma faixa que rolava para o lado, com "Tod..." cortado (31/12/2026). */}
+            <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap lg:shrink-0">
               {currentUserRole !== "consultant" && (
-                <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+                <div className="flex flex-col gap-0.5 flex-1 min-w-0 sm:flex-none sm:min-w-[150px] lg:min-w-[172px]">
                   <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Consultores</span>
                   <SearchableSelect
                     value={filterConsultant}
@@ -3141,12 +2879,12 @@ const OnboardingTasksPage = () => {
                     className="h-8 sm:h-9 text-xs sm:text-sm"
                     placeholder="Todos"
                     emptyMessage="Ninguém com esse nome."
-                    options={[{ value: "all", label: "Todos os consultores" }, ...consultants.map((c) => ({ value: c.id, label: c.name }))]}
+                    options={[{ value: "all", label: ehCelular ? "Todos" : "Todos os consultores" }, ...consultants.map((c) => ({ value: c.id, label: c.name }))]}
                   />
                 </div>
               )}
 
-              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0 sm:flex-none sm:min-w-[150px] lg:min-w-[172px]">
                 <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Serviços</span>
                 <SearchableSelect
                   value={filterService}
@@ -3154,11 +2892,11 @@ const OnboardingTasksPage = () => {
                   className="h-8 sm:h-9 text-xs sm:text-sm"
                   placeholder="Todos"
                   emptyMessage="Nenhum serviço com esse nome."
-                  options={[{ value: "all", label: "Todos os serviços" }, ...services.map((sv) => ({ value: sv.slug, label: sv.name }))]}
+                  options={[{ value: "all", label: ehCelular ? "Todos" : "Todos os serviços" }, ...services.map((sv) => ({ value: sv.slug, label: sv.name }))]}
                 />
               </div>
 
-              <div className="flex flex-col gap-0.5 min-w-[120px] sm:min-w-[150px] lg:min-w-[172px]">
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0 sm:flex-none sm:min-w-[150px] lg:min-w-[172px]">
                 <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Status</span>
                 <SearchableSelect
                   value={filterStatus}
@@ -3167,15 +2905,15 @@ const OnboardingTasksPage = () => {
                   placeholder="Todos"
                   emptyMessage="Nenhum status com esse nome."
                   options={[
-                    { value: "all", label: "Todos os status" }, { value: "active", label: "Ativo" }, { value: "cancellation_signaled", label: "Sinalizou" },
+                    { value: "all", label: ehCelular ? "Todos" : "Todos os status" }, { value: "active", label: "Ativo" }, { value: "cancellation_signaled", label: "Sinalizou" },
                     { value: "notice_period", label: "Aviso" }, { value: "closed", label: "Encerrado" },
                   ]}
                 />
               </div>
 
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 basis-full sm:basis-auto">
                 <span className="text-[10px] sm:text-xs text-muted-foreground font-medium lg:hidden">Saúde do cliente</span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 [&>button]:flex-1 [&>button]:justify-center sm:[&>button]:flex-none">
                   {([["all", "Todos", ""], ["green", "Verde", "#22c55e"], ["yellow", "Amarelo", "#eab308"], ["red", "Vermelho", "#ef4444"]] as const).map(([k, lbl, color]) => (
                     <button
                       key={k}
