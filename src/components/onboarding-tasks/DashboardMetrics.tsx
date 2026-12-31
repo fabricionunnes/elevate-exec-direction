@@ -1416,7 +1416,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Ativas</p>
-              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-primary/10 items-center justify-center shrink-0">
                 <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-primary" />
               </div>
             </div>
@@ -1439,7 +1439,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Projetos</p>
-              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-indigo-500/10 items-center justify-center shrink-0">
                 <Package className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-500" />
               </div>
             </div>
@@ -1452,7 +1452,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Solicitou Canc.</p>
-              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg items-center justify-center shrink-0", projectMetrics.churnSignaled > 0 ? "bg-amber-500/10" : "bg-muted")}>
                 <XCircle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", projectMetrics.churnSignaled > 0 ? "text-amber-500" : "text-muted-foreground")} />
               </div>
             </div>
@@ -1465,7 +1465,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Hoje</p>
-              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-blue-500/10 items-center justify-center shrink-0">
                 <ListTodo className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-blue-500" />
               </div>
             </div>
@@ -1478,7 +1478,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Atrasadas</p>
-              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg items-center justify-center shrink-0", taskMetrics.overdueTasks > 0 ? "bg-red-500/10" : "bg-muted")}>
                 <AlertTriangle className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", taskMetrics.overdueTasks > 0 ? "text-red-500" : "text-muted-foreground")} />
               </div>
             </div>
@@ -1491,7 +1491,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">NPS</p>
-              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg items-center justify-center shrink-0", npsMetrics.averageNps === null ? "bg-muted" : npsMetrics.averageNps >= 9 ? "bg-green-500/10" : npsMetrics.averageNps >= 7 ? "bg-yellow-500/10" : "bg-red-500/10")}>
                 <Star className={cn("h-3 w-3 sm:h-3.5 sm:w-3.5", npsMetrics.averageNps === null ? "text-muted-foreground" : npsMetrics.averageNps >= 9 ? "text-green-500" : npsMetrics.averageNps >= 7 ? "text-yellow-500" : "text-red-500")} />
               </div>
             </div>
@@ -1512,7 +1512,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Saúde</p>
-              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg flex items-center justify-center shrink-0",
+              <div className={cn("hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg items-center justify-center shrink-0",
                 healthMetrics.averageScore === null ? "bg-muted" :
                 healthMetrics.averageScore >= 80 ? "bg-green-500/10" :
                 healthMetrics.averageScore >= 60 ? "bg-yellow-500/10" :
@@ -1555,7 +1555,7 @@ const DashboardMetricsInterno = ({
           <CardContent className="p-2 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Meta</p>
-              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 flex items-center justify-center shrink-0">
+              <div className="hidden sm:flex lg:hidden h-6 w-6 sm:h-7 sm:w-7 rounded-lg bg-teal-500/10 items-center justify-center shrink-0">
                 <Target className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-teal-500" />
               </div>
             </div>
