@@ -19,8 +19,60 @@ import {
   C, SERIES, tipStyle, n, pct, diaCurto, moeda, dataHora,
   Kpi, Grafico, ExportarDialog, PeriodoFiltro, intervalo, useStaffOptions, RodapeEscopo, type Periodo,
 } from "./dashboardShared";
+import { Campos, CK, Linhas, Nota, useDetalhe } from "./cockpit";
 
 const TIPO: Record<string, string> = { call: "Ligação", meeting: "Reunião", email: "E-mail", whatsapp: "WhatsApp", proposal: "Proposta", followup: "Follow-up", follow_up: "Follow-up", note: "Nota", task: "Tarefa", visit: "Visita", other: "Outro" };
+
+// ------------------------------------------------------------------ lista por trás de cada cartão
+type TipoListaAtiv = "total" | "concluidas" | "no_prazo" | "abertas" | "atrasadas" | "lentas";
+interface FiltroAtiv { from: string; to: string; dono: string | null }
+const situacaoAtiv = (a: any) => (a.status === "completed" ? "concluída" : a.atrasada ? "atrasada" : "em aberto");
+
+function AtividadePainel({ a }: { a: any }) {
+  const d = useDetalhe();
+  return (
+    <>
+      <Campos itens={[
+        ["Tipo", TIPO[a.tipo] || a.tipo], ["Situação", situacaoAtiv(a)], ["Responsável", a.dono || "sem responsável"], ["Lead", a.lead || "sem lead"],
+        ["Agendada para", a.quando ? dataHora(a.quando) : null], ["Concluída em", a.completed_at ? dataHora(a.completed_at) : null],
+        ["Criada em", a.created_at ? dataHora(a.created_at) : null], ["Tempo até concluir", a.status === "completed" && n(a.conclusao_s) >= 0 ? duracao(a.conclusao_s) : null],
+      ]} />
+      {a.lead_id && (
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/crm/leads/${a.lead_id}`} onClick={() => d.fecharTudo()} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white" style={{ background: "linear-gradient(90deg,#E91D2D,#FF8A3D)" }}>Abrir o lead</Link>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Atividades que formam o número do cartão, com as mesmas regras do painel (período, responsável e papel). */
+function AtividadesListaPainel({ tipo, filtro }: { tipo: TipoListaAtiv; filtro: FiltroAtiv }) {
+  const d = useDetalhe();
+  const [dados, setDados] = useState<any>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    (supabase as any).rpc("crm_atividades_lista", { p_from: filtro.from, p_to: filtro.to, p_dono: filtro.dono, p_tipo: tipo, p_limit: 300 })
+      .then(({ data, error }: any) => { if (!vivo) return; if (error) setErro(error.message); else setDados(data || { lista: [], total: 0 }); });
+    return () => { vivo = false; };
+  }, [tipo, filtro.from, filtro.to, filtro.dono]);
+  if (erro) return <Nota>Não deu para carregar a lista: {erro}</Nota>;
+  if (!dados) return <p className="text-sm py-6 text-center" style={{ color: CK.suave }}><Loader2 className="h-4 w-4 animate-spin inline mr-2" />Carregando as atividades...</p>;
+  const lista: any[] = dados.lista || [];
+  return (
+    <>
+      <Linhas vazio="Nenhuma atividade aqui com esses filtros." itens={lista.map((a) => ({
+        chave: a.id,
+        titulo: a.titulo || TIPO[a.tipo] || "Atividade",
+        sub: [TIPO[a.tipo] || a.tipo, a.lead || "sem lead", a.dono || "sem responsável", a.status === "completed" && a.completed_at ? `concluída em ${dataHora(a.completed_at)}` : a.quando ? `agendada para ${dataHora(a.quando)}` : ""].filter(Boolean).join(" · "),
+        valor: tipo === "lentas" ? duracao(a.conclusao_s) : situacaoAtiv(a),
+        onClick: () => d.abrir({ titulo: a.titulo || TIPO[a.tipo] || "Atividade", sub: a.lead || undefined, conteudo: <AtividadePainel a={a} /> }),
+      }))} />
+      {n(dados.total) > lista.length && <Nota>Mostrando {lista.length} de {n(dados.total).toLocaleString("pt-BR")}.</Nota>}
+    </>
+  );
+}
 
 interface Props {
   /** Fora da gestão, o painel fica travado no próprio responsável. */
@@ -55,6 +107,10 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
   useEffect(() => { carregar(); }, [carregar]);
 
   const k = dados?.kpis || {};
+  const filtroLista: FiltroAtiv = useMemo(() => {
+    const { from, to } = intervalo(periodo.key === "custom" && (!periodo.from || !periodo.to) ? { key: "30" } : periodo);
+    return { from: from.toISOString(), to: to.toISOString(), dono: dono === "all" ? null : dono };
+  }, [periodo, dono]);
   const { texto } = intervalo(periodo);
   const porDia = useMemo(() => (dados?.por_dia || []).map((d: any) => ({ dia: diaCurto(d.dia), concluidas: n(d.concluidas), agendadas: n(d.agendadas) })), [dados]);
   const porTipo = useMemo(() => (dados?.por_tipo || []).map((t: any) => ({ nome: TIPO[t.tipo] || t.tipo, total: n(t.total), concluidas: n(t.concluidas), abertas: n(t.abertas), atrasadas: n(t.atrasadas) })), [dados]);
@@ -135,12 +191,12 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
           ) : (
             <>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
-                <Kpi label="Atividades" valor={n(k.total).toLocaleString("pt-BR")} sub={`${n(k.leads_tocados)} leads tocados`} cor={C.cinza} />
-                <Kpi label="Concluídas" valor={n(k.concluidas).toLocaleString("pt-BR")} sub={pct(n(k.concluidas), n(k.total))} cor={C.verde} destaque />
-                <Kpi label="No prazo" valor={n(k.no_prazo).toLocaleString("pt-BR")} sub={`${pct(n(k.no_prazo), n(k.concluidas))} das concluídas`} cor={C.azul} />
-                <Kpi label="Em aberto" valor={n(k.abertas).toLocaleString("pt-BR")} cor={C.violeta} />
-                <Kpi label="Atrasadas" valor={n(k.atrasadas).toLocaleString("pt-BR")} sub={`${pct(n(k.atrasadas), n(k.abertas))} das abertas`} cor={C.vermelho} destaque />
-                <Kpi label="Tempo até concluir" valor={duracao(k.conclusao_media_s)} sub="da criação à conclusão" cor={C.amarelo} />
+                <Kpi painel={<AtividadesListaPainel tipo="total" filtro={filtroLista} />} label="Atividades" valor={n(k.total).toLocaleString("pt-BR")} sub={`${n(k.leads_tocados)} leads tocados`} cor={C.cinza} />
+                <Kpi painel={<AtividadesListaPainel tipo="concluidas" filtro={filtroLista} />} label="Concluídas" valor={n(k.concluidas).toLocaleString("pt-BR")} sub={pct(n(k.concluidas), n(k.total))} cor={C.verde} destaque />
+                <Kpi painel={<AtividadesListaPainel tipo="no_prazo" filtro={filtroLista} />} label="No prazo" valor={n(k.no_prazo).toLocaleString("pt-BR")} sub={`${pct(n(k.no_prazo), n(k.concluidas))} das concluídas`} cor={C.azul} />
+                <Kpi painel={<AtividadesListaPainel tipo="abertas" filtro={filtroLista} />} label="Em aberto" valor={n(k.abertas).toLocaleString("pt-BR")} cor={C.violeta} />
+                <Kpi painel={<AtividadesListaPainel tipo="atrasadas" filtro={filtroLista} />} label="Atrasadas" valor={n(k.atrasadas).toLocaleString("pt-BR")} sub={`${pct(n(k.atrasadas), n(k.abertas))} das abertas`} cor={C.vermelho} destaque />
+                <Kpi painel={<AtividadesListaPainel tipo="lentas" filtro={filtroLista} />} label="Tempo até concluir" valor={duracao(k.conclusao_media_s)} sub="da criação à conclusão" cor={C.amarelo} />
               </div>
 
               <div className="grid gap-3 lg:grid-cols-3">
