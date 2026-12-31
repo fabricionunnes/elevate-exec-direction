@@ -154,7 +154,7 @@ const LeadQualityPie = ({
   );
 };
 
-export const FunnelsOverviewTab = () => {
+export const FunnelsOverviewTab = ({ embutido }: { embutido?: boolean } = {}) => {
   const [loading, setLoading] = useState(true);
   const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
   const [stages, setStages] = useState<Stage[]>([]);
@@ -270,7 +270,7 @@ export const FunnelsOverviewTab = () => {
   const hasRange = !!(dateFrom || dateTo);
 
   return (
-    <div className="p-4 md:p-6 space-y-5">
+    <div className={embutido ? "space-y-5" : "p-4 md:p-6 space-y-5"}>
       <Card>
         <CardContent className="py-3 flex flex-wrap items-end gap-3">
           <div className="flex items-center gap-1.5 text-sm font-medium">

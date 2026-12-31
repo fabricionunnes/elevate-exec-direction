@@ -116,7 +116,7 @@ function somar(lista: PorForm[]) {
   return { totais: t, campanhas: [...camp.values()].sort((a, b) => b.visitas - a.visitas), aparelhos: [...ap.values()], recentes };
 }
 
-export function FormulariosTab() {
+export function FormulariosTab({ embutido }: { embutido?: boolean } = {}) {
   const navigate = useNavigate();
   const [forms, setForms] = useState<string[]>(FORMS.map((f) => f.value));
   const [periodo, setPeriodo] = useState("30d");
@@ -199,7 +199,7 @@ export function FormulariosTab() {
   const FormTag = ({ form }: { form: string }) => <Badge variant="secondary" className="text-[10px] font-normal">{cfgDe(form).label}</Badge>;
 
   return (
-    <div className="space-y-4 p-4">
+    <div className={embutido ? "space-y-4" : "space-y-4 p-4"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-72">
           <div className="mb-1 text-xs text-muted-foreground">Formulários</div>
