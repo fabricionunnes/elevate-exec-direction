@@ -51,13 +51,16 @@ export function SearchableSelect({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
+          title={selectedLabel}
           className={cn("w-full justify-between font-normal", !value && "text-muted-foreground", className)}
         >
           <span className="truncate">{selectedLabel || placeholder}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[220px] max-w-[92vw] p-0" align="start">
+      {/* A lista abre na largura do nome mais comprido (até 560px) e o nome quebra em linhas em vez de cortar
+          (Fabrício, 31/12/2026: nome completo nos filtros). */}
+      <PopoverContent className="w-max min-w-[max(220px,var(--radix-popover-trigger-width))] max-w-[min(560px,92vw)] p-0" align="start">
         <Command>
           <CommandInput placeholder="Pesquisar..." />
           <CommandList>
@@ -74,11 +77,11 @@ export function SearchableSelect({
                 >
                   <Check
                     className={cn(
-                      "mr-2 h-4 w-4",
+                      "mr-2 h-4 w-4 shrink-0 self-start mt-0.5",
                       value === option.value ? "opacity-100" : "opacity-0"
                     )}
                   />
-                  <span className="truncate">{option.label}</span>
+                  <span className="min-w-0 whitespace-normal break-words leading-snug">{option.label}</span>
                   {option.hint && (
                     <span className="ml-2 shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                       {option.hint}
