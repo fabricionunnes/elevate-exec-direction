@@ -125,6 +125,33 @@ async function sendTextMessage(
   }
 }
 
+// Nome e tipo de um documento a partir do link (ex.: .../Proposta-ELTI.pdf -> Proposta-ELTI.pdf, application/pdf).
+const MIME_DOC: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  csv: 'text/csv',
+  txt: 'text/plain',
+  zip: 'application/zip',
+};
+function documentoInfo(mediaUrl: string): { fileName: string; mimetype: string } {
+  let nome = '';
+  try {
+    const ultimo = new URL(mediaUrl).pathname.split('/').filter(Boolean).pop() || '';
+    nome = decodeURIComponent(ultimo);
+  } catch { /* link inválido: cai no padrão */ }
+  nome = nome.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
+  const ext = (nome.match(/\.([a-z0-9]{1,5})$/i)?.[1] || '').toLowerCase();
+  const mimetype = ext ? (MIME_DOC[ext] || 'application/octet-stream') : 'application/pdf';
+  if (!nome) nome = 'documento.pdf';
+  else if (!ext) nome = `${nome}.pdf`;
+  return { fileName: nome, mimetype };
+}
+
 // Send media message via Evolution API (image, video, audio, document)
 async function sendMediaMessage(
   instanceName: string, 
@@ -168,6 +195,14 @@ async function sendMediaMessage(
       media: mediaUrl,
       caption: caption || '',
     };
+
+    // Documento (31/12/2026): sem fileName e mimetype o WhatsApp entrega "dados, 3 MB" sem extensão e o
+    // celular não abre. Manda o nome do arquivo (do fim do link) e o tipo. Imagem, vídeo e áudio seguem iguais.
+    if (mediaType === 'document') {
+      const doc = documentoInfo(mediaUrl);
+      body.fileName = doc.fileName;
+      body.mimetype = doc.mimetype;
+    }
 
     // Audio messages don't support captions in WhatsApp
     if (mediaType === 'audio') {
