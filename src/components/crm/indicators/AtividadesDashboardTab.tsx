@@ -24,10 +24,15 @@ const TIPO: Record<string, string> = { call: "Ligação", meeting: "Reunião", e
 interface Props {
   /** Fora da gestão, o painel fica travado no próprio responsável. */
   lockedStaffId?: string | null;
+  /** Montada dentro da Visão geral: sem margem, sem título e sem seletor de período próprios. */
+  embutido?: boolean;
+  periodoExterno?: Periodo;
 }
 
-export function AtividadesDashboardTab({ lockedStaffId }: Props) {
-  const [periodo, setPeriodo] = useState<Periodo>({ key: "30" });
+export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno }: Props) {
+  // Dentro da Visão geral (embutido) o período vem de lá e o título é o da seção
+  const [periodoLocal, setPeriodo] = useState<Periodo>({ key: "30" });
+  const periodo = periodoExterno || periodoLocal;
   const [dados, setDados] = useState<any>(null);
   const [carregando, setCarregando] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -96,13 +101,13 @@ export function AtividadesDashboardTab({ lockedStaffId }: Props) {
   );
 
   return (
-    <div className="p-4 md:p-6 space-y-4 max-w-7xl">
+    <div className={embutido ? "space-y-4" : "p-4 md:p-6 space-y-4 max-w-7xl"}>
       <div className="flex flex-wrap items-center gap-2">
-        <ListChecks className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-bold">Atividades</h2>
+        {!embutido && <ListChecks className="h-5 w-5 text-primary" />}
+        {!embutido && <h2 className="text-lg font-bold">Atividades</h2>}
         <span className="text-xs text-muted-foreground">{texto}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <PeriodoFiltro value={periodo} onChange={setPeriodo} />
+          {!periodoExterno && <PeriodoFiltro value={periodo} onChange={setPeriodo} />}
           {!lockedStaffId && dados?.escopo?.mostrando !== "proprio" && <div className="w-[190px]"><SearchableSelect value={dono} onChange={setDono} options={[{ value: "all", label: "Todos os responsáveis" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]} /></div>}
           <Button variant="outline" size="sm" className="gap-1.5" onClick={carregar} disabled={carregando}><RefreshCw className={`h-3.5 w-3.5 ${carregando ? "animate-spin" : ""}`} /> Atualizar</Button>
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setExportOpen(true)} disabled={!dados}><Download className="h-3.5 w-3.5" /> Exportar</Button>
