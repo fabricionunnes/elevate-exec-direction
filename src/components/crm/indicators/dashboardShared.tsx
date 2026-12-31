@@ -185,9 +185,10 @@ export function PeriodoFiltro({ value, onChange }: { value: Periodo; onChange: (
 }
 
 // ------------------------------------------------------------------ visual
-export function Kpi({ label, valor, sub, cor, destaque, dica }: { label: string; valor: string; sub?: string; cor: string; destaque?: boolean; dica?: string }) {
+/** `painel`: o que abre ao clicar no cartão dentro do cockpit (a lista por trás do número). Sem ele, abre o resumo do indicador. */
+export function Kpi({ label, valor, sub, cor, destaque, dica, painel }: { label: string; valor: string; sub?: string; cor: string; destaque?: boolean; dica?: string; painel?: ReactNode }) {
   const d = useDetalhe();
-  const clique = d.ativo ? clicavel(() => d.abrir({ titulo: label, conteudo: <PainelIndicador valor={valor} linhas={sub ? [["Detalhe", sub]] : undefined} explicacao={dica} /> })) : {};
+  const clique = d.ativo ? clicavel(() => d.abrir({ titulo: label, sub: painel ? sub : undefined, conteudo: painel || <PainelIndicador valor={valor} linhas={sub ? [["Detalhe", sub]] : undefined} explicacao={dica} /> })) : {};
   return (
     <Card className="overflow-hidden relative" title={dica} {...clique}>
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${cor}, ${cor}55)` }} />
