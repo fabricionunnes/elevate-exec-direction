@@ -251,9 +251,12 @@ function Resultado({ d }: { d: DesenhoDados }) {
         <h3 className="text-[15px] font-semibold text-white">Resultado da turma: quanto gastou e quanto voltou</h3>
         <span className="text-xs text-white/60">Tráfego pago contra ingresso e Mastermind Alpha</span>
       </div>
-      <div className="grid divide-white/10 sm:grid-cols-2 sm:divide-x xl:grid-cols-4">
+      <div className="grid divide-white/10 sm:grid-cols-2 sm:divide-x lg:grid-cols-3 xl:grid-cols-5">
         <Item rotulo="Gastou em tráfego" valor={brl(d.gasto)} sub={d.ingressos ? `${brl(d.gasto / d.ingressos)} por ingresso vendido` : "Nenhum ingresso vendido ainda"} />
         <Item rotulo="Voltou em ingresso" valor={brl(d.receita)} sub={`${num(d.ingressos)} ${d.ingressos === 1 ? "pessoa" : "pessoas"} com ingresso pago${d.gasto > 0 ? ` · cobre ${Math.round((d.receita / d.gasto) * 100)}% do tráfego` : ""}`} />
+        {/* Fabrício, 31/12/2026: "aqui quero um card de quantidade de vendas também" · "não de ingresso, mas de algum serviço" */}
+        <Item rotulo="Vendas de serviço" valor={num(d.fechados)}
+          sub={!d.fechados ? "Nenhuma venda de serviço ainda. Ingresso não conta aqui" : `Fora o ingresso${mm ? ` · ticket médio ${brl(mm.faturado / d.fechados)}` : ""}${d.gasto > 0 ? ` · ${brl(d.gasto / d.fechados)} de tráfego por venda` : ""}`} />
         <Item rotulo="Faturou em Mastermind Alpha" valor={!d.fechados ? "R$ 0" : mm ? brl(mm.faturado) : "—"}
           sub={!d.fechados ? "Nenhuma venda fechada ainda" : mm ? `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · ${situacaoMM(mm)}` : `${num(d.fechados)} ${d.fechados === 1 ? "venda" : "vendas"} · lendo os valores no financeiro`} />
         <Item rotulo="Saldo da turma" valor={d.fechados && !mm ? "—" : `${saldo >= 0 ? "+" : "−"} ${brl(Math.abs(saldo))}`} cor={saldo >= 0 ? "#6EE7B7" : "#FCA5A5"}
