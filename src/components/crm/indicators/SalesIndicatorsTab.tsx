@@ -41,7 +41,8 @@ import { cn } from "@/lib/utils";
 import { getRemainingBusinessDaysInMonth } from "@/lib/businessDays";
 import { ImportSalesDialog } from "@/components/crm/ImportSalesDialog";
 import { TermVisionChart } from "@/components/crm/reports/TermVisionChart";
-import { ExportarDialog, type BlocoDashboard, BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_AZ_HEX, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
+import { ExportarDialog, type BlocoDashboard, BlocoVG, VG_CSS, VG_NAVY, VG_AZ, VG_TINTA, VG_VERDE, VG_VERMELHO, VG_CINZA } from "@/components/crm/indicators/dashboardShared";
+import { CK, CK_SERIES, ckTip, Campos, HeroReceita, Nota, PagamentosLista, PainelIndicador, PilulaSituacao, ResultadoMensal, Tiles, VendasLista, aReceber, brl, clicavel, funilDeEvento, situacaoVenda, useAbrirVenda, useDetalhe, useFatiaGrafico, usePontoGrafico, useVendasFinanceiro, type VendaFin } from "@/components/crm/indicators/cockpit";
 import { CRMMarketingCostsDialog } from "@/components/crm/indicators/CRMMarketingCostsDialog";
 
 interface CloserMetrics {
@@ -51,7 +52,10 @@ interface CloserMetrics {
   callsCompleted: number;
   noShow: number;
   salesQty: number;
+  /** faturamento: total vendido */
   revenue: number;
+  /** receita: o que entrou de fato no período (a meta conta sobre ela) */
+  received: number;
   metaPercent: number;
   conversion: number;
   ticketMedio: number;
@@ -68,6 +72,8 @@ interface SaleRecord {
   product: string;
   revenue: number;
   billing: number;
+  /** situação da venda no Financeiro (null enquanto carrega ou sem leitura) */
+  fin: VendaFin | null;
 }
 
 interface ForecastRecord {
@@ -168,6 +174,12 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
   const [totalGoals, setTotalGoals] = useState({ meta: 0, super: 0, hiper: 0 });
   const [filterStartDate, setFilterStartDate] = useState<Date>(startOfMonth(new Date()));
   const [filterEndDate, setFilterEndDate] = useState<Date>(endOfMonth(new Date()));
+  // Cockpit (31/12/2026): painéis de detalhe com Esc e a leitura de faturamento x receita recebida
+  const detalhe = useDetalhe();
+  const abrirVenda = useAbrirVenda();
+  const pontoGrafico = usePontoGrafico();
+  const fatiaGrafico = useFatiaGrafico();
+  const fin = useVendasFinanceiro(filterStartDate, filterEndDate);
   const [callStats, setCallStats] = useState({ total: 0, discador: 0, avulsa: 0, atendidas: 0 });
   const [leadsByFunnel, setLeadsByFunnel] = useState<{ name: string; count: number }[]>([]);
   const [funnelSort, setFunnelSort] = useState<{ key: string; dir: "asc" | "desc" }>({ key: "entradas", dir: "desc" });
@@ -568,6 +580,29 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
   };
 
   // ── Derived / filtered metrics ──
+  // Receita = o que entrou de fato (parcelas pagas no Financeiro, pela data do pagamento), com os
+  // mesmos filtros de closer e produto das vendas. A meta conta sobre ela (Fabrício, 31/12/2026).
+  const finCalc = useMemo(() => {
+    const passa = (x: { funil: string | null; produto: string | null }) => !funilDeEvento(x.funil) && (selectedProduct === "all" || x.produto === selectedProduct);
+    const doCloser = (x: { closer_staff_id: string | null }) => selectedCloser === "all" || x.closer_staff_id === selectedCloser;
+    const vendasTodas = fin.vendas.filter(passa), pagamentosTodos = fin.pagamentos.filter(passa);
+    const vendas = vendasTodas.filter(doCloser), pagamentos = pagamentosTodos.filter(doCloser);
+    const porVenda = new Map(vendasTodas.map((v) => [v.sale_id, v]));
+    const porCloser = new Map<string, number>();
+    pagamentosTodos.forEach((p) => { if (p.closer_staff_id) porCloser.set(p.closer_staff_id, (porCloser.get(p.closer_staff_id) || 0) + p.valor); });
+    const mesFiltro = format(filterStartDate, "yyyy-MM");
+    const porDia: Record<number, number> = {};
+    pagamentos.forEach((p) => { if (p.pago_em.slice(0, 7) === mesFiltro) { const dia = parseInt(p.pago_em.slice(8, 10), 10); porDia[dia] = (porDia[dia] || 0) + p.valor; } });
+    const soma = (f: (v: VendaFin) => number) => vendas.reduce((t, v) => t + f(v), 0);
+    return {
+      vendas, pagamentos, vendasTodas, porVenda, porCloser, porDia, carregando: fin.carregando,
+      recebido: pagamentos.reduce((t, p) => t + p.valor, 0), recebidoDasVendas: soma((v) => v.recebido),
+      emAtraso: soma((v) => v.em_atraso), aVencer: soma((v) => v.a_vencer), semParcela: soma((v) => v.sem_parcela),
+    };
+  }, [fin, selectedCloser, selectedProduct, filterStartDate]);
+  const filtroMensal = useMemo(() => (x: { closer_staff_id: string | null; produto: string | null }) =>
+    (selectedCloser === "all" || x.closer_staff_id === selectedCloser) && (selectedProduct === "all" || x.produto === selectedProduct), [selectedCloser, selectedProduct]);
+
   const computed = useMemo(() => {
     const now = new Date();
     const daysInMonth = getDaysInMonth(filterStartDate);
@@ -632,6 +667,8 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     // Sales metrics
     const totalRevenue = salesData.reduce((sum, s) => sum + (s.revenue_value || 0), 0);
     const totalSales = salesData.length;
+    // a meta, a projeção e o ritmo diário contam sobre a receita recebida, não sobre o vendido
+    const recebido = finCalc.recebido;
     const ticketMedio = totalSales > 0 ? totalRevenue / totalSales : 0;
 
     // For totals when not filtering by closer, deduplicate by lead to avoid double-counting
@@ -653,7 +690,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     const conversion = totalCompleted > 0 ? (totalSales / totalCompleted) * 100 : 0;
 
     // Projection
-    const dailyAvg = currentDay > 0 ? totalRevenue / currentDay : 0;
+    const dailyAvg = currentDay > 0 ? recebido / currentDay : 0;
     const projectedRevenue = dailyAvg * daysInMonth;
     const projectedPercent = metaReceita > 0 ? (projectedRevenue / metaReceita) * 100 : 0;
 
@@ -666,15 +703,17 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     const metrics = {
       metaReceita,
       receita: totalRevenue,
-      faltaReceita: Math.max(0, metaReceita - totalRevenue),
+      faturamento: totalRevenue,
+      recebido,
+      faltaReceita: Math.max(0, metaReceita - recebido),
       vendas: totalSales,
       ticketMedio,
       qtr: 0,
       conversao: conversion,
       superMeta,
       hiperMeta,
-      faltaSuper: Math.max(0, superMeta - totalRevenue),
-      faltaHiper: Math.max(0, hiperMeta - totalRevenue),
+      faltaSuper: Math.max(0, superMeta - recebido),
+      faltaHiper: Math.max(0, hiperMeta - recebido),
       forecast: forecastTotal,
       emNegociacao: negotiationTotal,
       projecaoReceita: projectedRevenue,
@@ -689,12 +728,12 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
 
     // Daily goal
     const businessDaysLeft = getRemainingBusinessDaysInMonth(now);
-    const remaining = Math.max(0, metaReceita - totalRevenue);
+    const remaining = Math.max(0, metaReceita - recebido);
     const dailyTarget = businessDaysLeft > 0 ? remaining / businessDaysLeft : 0;
 
     const dailyGoal = {
       monthlyTarget: metaReceita,
-      achieved: totalRevenue,
+      achieved: recebido,
       remaining,
       businessDaysLeft,
       dailyTarget,
@@ -729,6 +768,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     const closerMetrics: CloserMetrics[] = rawCloserStaff.map(closer => {
       const closerSales = commercialRawSales.filter(s => s.closer_staff_id === closer.id && (selectedProduct === "all" || (s.product?.name || s.product_name) === selectedProduct));
       const closerRevenue = closerSales.reduce((sum, s) => sum + (s.revenue_value || 0), 0);
+      const closerReceived = finCalc.porCloser.get(closer.id) || 0;
       const closerMeetingEvents = eventsByOwner.filter(e => e.owner_id === closer.id);
       const closerScheduled = closerMeetingEvents.filter(e => e.event_type === "scheduled").length;
       const closerCompleted = closerMeetingEvents.filter(e => e.event_type === "realized").length;
@@ -745,7 +785,8 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
         noShow: closerNoShow,
         salesQty: closerSales.length,
         revenue: closerRevenue,
-        metaPercent: closerMeta > 0 ? (closerRevenue / closerMeta) * 100 : 0,
+        received: closerReceived,
+        metaPercent: closerMeta > 0 ? (closerReceived / closerMeta) * 100 : 0,
         conversion: closerCompleted > 0 ? (closerSales.length / closerCompleted) * 100 : 0,
         ticketMedio: closerSales.length > 0 ? closerRevenue / closerSales.length : 0,
       };
@@ -763,6 +804,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       product: s.product?.name || s.product_name || "-",
       revenue: s.revenue_value || 0,
       billing: Number(s.billing_value) || 0,
+      fin: finCalc.porVenda.get(s.id) || null,
     }));
 
     // Forecast records (filtered)
@@ -804,16 +846,18 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       revenueByDay[saleDay] = (revenueByDay[saleDay] || 0) + (s.revenue_value || 0);
     });
 
-    const revenueEvolution: { day: number; meta: number; receita: number | null; super: number; hiper: number }[] = [];
-    let accumulatedRevenue = 0;
+    const revenueEvolution: { day: number; meta: number; receita: number | null; recebido: number | null; super: number; hiper: number }[] = [];
+    let accumulatedRevenue = 0, accumulatedReceived = 0;
     for (let day = 1; day <= daysInMonth; day++) {
       if (day <= currentDay) {
         accumulatedRevenue += (revenueByDay[day] || 0);
+        accumulatedReceived += (finCalc.porDia[day] || 0);
       }
       revenueEvolution.push({
         day,
         meta: (metaReceita / daysInMonth) * day,
         receita: day <= currentDay ? accumulatedRevenue : null,
+        recebido: day <= currentDay ? accumulatedReceived : null,
         super: (superMeta / daysInMonth) * day,
         hiper: (hiperMeta / daysInMonth) * day,
       });
@@ -825,7 +869,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       const productName = s.product?.name || s.product_name || "Outros";
       productGroups[productName] = (productGroups[productName] || 0) + (s.revenue_value || 0);
     });
-    const colors = [...VG_AZ_HEX, "#CC1B1B", "#9CA3AF"];
+    const colors = [...CK_SERIES];
     const productDistribution = Object.entries(productGroups).map(([name, value], i) => ({
       name,
       value,
@@ -843,7 +887,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       revenueEvolution,
       productDistribution,
     };
-  }, [selectedCloser, selectedProduct, rawSalesData, rawMeetingEvents, rawCalls, rawForecastData, rawNegotiationData, rawCloserStaff, staffRoles, staffGoalsMap, totalGoals, filterStartDate]);
+  }, [selectedCloser, selectedProduct, rawSalesData, rawMeetingEvents, rawCalls, rawForecastData, rawNegotiationData, rawCloserStaff, staffRoles, staffGoalsMap, totalGoals, filterStartDate, finCalc]);
 
   // Produtos que realmente aparecem nas vendas do período (o dropdown antes vinha de
   // crm_products e não casava com o product_name livre das vendas).
@@ -989,7 +1033,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     return [
       { chave: "resumo", rotulo: "Resumo", linhas: [{
         Periodo: periodo, Closer: closerNome, Produto: selectedProduct === "all" ? "Todos" : selectedProduct,
-        Receita: metrics.receita, "Meta do mes": metrics.metaReceita, "Falta pra meta": metrics.faltaReceita, "Super meta": metrics.superMeta, "Hiper meta": metrics.hiperMeta,
+        Faturamento: metrics.faturamento, "Receita recebida": metrics.recebido, "Meta do mes": metrics.metaReceita, "Falta pra meta": metrics.faltaReceita, "Super meta": metrics.superMeta, "Hiper meta": metrics.hiperMeta,
         Vendas: metrics.vendas, "Ticket medio": metrics.ticketMedio, "Conversao %": Number(metrics.conversao.toFixed(1)), Forecast: metrics.forecast, "Em negociacao": metrics.emNegociacao,
         Projecao: metrics.projecaoReceita, "Projecao %": Number(metrics.projecaoPercent.toFixed(0)),
         "Reunioes agendadas": callsMetrics.agendadas, "Reunioes realizadas": callsMetrics.realizadas, "No-show %": Number(callsMetrics.noShowPercent.toFixed(1)),
@@ -1005,12 +1049,12 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       }] },
       { chave: "meta_campanhas", rotulo: "Campanhas Meta", linhas: (invest?.meta_campaigns || []).map((c: any) => ({ Campanha: c.nome, "ID": c.campaign_id, Gasto: Number(c.spend) || 0 })) },
       { chave: "outros_custos", rotulo: "Outros custos", linhas: (invest?.manual_costs || []).map((c: any) => ({ Mes: c.month, Descricao: c.label, "Valor do mes": Number(c.valor_mes) || 0, "Valor rateado no periodo": Number(c.valor_rateado) || 0 })) },
-      { chave: "closers", rotulo: "Closers", linhas: closers.map(c => ({ Closer: c.name, "Reunioes agendadas": c.callsScheduled, "Reunioes realizadas": c.callsCompleted, "No-show": c.noShow, Vendas: c.salesQty, Receita: c.revenue, "% Meta": Number(c.metaPercent.toFixed(1)), "Conversao %": Number(c.conversion.toFixed(1)), "Ticket medio": c.ticketMedio, Ligacoes: callsByCloser[c.id]?.total || 0, "Ligacoes atendidas": callsByCloser[c.id]?.atendidas || 0 })) },
-      { chave: "vendas", rotulo: "Vendas", linhas: sales.map(s => ({ Dia: s.saleDate, Funil: s.pipeline, Closer: s.closer, SDR: s.sdr, Empresa: s.company, Produto: s.product, Receita: s.revenue })) },
+      { chave: "closers", rotulo: "Closers", linhas: closers.map(c => ({ Closer: c.name, "Reunioes agendadas": c.callsScheduled, "Reunioes realizadas": c.callsCompleted, "No-show": c.noShow, Vendas: c.salesQty, Faturamento: c.revenue, "Receita recebida": c.received, "% Meta": Number(c.metaPercent.toFixed(1)), "Conversao %": Number(c.conversion.toFixed(1)), "Ticket medio": c.ticketMedio, Ligacoes: callsByCloser[c.id]?.total || 0, "Ligacoes atendidas": callsByCloser[c.id]?.atendidas || 0 })) },
+      { chave: "vendas", rotulo: "Vendas", linhas: sales.map(s => ({ Dia: s.saleDate, Funil: s.pipeline, Closer: s.closer, SDR: s.sdr, Empresa: s.company, Produto: s.product, Faturamento: s.revenue, "Receita recebida": s.fin ? s.fin.recebido : "", "A receber": s.fin ? aReceber(s.fin) : "" })) },
       { chave: "forecast", rotulo: "Forecast", linhas: forecasts.map(f => ({ Closer: f.closer, Cliente: f.client, Produto: f.product, Valor: f.value })) },
       { chave: "funis", rotulo: "Entradas por funil", linhas: funnelTable.map(f => ({ Funil: f.name, Entradas: f.entradas, Agendadas: f.agendadas, Realizadas: f.realizadas, Vendas: f.vendas, Faturamento: f.faturamento, "Ticket medio": f.ticket, "Lead time (dias)": f.leadtime >= 0 ? Number(f.leadtime.toFixed(1)) : "" })) },
-      { chave: "evolucao", rotulo: "Evolucao da receita", linhas: revenueEvolution.map(r => ({ Dia: r.day, Meta: r.meta, Receita: r.receita ?? "", "Super meta": r.super, "Hiper meta": r.hiper })) },
-      { chave: "produtos", rotulo: "Produtos", linhas: productDistribution.map(p => ({ Produto: p.name, Receita: p.value })) },
+      { chave: "evolucao", rotulo: "Evolucao da meta", linhas: revenueEvolution.map(r => ({ Dia: r.day, Meta: r.meta, Faturamento: r.receita ?? "", "Receita recebida": r.recebido ?? "", "Super meta": r.super, "Hiper meta": r.hiper })) },
+      { chave: "produtos", rotulo: "Produtos", linhas: productDistribution.map(p => ({ Produto: p.name, Faturamento: p.value })) },
       { chave: "dia_semana", rotulo: "Por dia da semana", linhas: timingCharts.weekday.map(d => ({ Dia: d.dia, Vendas: d.vendas, "Reunioes realizadas": d.reunioes })) },
       { chave: "dia_mes", rotulo: "Por dia do mes", linhas: timingCharts.monthday.map(d => ({ Dia: d.dia, Vendas: d.vendas, "Reunioes realizadas": d.reunioes })) },
       { chave: "semanas", rotulo: "Por semana do mes", linhas: timingCharts.weeks.map(d => ({ Semana: d.dia, Vendas: d.vendas, "Reunioes realizadas": d.reunioes })) },
@@ -1032,9 +1076,9 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     );
   }
 
-  const metaPercent = metrics.metaReceita > 0 ? (metrics.receita / metrics.metaReceita) * 100 : 0;
-  const superPercent = metrics.superMeta > 0 ? (metrics.receita / metrics.superMeta) * 100 : 0;
-  const hiperPercent = metrics.hiperMeta > 0 ? (metrics.receita / metrics.hiperMeta) * 100 : 0;
+  const metaPercent = metrics.metaReceita > 0 ? (metrics.recebido / metrics.metaReceita) * 100 : 0;
+  const superPercent = metrics.superMeta > 0 ? (metrics.recebido / metrics.superMeta) * 100 : 0;
+  const hiperPercent = metrics.hiperMeta > 0 ? (metrics.recebido / metrics.hiperMeta) * 100 : 0;
 
   const getProgressColor = (pct: number) =>
     pct >= 100 ? "from-emerald-400 to-emerald-600" : pct >= 70 ? "from-amber-400 to-amber-600" : "from-rose-400 to-rose-600";
@@ -1054,9 +1098,10 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     </BlocoVG>
   );
   const corMetric = (color: string | undefined, value: string | number) =>
-    color === "#f87171" || color === "#fb923c" ? VG_VERMELHO : color === "#34d399" && String(value).includes("%") ? VG_VERDE : VG_NAVY;
+    color === "#f87171" || color === "#fb923c" ? VG_VERMELHO : color === "#34d399" && String(value).includes("%") ? VG_VERDE : VG_TINTA;
   const Metric = ({ label, value, color }: { tone?: string; label: string; value: string | number; color?: string }) => (
-    <div className="rounded-lg border border-border/60 bg-card p-3 min-w-0">
+    <div className="rounded-lg border border-border/60 bg-card p-3 min-w-0" title="Abrir o detalhe"
+      {...clicavel(() => detalhe.abrir({ titulo: label, conteudo: <PainelIndicador valor={value} linhas={[["Período", `${format(filterStartDate, "dd/MM/yyyy")} a ${format(filterEndDate, "dd/MM/yyyy")}`]]} /> }))}>
       <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
       <p className="text-lg font-semibold mt-1 tabular-nums" style={{ color: corMetric(color, value) }}>{value}</p>
     </div>
@@ -1065,7 +1110,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
   const cabecalho = (
     <>
       <div>
-        <h2 className="text-lg font-bold" style={{ color: VG_NAVY }}>Comercial</h2>
+        <h2 className="text-lg font-bold" style={{ color: VG_TINTA }}>Comercial</h2>
         <p className="text-xs text-muted-foreground">Receita contra a meta, pipeline, custo de aquisição e desempenho dos closers no período.</p>
       </div>
 
@@ -1167,7 +1212,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     <>
       <div className="rounded-lg border border-border/60 bg-card p-4">
         <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="text-sm font-semibold" style={{ color: VG_NAVY }}>Composição do investimento</span>
+          <span className="text-sm font-semibold" style={{ color: VG_TINTA }}>Composição do investimento</span>
           <span className="text-[11px] text-muted-foreground">
             {investimento.closerFiltrado ? (invest?.escopo?.mostrando === "equipe" ? "investimento rateado por leads da equipe" : "investimento rateado por leads do closer") : "tráfego Meta + discador + outros custos"}
           </span>
@@ -1211,7 +1256,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       {funnelTable.length > 0 && (
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-sm font-semibold" style={{ color: VG_NAVY }}>Entradas de Leads por Funil</span>
+            <span className="text-sm font-semibold" style={{ color: VG_TINTA }}>Entradas de Leads por Funil</span>
           </div>
           {/* card compacto: ~6 funis visíveis, resto por rolagem interna; cabeçalho
               congelado com <table> nativa (o wrapper do ui/Table captura o sticky) */}
@@ -1278,7 +1323,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
       <div className="grid gap-4">
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-sm font-semibold" style={{ color: VG_NAVY }}>Quando Vende — Dia da Semana × Semana do Mês</span>
+            <span className="text-sm font-semibold" style={{ color: VG_TINTA }}>Quando Vende — Dia da Semana × Semana do Mês</span>
             <span className="ml-auto text-[10px] text-muted-foreground">barra cheia = melhor período</span>
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
@@ -1293,7 +1338,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                 <div key={m.label}>
                   <div className="text-[11px] font-semibold text-muted-foreground mb-1">{m.label}</div>
                   <ResponsiveContainer width="100%" height={190}>
-                    <BarChart data={m.data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={m.data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                       <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
                       <YAxis hide />
@@ -1317,7 +1362,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
         </div>
         <div className="rounded-lg border border-border/60 bg-card p-4">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-sm font-semibold" style={{ color: VG_NAVY }}>Dia do Mês — Mapa de Calor</span>
+            <span className="text-sm font-semibold" style={{ color: VG_TINTA }}>Dia do Mês — Mapa de Calor</span>
             <span className="ml-auto text-[10px] text-muted-foreground">mais escuro = mais volume</span>
           </div>
           <div className="space-y-3 overflow-x-auto">
@@ -1365,7 +1410,8 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
 
   const sec_termVision = (
     <>
-      {/* ── Term Vision Chart ── */}
+      {/* ── Resultado mensal (faturamento x receita recebida) e visão de curto, médio e longo prazo ── */}
+      <ResultadoMensal filtro={filtroMensal} />
       <TermVisionChart />
 
     </>
@@ -1374,14 +1420,14 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
   const sec_receitaProduto = (
     <>
       {/* ── Gráficos ── */}
-        {/* Receita por Produto */}
+        {/* Faturamento por produto */}
         <GlowCard glowColor="shadow-emerald-500/10">
           <div className="p-5">
             <h3 className="text-sm font-semibold flex items-center gap-2 mb-4">
               <div className="p-1.5 rounded-md bg-muted">
                 <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
               </div>
-              Receita por Produto
+              Faturamento por produto
             </h3>
             {productDistribution.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">Sem dados</p>
@@ -1397,7 +1443,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                         </linearGradient>
                       ))}
                     </defs>
-                    <Pie data={productDistribution} cx="50%" cy="50%" innerRadius={48} outerRadius={74} dataKey="value" paddingAngle={3} cornerRadius={6} strokeWidth={0}>
+                    <Pie onClick={fatiaGrafico} style={{ cursor: "pointer" }} data={productDistribution} cx="50%" cy="50%" innerRadius={48} outerRadius={74} dataKey="value" paddingAngle={3} cornerRadius={6} strokeWidth={0}>
                       {productDistribution.map((entry, index) => <Cell key={index} fill={`url(#pieGrad${index})`} />)}
                       <Label position="center" content={({ viewBox }) => {
                         const vb = viewBox as { cx?: number; cy?: number };
@@ -1421,45 +1467,74 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     </>
   );
 
+  // Evolução da meta: receita recebida (o que conta) e faturamento acumulados contra o ritmo da meta.
+  const abrirDia = (estado: any) => {
+    const dia = Number(estado?.activeLabel);
+    if (!dia) return;
+    const chave = `${format(filterStartDate, "yyyy-MM")}-${String(dia).padStart(2, "0")}`;
+    const vendasDia = finCalc.vendas.filter((v) => v.sale_date === chave);
+    const pagDia = finCalc.pagamentos.filter((p) => p.pago_em === chave);
+    const ponto = revenueEvolution.find((r) => r.day === dia);
+    detalhe.abrir({
+      titulo: `Dia ${String(dia).padStart(2, "0")}/${format(filterStartDate, "MM")}`, sub: "Evolução da meta",
+      conteudo: (
+        <>
+          <Tiles itens={[
+            { rotulo: "Vendido no dia", valor: brl(vendasDia.reduce((t, v) => t + v.vendido, 0)), sub: `${vendasDia.length} venda(s)` },
+            { rotulo: "Recebido no dia", valor: brl(pagDia.reduce((t, p) => t + p.valor, 0)), cor: CK.verde, sub: `${pagDia.length} pagamento(s)` },
+            { rotulo: "Receita acumulada", valor: ponto?.recebido != null ? brl(ponto.recebido) : "-" },
+            { rotulo: "Meta até o dia", valor: metrics.metaReceita > 0 ? brl(ponto?.meta || 0) : "sem meta", cor: CK.ambar },
+          ]} />
+          <p className="vg-rotulo">Vendas do dia</p>
+          <VendasLista vendas={vendasDia} vazio="Nenhuma venda neste dia." />
+          <p className="vg-rotulo">Pagamentos do dia</p>
+          <PagamentosLista pagamentos={pagDia} vendas={finCalc.vendas} />
+        </>
+      ),
+    });
+  };
   const sec_evolucao = (
     <>
-      {/* ── Evolução de Receita ── */}
+      {/* ── Evolução da meta ── */}
       <GlowCard glowColor="shadow-emerald-500/10">
         <div className="p-5">
-          <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
-            <div className="p-1.5 rounded-md bg-muted">
-              <TrendingUp className="h-3.5 w-3.5 text-muted-foreground" />
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-2 mb-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <div className="p-1.5 rounded-md bg-muted">
+                  <TrendingUp className="h-3.5 w-3.5 text-muted-foreground" />
+                </div>
+                Evolução da meta
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">Receita recebida e faturamento acumulados no mês contra o ritmo da meta. Clique num dia para abrir.</p>
             </div>
-            Evolução de Receita
-          </h3>
-          <div className="flex items-center justify-center gap-5 mb-3 text-[11px] text-muted-foreground flex-wrap">
-            <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: VG_CINZA }} />Meta</span>
-            <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: VG_NAVY }} />Receita</span>
-            <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: VG_AZ[2] }} />Super</span>
-            <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: VG_AZ[3] }} />Hiper</span>
+            <div className="ml-auto flex items-center gap-4 text-[11px] text-muted-foreground flex-wrap">
+              <span className="flex items-center gap-1.5"><span className="w-4 h-[3px] rounded inline-block" style={{ background: CK.verde }} />Receita recebida</span>
+              <span className="flex items-center gap-1.5"><span className="w-4 h-[3px] rounded inline-block" style={{ background: CK.laranja }} />Faturamento</span>
+              <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: CK.ambar }} />Meta</span>
+              {metrics.superMeta > 0 && <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: CK.azul }} />Super</span>}
+              {metrics.hiperMeta > 0 && <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded inline-block" style={{ background: CK.violeta }} />Hiper</span>}
+            </div>
           </div>
-          <div className="h-[280px]">
+          <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={revenueEvolution} margin={{ top: 8, right: 20, left: 10, bottom: 5 }}>
+              <ComposedChart data={revenueEvolution} margin={{ top: 8, right: 20, left: 10, bottom: 5 }} onClick={abrirDia} style={{ cursor: "pointer" }}>
                 <defs>
                   <linearGradient id="gradRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={VG_AZ_HEX[1]} stopOpacity={0.35} />
-                    <stop offset="60%" stopColor={VG_AZ_HEX[1]} stopOpacity={0.1} />
-                    <stop offset="100%" stopColor={VG_AZ_HEX[1]} stopOpacity={0} />
+                    <stop offset="0%" stopColor={CK.laranja} stopOpacity={0.32} />
+                    <stop offset="70%" stopColor={CK.laranja} stopOpacity={0.06} />
+                    <stop offset="100%" stopColor={CK.laranja} stopOpacity={0} />
                   </linearGradient>
-                  <filter id="glowRevenue" x="-50%" y="-50%" width="200%" height="200%">
-                    <feGaussianBlur stdDeviation="3" result="b" />
-                    <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-                  </filter>
                 </defs>
                 <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.08} strokeDasharray="4 4" />
-                <XAxis dataKey="day" tick={{ fontSize: 10 }} tickFormatter={(v) => String(v).padStart(2, "0")} interval={0} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} domain={[0, "auto"]} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(value: number | null, name: string) => value === null ? ["-", name] : [formatCurrency(value), name]} labelFormatter={(day) => `Dia ${day}`} contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--popover))", color: "hsl(var(--popover-foreground))" }} />
-                <Area type="monotone" dataKey="receita" name="Receita" stroke={VG_NAVY} strokeWidth={2.5} strokeLinecap="round" fill="url(#gradRevenue)" dot={false} activeDot={{ r: 5, strokeWidth: 2 }} connectNulls={false} />
-                <Line type="monotone" dataKey="meta" name="Meta" stroke={VG_CINZA} strokeWidth={1.5} strokeDasharray="6 4" dot={false} />
-                <Line type="monotone" dataKey="super" name="Super Meta" stroke={VG_AZ[2]} strokeWidth={1.5} strokeDasharray="6 3" dot={false} />
-                <Line type="monotone" dataKey="hiper" name="Hiper Meta" stroke={VG_AZ[3]} strokeWidth={1.5} strokeDasharray="6 3" dot={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 10, fill: CK.suave }} tickFormatter={(v) => String(v).padStart(2, "0")} interval={0} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: CK.suave }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} domain={[0, "auto"]} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(value: number | null, name: string) => value === null ? ["-", name] : [formatCurrency(value), name]} labelFormatter={(day) => `Dia ${day}`} contentStyle={ckTip} />
+                <Area type="monotone" dataKey="receita" name="Faturamento" stroke={CK.laranja} strokeWidth={2} strokeLinecap="round" fill="url(#gradRevenue)" dot={false} activeDot={{ r: 4, strokeWidth: 2 }} connectNulls={false} />
+                <Line type="monotone" dataKey="recebido" name="Receita recebida" stroke={CK.verde} strokeWidth={3} strokeLinecap="round" dot={false} activeDot={{ r: 5, strokeWidth: 2 }} connectNulls={false} />
+                {metrics.metaReceita > 0 && <Line type="monotone" dataKey="meta" name="Meta" stroke={CK.ambar} strokeWidth={1.5} strokeDasharray="6 4" dot={false} />}
+                {metrics.superMeta > 0 && <Line type="monotone" dataKey="super" name="Super meta" stroke={CK.azul} strokeWidth={1.5} strokeDasharray="6 3" dot={false} />}
+                {metrics.hiperMeta > 0 && <Line type="monotone" dataKey="hiper" name="Hiper meta" stroke={CK.violeta} strokeWidth={1.5} strokeDasharray="6 3" dot={false} />}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -1483,7 +1558,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
             </h3>
             <div className="h-[240px]">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dailyRevenueData}>
+                <LineChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={dailyRevenueData}>
                   <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.08} strokeDasharray="4 4" />
                   <XAxis dataKey="day" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} />
@@ -1505,6 +1580,22 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     </>
   );
 
+  const abrirCloser = (c: CloserMetrics) => detalhe.abrir({
+    titulo: c.name, sub: "Desempenho do closer no período",
+    conteudo: (
+      <>
+        <Tiles itens={[
+          { rotulo: "Faturamento", valor: brl(c.revenue), sub: `${c.salesQty} venda(s)` },
+          { rotulo: "Receita recebida", valor: brl(c.received), cor: CK.verde },
+          { rotulo: "% da meta", valor: `${c.metaPercent.toFixed(1)}%`, sub: "sobre a receita recebida" },
+          { rotulo: "Ticket médio", valor: brl(c.ticketMedio) },
+        ]} />
+        <Campos itens={[["Ligações", callsByCloser[c.id]?.total || 0], ["Reuniões agendadas", c.callsScheduled], ["Reuniões realizadas", c.callsCompleted], ["No-show", c.noShow], ["Conversão", `${c.conversion.toFixed(1)}%`]]} />
+        <p className="vg-rotulo">Vendas do closer</p>
+        <VendasLista vendas={finCalc.vendasTodas.filter((v) => v.closer_staff_id === c.id)} vazio="Nenhuma venda no período." />
+      </>
+    ),
+  });
   const sec_tabelaClosers = (
     <>
       {/* ── Tabela: Desempenho dos Closers ── */}
@@ -1527,15 +1618,16 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                 <TableHead className="text-center">Realiz.</TableHead>
                 <TableHead className="text-center">No Show</TableHead>
                 <TableHead className="text-center">Vendas</TableHead>
-                <TableHead className="text-right">Receita</TableHead>
-                <TableHead className="text-center">% Meta</TableHead>
+                <TableHead className="text-right">Faturamento</TableHead>
+                <TableHead className="text-right">Recebido</TableHead>
+                <TableHead className="text-center" title="Sobre a receita recebida">% Meta</TableHead>
                 <TableHead className="text-center">Conv.</TableHead>
                 <TableHead className="text-right">Ticket</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {closers.map(closer => (
-                <TableRow key={closer.id} className="text-sm border-border/50 hover:bg-muted/40">
+                <TableRow key={closer.id} className="text-sm border-border/50 hover:bg-muted/40" {...clicavel(() => abrirCloser(closer))}>
                   <TableCell className="font-semibold">{closer.name}</TableCell>
                   <TableCell className="text-center">{callsByCloser[closer.id]?.total || 0}</TableCell>
                   <TableCell className="text-center">{closer.callsScheduled}</TableCell>
@@ -1543,6 +1635,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                   <TableCell className={cn("text-center", closer.noShow > 0 && "font-semibold text-rose-400")}>{closer.noShow}</TableCell>
                   <TableCell className="text-center font-semibold">{closer.salesQty}</TableCell>
                   <TableCell className="text-right font-semibold text-foreground">{formatCurrency(closer.revenue)}</TableCell>
+                  <TableCell className="text-right font-semibold" style={{ color: CK.verde }}>{formatCurrency(closer.received)}</TableCell>
                   <TableCell className="text-center">
                     <Badge className={cn("text-[11px] font-semibold border-0", closer.metaPercent >= 100 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : closer.metaPercent >= 70 ? "bg-muted text-foreground" : "bg-rose-500/15 text-rose-700 dark:text-rose-400")}>
                       {closer.metaPercent.toFixed(1)}%
@@ -1561,6 +1654,7 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                   <TableCell className="text-center">{closers.reduce((s, c) => s + c.noShow, 0)}</TableCell>
                   <TableCell className="text-center">{closers.reduce((s, c) => s + c.salesQty, 0)}</TableCell>
                   <TableCell className="text-right text-foreground">{formatCurrency(closers.reduce((s, c) => s + c.revenue, 0))}</TableCell>
+                  <TableCell className="text-right" style={{ color: CK.verde }}>{formatCurrency(closers.reduce((s, c) => s + c.received, 0))}</TableCell>
                   <TableCell className="text-center">{metaPercent.toFixed(1)}%</TableCell>
                   <TableCell className="text-center">{metrics.conversao.toFixed(1)}%</TableCell>
                   <TableCell className="text-right">{formatCurrency(metrics.ticketMedio)}</TableCell>
@@ -1646,33 +1740,37 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
                 <TableHead>Empresa</TableHead>
                 <TableHead>Produto</TableHead>
                 <TableHead className="text-right">Faturamento</TableHead>
-                <TableHead className="text-right">Receita</TableHead>
+                <TableHead className="text-right">Recebido</TableHead>
+                <TableHead>Situação</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sales.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground py-8">Nenhuma venda registrada</TableCell>
+                  <TableCell colSpan={9} className="text-center text-muted-foreground py-8">Nenhuma venda registrada</TableCell>
                 </TableRow>
               ) : (
                 sales.map(sale => (
-                  <TableRow key={sale.id} className="text-sm border-border/50 hover:bg-muted/40">
+                  <TableRow key={sale.id} className="text-sm border-border/50 hover:bg-muted/40"
+                    {...clicavel(() => sale.fin ? abrirVenda(sale.fin, [["Closer", sale.closer], ["SDR", sale.sdr]]) : detalhe.abrir({ titulo: sale.company, sub: "Venda do período", conteudo: <><Campos itens={[["Dia", sale.saleDate], ["Funil", sale.pipeline], ["Closer", sale.closer], ["SDR", sale.sdr], ["Produto", sale.product], ["Faturamento", formatCurrency(sale.revenue)]]} /><Nota>{finCalc.carregando ? "Lendo as parcelas no Financeiro..." : "Sem leitura do Financeiro para esta venda."}</Nota></> }))}>
                     <TableCell>{sale.saleDate}</TableCell>
                     <TableCell>{sale.pipeline}</TableCell>
                     <TableCell>{sale.closer}</TableCell>
                     <TableCell>{sale.sdr}</TableCell>
                     <TableCell>{sale.company}</TableCell>
                     <TableCell>{sale.product}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(sale.billing)}</TableCell>
                     <TableCell className="text-right font-semibold text-foreground">{formatCurrency(sale.revenue)}</TableCell>
+                    <TableCell className="text-right font-semibold" style={{ color: sale.fin ? CK.verde : undefined }}>{sale.fin ? formatCurrency(sale.fin.recebido) : "-"}</TableCell>
+                    <TableCell>{sale.fin ? <PilulaSituacao s={situacaoVenda(sale.fin)} /> : "-"}</TableCell>
                   </TableRow>
                 ))
               )}
               {sales.length > 1 && (
                 <TableRow className="font-semibold text-sm bg-muted/30 border-border/50">
                   <TableCell colSpan={6}>Total</TableCell>
-                  <TableCell className="text-right">{formatCurrency(sales.reduce((t, v) => t + v.billing, 0))}</TableCell>
                   <TableCell className="text-right text-foreground">{formatCurrency(sales.reduce((t, v) => t + v.revenue, 0))}</TableCell>
+                  <TableCell className="text-right" style={{ color: CK.verde }}>{formatCurrency(sales.reduce((t, v) => t + (v.fin?.recebido || 0), 0))}</TableCell>
+                  <TableCell />
                 </TableRow>
               )}
             </TableBody>
@@ -1698,62 +1796,91 @@ export const SalesIndicatorsTab = ({ staffId, staffRole, periodoExterno, closerE
     </>
   );
 
-  // Painel da meta (30/12/2026, Fabrício: "quero modernizar e não quero número repetido").
-  // Receita, meta, super, hiper, projeção e ritmo num bloco só. Substitui Resultados, Performance,
-  // Atingimento de Metas, Meta Diária e Projeções vs Meta, que mostravam os mesmos números.
+  // Painel da meta (31/12/2026): receita recebida contra a meta num medidor, com faturamento, a
+  // receber, meta, super, hiper, projeção e ritmo no mesmo bloco. Cada número abre o seu detalhe.
   const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v || 0);
-  const heroEscala = Math.max(metrics.hiperMeta, metrics.superMeta, metrics.metaReceita, metrics.receita, 1);
-  const heroMarcos = [
-    { label: "Meta do mês", valor: metrics.metaReceita, pct: metaPercent, falta: metrics.faltaReceita },
-    { label: "Super meta", valor: metrics.superMeta, pct: superPercent, falta: metrics.faltaSuper },
-    { label: "Hiper meta", valor: metrics.hiperMeta, pct: hiperPercent, falta: metrics.faltaHiper },
-  ].filter((m) => m.valor > 0);
+  const totalReceber = finCalc.emAtraso + finCalc.semParcela + finCalc.aVencer;
+  const abrirFaturamento = () => detalhe.abrir({
+    titulo: "Faturamento", sub: "Total vendido no período. Cada venda abre com as parcelas.",
+    conteudo: (
+      <>
+        <Tiles itens={[
+          { rotulo: "Faturamento", valor: reais(metrics.faturamento), sub: `${metrics.vendas} venda(s)` },
+          { rotulo: "Já entrou", valor: reais(finCalc.recebidoDasVendas), cor: CK.verde, sub: "dessas vendas" },
+          { rotulo: "A receber", valor: reais(totalReceber) },
+          { rotulo: "Ticket médio", valor: reais(metrics.ticketMedio) },
+        ]} />
+        <VendasLista vendas={finCalc.vendas} vazio={finCalc.carregando ? "Lendo o Financeiro..." : "Nenhuma venda no período."} />
+      </>
+    ),
+  });
+  const abrirReceita = () => detalhe.abrir({
+    titulo: "Receita recebida", sub: "O que entrou de fato no período, pela data do pagamento. A meta conta sobre este número.",
+    conteudo: (
+      <>
+        <Tiles itens={[
+          { rotulo: "Receita recebida", valor: reais(metrics.recebido), cor: CK.verde, sub: `${finCalc.pagamentos.length} pagamento(s)` },
+          { rotulo: "Meta do mês", valor: metrics.metaReceita > 0 ? reais(metrics.metaReceita) : "sem meta" },
+          { rotulo: "% da meta", valor: metrics.metaReceita > 0 ? `${metaPercent.toFixed(0)}%` : "-" },
+          { rotulo: "Falta", valor: metrics.metaReceita > 0 ? reais(metrics.faltaReceita) : "-" },
+        ]} />
+        <PagamentosLista pagamentos={finCalc.pagamentos} vendas={finCalc.vendas} />
+        <Nota>Conta a parcela paga no Financeiro da empresa que fechou, pelo valor pago pelo cliente e até o valor vendido. Mensalidade que passa do valor da venda não entra aqui.</Nota>
+      </>
+    ),
+  });
+  const abrirReceber = () => detalhe.abrir({
+    titulo: "A receber", sub: "O que falta entrar das vendas do período.",
+    conteudo: (
+      <>
+        <Tiles itens={[
+          { rotulo: "Total a receber", valor: reais(totalReceber) },
+          { rotulo: "Em atraso", valor: reais(finCalc.emAtraso), cor: CK.rosa },
+          { rotulo: "Sem parcela lançada", valor: reais(finCalc.semParcela), cor: CK.ambar },
+          { rotulo: "A vencer", valor: reais(finCalc.aVencer), cor: CK.azul },
+        ]} />
+        <p className="vg-rotulo">Em atraso</p>
+        <VendasLista vendas={finCalc.vendas.filter((v) => v.em_atraso > 0)} vazio="Nenhuma venda com parcela em atraso." />
+        <p className="vg-rotulo">Sem parcela lançada no Financeiro</p>
+        <VendasLista vendas={finCalc.vendas.filter((v) => v.sem_parcela > 0)} vazio="Todas as vendas têm parcela lançada." />
+        <p className="vg-rotulo">A vencer</p>
+        <VendasLista vendas={finCalc.vendas.filter((v) => v.a_vencer > 0)} vazio="Nada a vencer." />
+      </>
+    ),
+  });
+  const abrirMeta = () => detalhe.abrir({
+    titulo: "Meta do mês", sub: "A meta conta sobre a receita recebida.",
+    conteudo: (
+      <>
+        <Tiles itens={[
+          { rotulo: "Meta do mês", valor: metrics.metaReceita > 0 ? reais(metrics.metaReceita) : "sem meta", sub: metrics.metaReceita > 0 ? `${metaPercent.toFixed(0)}% atingido` : undefined },
+          { rotulo: "Receita recebida", valor: reais(metrics.recebido), cor: CK.verde },
+          { rotulo: "Projeção de receita", valor: reais(metrics.projecaoReceita), sub: metrics.metaReceita > 0 ? `${metrics.projecaoPercent.toFixed(0)}% da meta` : "no ritmo atual" },
+          { rotulo: "Receber por dia útil", valor: metrics.metaReceita > 0 && dailyGoal.remaining <= 0 ? "meta batida" : reais(dailyGoal.dailyTarget), sub: `${dailyGoal.businessDaysLeft} dia(s) útil(eis) no mês` },
+        ]} />
+        <Campos itens={[
+          ["Falta para a meta", metrics.metaReceita > 0 ? reais(metrics.faltaReceita) : "-"],
+          ["Super meta", metrics.superMeta > 0 ? `${reais(metrics.superMeta)} · ${superPercent.toFixed(0)}%` : "não cadastrada"],
+          ["Falta para a super meta", metrics.superMeta > 0 ? reais(metrics.faltaSuper) : null],
+          ["Hiper meta", metrics.hiperMeta > 0 ? `${reais(metrics.hiperMeta)} · ${hiperPercent.toFixed(0)}%` : "não cadastrada"],
+          ["Falta para a hiper meta", metrics.hiperMeta > 0 ? reais(metrics.faltaHiper) : null],
+          ["Faturamento do período", reais(metrics.faturamento)],
+        ]} />
+        <Nota>Projeção = receita recebida por dia decorrido do mês, esticada até o último dia. Receber por dia útil = o que falta para a meta dividido pelos dias úteis que restam.</Nota>
+      </>
+    ),
+  });
   const sec_heroMeta = (
     <>
-      <div className="rounded-2xl p-5 md:p-7 text-white" style={{ background: "linear-gradient(135deg, #081A3A 0%, #0D2B5E 55%, #1C4690 100%)" }}>
-        <div className="grid gap-6 lg:grid-cols-5 lg:items-center">
-          <div className="lg:col-span-3 min-w-0">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-white/60">Receita do período</p>
-            <div className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-2">
-              <p className="text-4xl md:text-5xl font-bold tabular-nums leading-none tracking-tight">{reais(metrics.receita)}</p>
-              {receitaVariacao}
-            </div>
-            <div className="relative mt-6 h-3 rounded-full bg-white/15">
-              <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.min(100, (metrics.receita / heroEscala) * 100)}%`, background: heroMarcos.length > 0 && metaPercent >= 100 ? "#4ADE80" : "#FFFFFF" }} />
-              {heroMarcos.map((m) => (
-                <span key={m.label} title={`${m.label}: ${reais(m.valor)}`} className="absolute -top-[3px] h-[18px] w-[2px] rounded bg-white/80" style={{ left: `${Math.min(99.5, (m.valor / heroEscala) * 100)}%` }} />
-              ))}
-            </div>
-            {heroMarcos.length > 0 ? (
-              <div className="mt-4 grid gap-2 grid-cols-1 sm:grid-cols-3">
-                {heroMarcos.map((m) => (
-                  <div key={m.label} className="rounded-xl bg-white/10 px-3 py-2.5 min-w-0">
-                    <p className="text-[10px] uppercase tracking-wide text-white/60">{m.label}</p>
-                    <p className="text-base font-semibold tabular-nums">{reais(m.valor)}</p>
-                    <p className="text-[11px] tabular-nums truncate" style={{ color: m.pct >= 100 ? "#86EFAC" : "rgba(255,255,255,.75)" }}>
-                      {m.pct >= 100 ? `Batida, ${m.pct.toFixed(0)}%` : `${m.pct.toFixed(0)}%, faltam ${reais(m.falta)}`}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-white/70">Sem meta de receita cadastrada para o mês.</p>
-            )}
-          </div>
-          <div className="lg:col-span-2 grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-1">
-            <div className="rounded-xl bg-white/10 p-4 min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-white/60">Projeção de fechamento</p>
-              <p className="text-2xl font-semibold tabular-nums mt-1">{reais(metrics.projecaoReceita)}</p>
-              <p className="text-[11px] text-white/75">{metrics.metaReceita > 0 ? `${metrics.projecaoPercent.toFixed(0)}% da meta, no ritmo atual` : "No ritmo atual"}</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4 min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-white/60">Vender por dia</p>
-              <p className="text-2xl font-semibold tabular-nums mt-1">{metrics.metaReceita > 0 && dailyGoal.remaining <= 0 ? "Meta batida" : reais(dailyGoal.dailyTarget)}</p>
-              <p className="text-[11px] text-white/75">{dailyGoal.businessDaysLeft} dia{dailyGoal.businessDaysLeft !== 1 ? "s" : ""} úte{dailyGoal.businessDaysLeft !== 1 ? "is" : "il"} restante{dailyGoal.businessDaysLeft !== 1 ? "s" : ""} no mês</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <HeroReceita recebido={metrics.recebido} meta={metrics.metaReceita} faturamento={metrics.faturamento} recebidoDasVendas={finCalc.recebidoDasVendas}
+        emAtraso={finCalc.emAtraso} semParcela={finCalc.semParcela} aVencer={finCalc.aVencer} carregando={finCalc.carregando} variacao={receitaVariacao}
+        onReceita={abrirReceita} onFaturamento={abrirFaturamento} onReceber={abrirReceber} onMeta={abrirMeta}
+        extras={[
+          { rotulo: "Projeção de receita", valor: reais(metrics.projecaoReceita), sub: metrics.metaReceita > 0 ? `${metrics.projecaoPercent.toFixed(0)}% da meta, no ritmo atual` : "no ritmo atual", onClick: abrirMeta },
+          { rotulo: "Receber por dia útil", valor: metrics.metaReceita > 0 && dailyGoal.remaining <= 0 ? "Meta batida" : reais(dailyGoal.dailyTarget), sub: `${dailyGoal.businessDaysLeft} dia${dailyGoal.businessDaysLeft !== 1 ? "s" : ""} úte${dailyGoal.businessDaysLeft !== 1 ? "is" : "il"} no mês`, onClick: abrirMeta },
+          ...(metrics.superMeta > 0 ? [{ rotulo: "Super meta", valor: reais(metrics.superMeta), sub: superPercent >= 100 ? `Batida, ${superPercent.toFixed(0)}%` : `${superPercent.toFixed(0)}%, faltam ${reais(metrics.faltaSuper)}`, cor: superPercent >= 100 ? CK.verde : undefined, onClick: abrirMeta }] : []),
+          ...(metrics.hiperMeta > 0 ? [{ rotulo: "Hiper meta", valor: reais(metrics.hiperMeta), sub: hiperPercent >= 100 ? `Batida, ${hiperPercent.toFixed(0)}%` : `${hiperPercent.toFixed(0)}%, faltam ${reais(metrics.faltaHiper)}`, cor: hiperPercent >= 100 ? CK.verde : undefined, onClick: abrirMeta }] : []),
+        ]} />
     </>
   );
 
