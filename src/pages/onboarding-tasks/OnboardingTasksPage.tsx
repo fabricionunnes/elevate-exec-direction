@@ -2399,8 +2399,10 @@ const OnboardingTasksPage = () => {
 
           {/* Desktop Navigation — clean grouped nav */}
           {/* Tela inicial compacta (30/11/2026, aprovada pelo Fabrício): logo, menus e ações numa linha só.
-              Em tela estreita a linha quebra sozinha. */}
-          <div className="relative hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border/50 pb-2 pt-4">
+              31/12/2026, Fabrício: "esse menu aqui em cima acho que não ficou legal". Com todos os menus do master
+              a linha passava da largura e as ações caíam para uma segunda linha. Agora é uma barra de vidro
+              (.nx-topo no index.css): os menus ficam só com o nome, sem ícone, e cabem numa linha a partir de 1280 px. */}
+          <div className="nx-topo relative hidden sm:flex flex-wrap items-center gap-x-0.5 gap-y-1">
             {ehNatalTela() && <PiscaPisca />}
             <NexusHeader className="mr-2 shrink-0 [&_img]:!h-8 [&_img]:!w-8 [&_span]:!text-base" />
             {/* Empresas — busca de verdade (cmdk): dentro de DropdownMenu o Radix
@@ -3078,9 +3080,9 @@ const OnboardingTasksPage = () => {
             {/* Direita: criar projeto, busca de aplicativos (Ctrl+K), tema, perfil e sair */}
             <div className="ml-auto flex items-center gap-1 shrink-0">
               {canCreateCompany && (
-                <Button size="sm" className="gap-1.5 mr-1" onClick={() => setShowCreateDialog(true)}>
+                <Button size="sm" className="gap-1.5 mr-1" onClick={() => setShowCreateDialog(true)} title="Novo Projeto">
                   <Plus className="h-4 w-4" />
-                  Novo Projeto
+                  <span className="nx-topo-rotulo">Novo Projeto</span>
                 </Button>
               )}
               <BuscaAplicativos apps={appsDaBusca} compacto />
