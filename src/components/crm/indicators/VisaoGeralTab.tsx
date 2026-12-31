@@ -109,9 +109,9 @@ function KpiMeta({ label, valor, sub, cor, dica, onClick }: { label: string; val
   return (
     <button type="button" onClick={abrir} title={dica}
       className="text-left rounded-lg border border-border/60 bg-card p-3 transition-colors min-w-0 cursor-pointer">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-tight">{label}</p>
       <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: cor || TINTA }}>{valor}</p>
-      {sub && <p className="text-[11px] mt-0.5 text-muted-foreground truncate" title={sub}>{sub}</p>}
+      {sub && <p className="text-[11px] mt-0.5 text-muted-foreground leading-snug">{sub}</p>}
     </button>
   );
 }
@@ -171,13 +171,13 @@ function KpiVar({ label, valor, anterior, formato, dica, onClick, inverso, meta,
   return (
     <button type="button" onClick={abrir} title={dica}
       className="text-left rounded-lg border border-border/60 bg-card p-3 transition-colors cursor-pointer min-w-0">
-      <p className="text-[10px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground leading-tight">{label}</p>
       <p className="text-lg font-semibold tabular-nums mt-1" style={{ color: valor == null ? CINZA : TINTA }}>{valor == null ? "sem dados" : formato(valor)}</p>
       <p className="text-[11px] mt-0.5 flex items-center gap-1 tabular-nums" style={{ color: cor }}>
         <Seta className="h-3 w-3" />
         {textoDelta}
       </p>
-      {meta && <p className="text-[11px] mt-0.5 tabular-nums truncate" style={{ color: meta.cor }} title={meta.texto}>{meta.texto}</p>}
+      {meta && <p className="text-[11px] mt-0.5 tabular-nums leading-snug" style={{ color: meta.cor }}>{meta.texto}</p>}
     </button>
   );
 }
