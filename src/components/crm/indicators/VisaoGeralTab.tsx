@@ -15,6 +15,7 @@ import { duracao } from "@/lib/exportXlsx";
 import { toast } from "sonner";
 import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
+import { IrPara, SecaoAtendimento, SecoesSubmenus } from "@/components/crm/indicators/visaoGeralSecoes";
 import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey } from "./dashboardShared";
 import { CK, COCKPIT_CSS, DetalheProvider, Nota, PagamentosLista, PainelIndicador, VendasLista, funilDeEvento, useDetalhe, useFatiaGrafico, useLinhaGenerica, usePontoGrafico, useVendasFinanceiro } from "./cockpit";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -351,6 +352,8 @@ function MapaClientes({ estados, filtros, periodoTexto }: { estados: any[]; filt
 
 
 function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mostrarComercial = true, mostrarPreVendas = true }: Props) {
+  // funis, tráfego, percurso, formulários e carteira são só da gestão, como nos submenus
+  const gestao = staffRole === "master" || staffRole === "admin" || staffRole === "head_comercial";
   const detalhe = useDetalhe();
   const pontoGrafico = usePontoGrafico();
   const fatiaGrafico = useFatiaGrafico();
@@ -658,6 +661,8 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setExportOpen(true)} disabled={!dados}><Download className="h-3.5 w-3.5" /> Exportar</Button>
         </div>
       </div>
+      <IrPara itens={[["meta", "Meta"], ["receita", "Faturamento e receita"], ["vendas", "Closers e vendas"], ["prevendas", "Pré-vendas"], ["pipeline", "Pipeline"], ["aquisicao", "Aquisição"],
+        ["negocios", "Negócios"], ["atividades", "Atividades"], ["funis", "Funis"], ["trafego", "Tráfego pago"], ["percurso", "Percurso"], ["formularios", "Formulários"], ["carteira", "Faturamento dos leads"], ["atendimento", "Atendimento"]]} />
 
       {(() => {
         // Só monta os blocos da Visão geral quando há dado (eles leem `dados` direto).
@@ -834,45 +839,11 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
         ) : null;
         const vCalorAtend = ok ? (
           <>
-          {/* 6. Mapa de calor + 7. Atendimento e velocidade */}
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Bloco titulo="Mapa de calor de atendimentos" sub={mapa.max ? `Pico de atividade: ${DOW[mapa.pico.dow]} às ${mapa.pico.hora}h (${inteiro(mapa.pico.v)} mensagens)` : undefined} dica="Mensagens recebidas no WhatsApp e Instagram por dia da semana e hora (Brasília). Não filtra por origem, campanha ou produto"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("atendimento")}>ver Atendimento</button>}>
-              {!mapa.max ? <SemDados motivo="Nenhuma mensagem recebida no período" /> : (
-                <div className="grid gap-[2px]" style={{ gridTemplateColumns: "28px repeat(24, 1fr)" }}>
-                  <div />
-                  {Array.from({ length: 24 }, (_, h) => <div key={h} className="text-[8px] text-muted-foreground text-center">{h % 3 === 0 ? h : ""}</div>)}
-                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                    <Fragment key={d}>
-                      <div className="text-[10px] text-muted-foreground leading-[16px]">{DOW[d]}</div>
-                      {Array.from({ length: 24 }, (_, h) => {
-                        const v = mapa.m.get(`${d}-${h}`) || 0;
-                        const a = mapa.max ? v / mapa.max : 0;
-                        return <div key={`${d}-${h}`} title={`${DOW[d]} ${h}h: ${v}`} className="h-[16px] rounded-[2px]" style={{ background: v ? `rgba(var(--vg-navy-rgb), ${0.12 + a * 0.88})` : "hsl(var(--muted))" }} />;
-                      })}
-                    </Fragment>
-                  ))}
-                </div>
-              )}
-            </Bloco>
-            <Bloco titulo="Atendimento e velocidade" sub="Interações recebidas e tempo de resposta" dica="Interações = mensagens recebidas (WhatsApp, Instagram) + ligações. 1ª resposta e SLA vêm das conversas iniciadas no período"
-              acao={<button type="button" className="text-xs text-primary hover:underline" onClick={() => navegar("atendimento")}>ver Atendimento</button>}>
+          {/* Canais e meta de SLA. O mapa de calor, a espera e o tempo de resposta estão no painel completo logo abaixo. */}
+          <div className="grid gap-3">
+            <Bloco titulo="Interações por canal e meta de SLA" sub={`${inteiro(interacoes)} interações recebidas no período: mensagens de WhatsApp e Instagram mais ligações`} dica="Interações = mensagens recebidas (WhatsApp, Instagram) + ligações. A meta de SLA olha as conversas iniciadas no período, em tempo útil">
               {!atend ? <SemDados motivo="Painel de atendimento indisponível" /> : (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { l: "Interações", v: inteiro(interacoes), t: "mensagens recebidas + ligações" },
-                      { l: "1ª resposta (útil)", v: n(ak.recebidas) ? duracao(ak.inicio_util_medio_s) : "sem dados", s: n(ak.recebidas) ? `corrido: ${duracao(ak.inicio_medio_s)}` : "", t: `Tempo útil: mediana ${duracao(ak.inicio_util_mediana_s)}. Corrido: média ${duracao(ak.inicio_medio_s)}, mediana ${duracao(ak.inicio_mediana_s)}. Pessoa ou IA. ${DICA_TEMPO_UTIL}` },
-                      { l: "SLA até 5 min (útil)", v: slaPct == null ? "sem dados" : `${Math.round(slaPct * 100)}%`, s: slaCorridoPct == null ? "" : `corrido: ${Math.round(slaCorridoPct * 100)}%`, t: `${inteiro(ak.respondidas_5min_util)} de ${inteiro(ak.recebidas)} conversas em que o cliente escreveu, em tempo útil (${inteiro(ak.respondidas_5min)} em tempo corrido). ${DICA_TEMPO_UTIL}` },
-                      { l: "Pendentes", v: inteiro(ak.aguardando), s: `${inteiro(ak.fora_expediente)} chegaram fora do expediente`, t: `Conversas em que o cliente falou por último. ${inteiro(ak.fora_expediente)} conversas do período começaram fora do horário de trabalho (${pct(n(ak.fora_expediente), n(ak.recebidas))}), espera corrida média ${duracao(ak.fora_expediente_espera_media_s)}` },
-                    ].map((x: { l: string; v: string; t: string; s?: string }) => (
-                      <div key={x.l} className="rounded-lg border border-border/60 p-2.5" title={x.t}>
-                        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{x.l}</p>
-                        <p className="text-base font-semibold tabular-nums" style={{ color: x.l === "Pendentes" && n(ak.aguardando) > 0 ? VERMELHO : TINTA }}>{x.v}</p>
-                        {x.s && <p className="text-[10px] text-muted-foreground tabular-nums">{x.s}</p>}
-                      </div>
-                    ))}
-                  </div>
                   <div className="space-y-1.5">
                     {[{ l: "WhatsApp", v: n(A.msgs_wa) }, { l: "Instagram", v: n(A.msgs_ig) }, { l: "Telefone (discador)", v: n(A.ligacoes) }].map((c, i) => (
                       <div key={c.l} className="flex items-center gap-2 text-xs" title={`${c.l}: ${inteiro(c.v)} (${pct(c.v, interacoes)})`}>
@@ -1133,11 +1104,8 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
               </SecaoVG>
             )}
 
-            {ok && (
-              <SecaoVG id="atendimento" titulo="Atendimento" sub="Volume de conversas por horário e velocidade de resposta.">
-                {vCalorAtend}
-              </SecaoVG>
-            )}
+            <SecoesSubmenus periodo={periodo} staffId={staffId} lockedStaffId={lockedStaffId} gestao={gestao} />
+            <SecaoAtendimento periodo={periodo} lockedStaffId={lockedStaffId} resumo={vCalorAtend} />
 
             {vAtencao}
             {vRodape}
