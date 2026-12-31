@@ -51,7 +51,7 @@ function SlideRenderer({
   const renderCoverSlide = () => (
     <div 
       ref={slideRef}
-      className="relative w-[1920px] h-[1080px] overflow-hidden"
+      className="tema-papel relative w-[1920px] h-[1080px] overflow-hidden"
       style={{ 
         background: `linear-gradient(135deg, ${UNV_COLORS.blue.dark} 0%, ${UNV_COLORS.blue.primary} 50%, ${UNV_COLORS.blue.light} 100%)`,
         fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -143,7 +143,7 @@ function SlideRenderer({
     return (
       <div 
         ref={slideRef}
-        className="relative w-[1920px] h-[1080px] overflow-hidden"
+        className="tema-papel relative w-[1920px] h-[1080px] overflow-hidden"
         style={{ 
           background: `linear-gradient(180deg, #FAFAFA 0%, #F0F0F0 100%)`,
           fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -250,7 +250,7 @@ function SlideRenderer({
   const renderContentSlide = () => (
     <div 
       ref={slideRef}
-      className="relative w-[1920px] h-[1080px] overflow-hidden bg-white"
+      className="tema-papel relative w-[1920px] h-[1080px] overflow-hidden bg-white"
       style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}
     >
       {/* Header */}
