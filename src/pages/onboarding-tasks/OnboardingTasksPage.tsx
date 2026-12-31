@@ -23,6 +23,8 @@ import { ptBR } from "date-fns/locale";
 import { CreateProjectDialog } from "@/components/onboarding-tasks/CreateProjectDialog";
 import { TaskNotificationsDialog } from "@/components/onboarding-tasks/TaskNotificationsDialog";
 import DashboardMetrics from "@/components/onboarding-tasks/DashboardMetrics";
+import { MenuLateral, GRUPOS_PAINEL_NEXUS } from "@/components/onboarding-tasks/MenuPainel";
+import { Paginacao } from "@/components/crm/indicators/paginacao";
 import { PendingMeetingsAlert } from "@/components/onboarding-tasks/PendingMeetingsAlert";
 import { AnnouncementDialog } from "@/components/onboarding-tasks/AnnouncementDialog";
 import { NPSGlobalDialog } from "@/components/onboarding-tasks/NPSGlobalDialog";
@@ -174,7 +176,7 @@ const OnboardingTasksPage = () => {
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const companiesPerPage = 10;
+  const [companiesPerPage, setCompaniesPerPage] = useState(10);
   
   // Active dashboard tab state (hides companies list when on NPS tab)
   const [activeDashboardTab, setActiveDashboardTab] = useState("empresas");
@@ -3195,6 +3197,10 @@ const OnboardingTasksPage = () => {
           </div>
         </div>
 
+        {/* Menu lateral no padrão do CRM (31/12/2026): no computador troca a área sem a faixa de abas */}
+        <div className="xl:flex xl:items-start xl:gap-4">
+        <MenuLateral grupos={GRUPOS_PAINEL_NEXUS} ativo={activeDashboardTab} onChange={(id) => { setActiveDashboardTab(id); setCurrentPage(1); }} rotulo="Áreas do painel" />
+        <div className="min-w-0 xl:flex-1">
         {/* Pending Meetings Alert */}
         <PendingMeetingsAlert />
 
@@ -3214,6 +3220,8 @@ const OnboardingTasksPage = () => {
           currentStaffUserId={currentStaffId}
           selectedConsultantStaffId={filterConsultant !== "all" ? filterConsultant : undefined}
           onActiveTabChange={setActiveDashboardTab}
+          aba={activeDashboardTab}
+          menuExterno
           staffRole={currentUserRole}
           // Pass data to eliminate duplicate queries in DashboardMetrics
           externalNpsResponses={fullNpsResponses}
@@ -3657,59 +3665,20 @@ const OnboardingTasksPage = () => {
             )})}
 
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-1 sm:gap-2 pt-4 max-w-full overflow-hidden">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 px-2 sm:px-3"
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  <span className="hidden sm:inline ml-1">Anterior</span>
-                </Button>
-                
-                <div className="flex items-center gap-1 overflow-hidden">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter(page => {
-                      return page === 1 || 
-                             page === totalPages || 
-                             Math.abs(page - currentPage) <= 1;
-                    })
-                    .map((page, idx, arr) => (
-                      <div key={page} className="flex items-center">
-                        {idx > 0 && arr[idx - 1] !== page - 1 && (
-                          <span className="px-1 sm:px-2 text-muted-foreground">...</span>
-                        )}
-                        <Button
-                          variant={currentPage === page ? "default" : "outline"}
-                          size="sm"
-                          className="min-w-[32px] sm:min-w-[40px] px-2"
-                          onClick={() => setCurrentPage(page)}
-                        >
-                          {page}
-                        </Button>
-                      </div>
-                    ))
-                  }
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 px-2 sm:px-3"
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                >
-                  <span className="hidden sm:inline mr-1">Próximo</span>
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
+            {/* Paginação padrão: 10 por página, com opção de 50 ou 100 (31/12/2026) */}
+            <Paginacao
+              className="pt-4"
+              p={{
+                visiveis: paginatedCompanies, total: filteredCompanies.length, paginas: Math.max(1, totalPages),
+                pagina: Math.min(currentPage, Math.max(1, totalPages)) - 1, porPagina: companiesPerPage,
+                setPagina: (p) => setCurrentPage(p + 1),
+                setPorPagina: (n) => { setCompaniesPerPage(n); setCurrentPage(1); },
+              }}
+            />
           </div>
         )}
+        </div>
+        </div>
       </div>
 
       <CreateProjectDialog
