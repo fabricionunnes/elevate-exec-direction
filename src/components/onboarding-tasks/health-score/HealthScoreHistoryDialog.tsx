@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
@@ -49,6 +49,8 @@ import ReactMarkdown from "react-markdown";
 interface HealthScoreHistoryDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Dentro do painel flutuante do dashboard: sai a janela própria e fica só o conteúdo. */
+  emPainel?: boolean;
   projectIds?: string[];
 }
 
@@ -114,6 +116,7 @@ export const HealthScoreHistoryDialog = ({
   open,
   onOpenChange,
   projectIds,
+  emPainel,
 }: HealthScoreHistoryDialogProps) => {
   const [events, setEvents] = useState<HealthEvent[]>([]);
   const [projectHealths, setProjectHealths] = useState<ProjectHealth[]>([]);
@@ -640,7 +643,10 @@ Forneça insights práticos para melhorar a saúde geral dos clientes.`;
     }));
   }, [impactSummary]);
 
-  return (
+  // No painel flutuante quem dá o título e o Esc é o próprio painel
+  const casca = (filhos: ReactNode) => emPainel ? (
+    <div className="flex flex-col">{filhos}</div>
+  ) : (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
@@ -649,7 +655,13 @@ Forneça insights práticos para melhorar a saúde geral dos clientes.`;
             Histórico de Saúde - Visão Geral
           </DialogTitle>
         </DialogHeader>
+        {filhos}
+      </DialogContent>
+    </Dialog>
+  );
 
+  return casca(
+    <>
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -672,7 +684,7 @@ Forneça insights práticos para melhorar a saúde geral dos clientes.`;
             </TabsList>
 
             <div className="flex-1 overflow-hidden mt-4">
-              <ScrollArea className="h-[calc(90vh-200px)]">
+              <ScrollArea className={emPainel ? "h-[calc(86vh-200px)]" : "h-[calc(90vh-200px)]"}>
                 <TabsContent value="resumo" className="mt-0 space-y-4 pr-4">
                   {/* Impact Summary Cards */}
                   <div className="grid md:grid-cols-2 gap-4">
@@ -1059,7 +1071,6 @@ Forneça insights práticos para melhorar a saúde geral dos clientes.`;
             </div>
           </Tabs>
         )}
-      </DialogContent>
-    </Dialog>
+    </>
   );
 };
