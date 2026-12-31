@@ -135,7 +135,8 @@
 
   /* ============================================================
    * CRM inteiro no esquema de cores do dashboard (Fabrício, 31/12/2026):
-   * fundo quase preto, camadas em grafite e laranja como cor de ação.
+   * fundo quase preto, camadas em grafite e o vermelho da marca como cor de ação
+   * (era laranja; Fabrício pediu vermelho em 31/12/2026).
    * O CRMLayout põe "crm-cockpit" e "dark" no <html> enquanto o CRM está
    * montado, então vale também para janelas, menus e avisos que abrem em
    * portal fora de .crm-app. Fora do CRM nada muda.
@@ -156,18 +157,18 @@
     --secondary-foreground: 222 36% 95%;
     --accent: 230 10% 17%;
     --accent-foreground: 222 36% 95%;
-    --primary: 24 100% 56%;
+    --primary: 0 96% 49%;
     --primary-foreground: 0 0% 100%;
-    --ring: 24 100% 56%;
+    --ring: 0 96% 49%;
     --crm-column: 230 16% 6.5%;
     --crm-column-header: 230 16% 6.5%;
     --crm-positive: 158 64% 52%;
     color-scheme: dark;
   }
-  /* luz laranja e vermelha no canto do palco, parada (não rola com a página) */
+  /* luz vermelha no canto do palco, parada (não rola com a página) */
   html.crm-cockpit .crm-app {
     background-image:
-      radial-gradient(900px 520px at 6% -8%, rgba(255, 106, 26, 0.13), transparent 70%),
+      radial-gradient(900px 520px at 6% -8%, rgba(244,5,5, 0.13), transparent 70%),
       radial-gradient(900px 560px at 100% -4%, rgba(233, 29, 45, 0.08), transparent 70%);
     background-attachment: fixed;
   }
@@ -184,6 +185,306 @@
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     letter-spacing: -0.01em;
   }
+
+  /* ============================================================
+   * Nexus inteiro no padrão do CRM (Fabrício, 31/12/2026: "quero também todo o padrão do sistema
+   * inteiro nexus começando do dashboard no mesmo padrão"). O TemaCockpit (App.tsx) põe
+   * "crm-cockpit" e "dark" no <html> nas telas internas. Aqui ficam a fonte, o palco e a
+   * tradução das cores claras fixas (bg-white, text-gray-700, bg-green-50...) para o escuro.
+   * Quem precisa continuar claro (relatório que vira PDF) leva a classe "tema-papel".
+   * ============================================================ */
+  html.crm-cockpit body {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: -0.005em;
+    background-color: #08090C;
+    background-image:
+      radial-gradient(900px 520px at 6% -8%, rgba(244,5,5, 0.13), transparent 70%),
+      radial-gradient(900px 560px at 100% -4%, rgba(233, 29, 45, 0.08), transparent 70%);
+    background-attachment: fixed;
+  }
+  html.crm-cockpit :where(h1, h2, h3, h4, h5, h6) {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: -0.015em;
+  }
+  /* a casca da página deixa a luz do palco aparecer */
+  html.crm-cockpit .min-h-screen.bg-background { background-color: transparent; }
+  /* blocos: cantos e borda do painel do CRM */
+  html.crm-cockpit .rounded-lg.border.bg-card,
+  html.crm-cockpit .rounded-xl.border.bg-card {
+    border-radius: 14px;
+    border-color: rgba(255, 255, 255, 0.09);
+    background-color: rgba(255, 255, 255, 0.035);
+    box-shadow: none;
+  }
+  html.crm-cockpit .shadow-sm, html.crm-cockpit .shadow { box-shadow: none; }
+  /* barra de rolagem discreta */
+  html.crm-cockpit * { scrollbar-color: rgba(255, 255, 255, 0.18) transparent; }
+  html.crm-cockpit ::-webkit-scrollbar { width: 9px; height: 9px; }
+  html.crm-cockpit ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 6px; }
+  html.crm-cockpit ::-webkit-scrollbar-track { background: transparent; }
+  /* gráficos fora do painel do CRM (que já tem o estilo próprio) */
+  html.crm-cockpit .recharts-cartesian-axis-tick-value:not(.vg-cockpit *) { fill: #8D93A6; }
+  html.crm-cockpit .recharts-legend-item-text:not(.vg-cockpit *) { color: #C3C8D8 !important; }
+  html.crm-cockpit .recharts-cartesian-grid line:not(.vg-cockpit *) { stroke: rgba(255, 255, 255, 0.07); }
+  html.crm-cockpit .recharts-cartesian-axis-line:not(.vg-cockpit *),
+  html.crm-cockpit .recharts-cartesian-axis-tick-line:not(.vg-cockpit *) { stroke: rgba(255, 255, 255, 0.12); }
+  html.crm-cockpit .recharts-default-tooltip {
+    background: rgba(18, 20, 27, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 10px;
+  }
+  html.crm-cockpit .recharts-tooltip-label { color: #EEF1F7 !important; }
+
+  /* ---- cores claras fixas -> escuro ---- */
+  html.crm-cockpit .bg-white:not(.tema-papel, .tema-papel *) { background-color: hsl(var(--card)); }
+  html.crm-cockpit .text-black:not(.tema-papel, .tema-papel *) { color: hsl(var(--foreground)); }
+  html.crm-cockpit .bg-gray-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-slate-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-zinc-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-neutral-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-stone-50:not(.tema-papel, .tema-papel *) { background-color: rgba(255, 255, 255, 0.03); }
+  html.crm-cockpit .bg-gray-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-slate-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-zinc-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-neutral-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-stone-100:not(.tema-papel, .tema-papel *) { background-color: rgba(255, 255, 255, 0.06); }
+  html.crm-cockpit .bg-gray-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-slate-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-zinc-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-neutral-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-stone-200:not(.tema-papel, .tema-papel *) { background-color: rgba(255, 255, 255, 0.10); }
+  html.crm-cockpit .text-gray-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-gray-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-gray-900:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-gray-950:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-900:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-950:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-900:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-950:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-900:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-950:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-900:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-950:not(.tema-papel, .tema-papel *) { color: hsl(var(--foreground)); }
+  html.crm-cockpit .text-gray-500:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-gray-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-500:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-slate-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-500:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-zinc-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-500:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-neutral-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-500:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-stone-600:not(.tema-papel, .tema-papel *) { color: hsl(var(--muted-foreground)); }
+  html.crm-cockpit .border-gray-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-gray-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-gray-300:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-slate-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-slate-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-slate-300:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-zinc-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-zinc-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-zinc-300:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-neutral-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-neutral-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-neutral-300:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-stone-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-stone-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-stone-300:not(.tema-papel, .tema-papel *) { border-color: hsl(var(--border)); }
+  html.crm-cockpit .bg-red-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-red-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(239,68,68, 0.10); }
+  html.crm-cockpit .bg-red-100:not(.tema-papel, .tema-papel *) { background-color: rgba(239,68,68, 0.16); }
+  html.crm-cockpit .bg-red-200:not(.tema-papel, .tema-papel *) { background-color: rgba(239,68,68, 0.24); }
+  html.crm-cockpit .text-red-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-red-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-red-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-red-900:not(.tema-papel, .tema-papel *) { color: #f87171; }
+  html.crm-cockpit .border-red-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-red-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-red-300:not(.tema-papel, .tema-papel *) { border-color: rgba(239,68,68, 0.32); }
+  html.crm-cockpit .bg-rose-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-rose-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(244,63,94, 0.10); }
+  html.crm-cockpit .bg-rose-100:not(.tema-papel, .tema-papel *) { background-color: rgba(244,63,94, 0.16); }
+  html.crm-cockpit .bg-rose-200:not(.tema-papel, .tema-papel *) { background-color: rgba(244,63,94, 0.24); }
+  html.crm-cockpit .text-rose-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-rose-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-rose-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-rose-900:not(.tema-papel, .tema-papel *) { color: #fb7185; }
+  html.crm-cockpit .border-rose-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-rose-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-rose-300:not(.tema-papel, .tema-papel *) { border-color: rgba(244,63,94, 0.32); }
+  html.crm-cockpit .bg-pink-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-pink-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(236,72,153, 0.10); }
+  html.crm-cockpit .bg-pink-100:not(.tema-papel, .tema-papel *) { background-color: rgba(236,72,153, 0.16); }
+  html.crm-cockpit .bg-pink-200:not(.tema-papel, .tema-papel *) { background-color: rgba(236,72,153, 0.24); }
+  html.crm-cockpit .text-pink-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-pink-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-pink-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-pink-900:not(.tema-papel, .tema-papel *) { color: #f472b6; }
+  html.crm-cockpit .border-pink-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-pink-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-pink-300:not(.tema-papel, .tema-papel *) { border-color: rgba(236,72,153, 0.32); }
+  html.crm-cockpit .bg-orange-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-orange-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(249,115,22, 0.10); }
+  html.crm-cockpit .bg-orange-100:not(.tema-papel, .tema-papel *) { background-color: rgba(249,115,22, 0.16); }
+  html.crm-cockpit .bg-orange-200:not(.tema-papel, .tema-papel *) { background-color: rgba(249,115,22, 0.24); }
+  html.crm-cockpit .text-orange-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-orange-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-orange-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-orange-900:not(.tema-papel, .tema-papel *) { color: #fb923c; }
+  html.crm-cockpit .border-orange-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-orange-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-orange-300:not(.tema-papel, .tema-papel *) { border-color: rgba(249,115,22, 0.32); }
+  html.crm-cockpit .bg-amber-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-amber-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(245,158,11, 0.10); }
+  html.crm-cockpit .bg-amber-100:not(.tema-papel, .tema-papel *) { background-color: rgba(245,158,11, 0.16); }
+  html.crm-cockpit .bg-amber-200:not(.tema-papel, .tema-papel *) { background-color: rgba(245,158,11, 0.24); }
+  html.crm-cockpit .text-amber-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-amber-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-amber-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-amber-900:not(.tema-papel, .tema-papel *) { color: #fbbf24; }
+  html.crm-cockpit .border-amber-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-amber-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-amber-300:not(.tema-papel, .tema-papel *) { border-color: rgba(245,158,11, 0.32); }
+  html.crm-cockpit .bg-yellow-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-yellow-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(234,179,8, 0.10); }
+  html.crm-cockpit .bg-yellow-100:not(.tema-papel, .tema-papel *) { background-color: rgba(234,179,8, 0.16); }
+  html.crm-cockpit .bg-yellow-200:not(.tema-papel, .tema-papel *) { background-color: rgba(234,179,8, 0.24); }
+  html.crm-cockpit .text-yellow-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-yellow-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-yellow-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-yellow-900:not(.tema-papel, .tema-papel *) { color: #facc15; }
+  html.crm-cockpit .border-yellow-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-yellow-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-yellow-300:not(.tema-papel, .tema-papel *) { border-color: rgba(234,179,8, 0.32); }
+  html.crm-cockpit .bg-lime-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-lime-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(132,204,22, 0.10); }
+  html.crm-cockpit .bg-lime-100:not(.tema-papel, .tema-papel *) { background-color: rgba(132,204,22, 0.16); }
+  html.crm-cockpit .bg-lime-200:not(.tema-papel, .tema-papel *) { background-color: rgba(132,204,22, 0.24); }
+  html.crm-cockpit .text-lime-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-lime-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-lime-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-lime-900:not(.tema-papel, .tema-papel *) { color: #a3e635; }
+  html.crm-cockpit .border-lime-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-lime-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-lime-300:not(.tema-papel, .tema-papel *) { border-color: rgba(132,204,22, 0.32); }
+  html.crm-cockpit .bg-green-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-green-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(34,197,94, 0.10); }
+  html.crm-cockpit .bg-green-100:not(.tema-papel, .tema-papel *) { background-color: rgba(34,197,94, 0.16); }
+  html.crm-cockpit .bg-green-200:not(.tema-papel, .tema-papel *) { background-color: rgba(34,197,94, 0.24); }
+  html.crm-cockpit .text-green-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-green-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-green-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-green-900:not(.tema-papel, .tema-papel *) { color: #4ade80; }
+  html.crm-cockpit .border-green-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-green-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-green-300:not(.tema-papel, .tema-papel *) { border-color: rgba(34,197,94, 0.32); }
+  html.crm-cockpit .bg-emerald-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-emerald-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(16,185,129, 0.10); }
+  html.crm-cockpit .bg-emerald-100:not(.tema-papel, .tema-papel *) { background-color: rgba(16,185,129, 0.16); }
+  html.crm-cockpit .bg-emerald-200:not(.tema-papel, .tema-papel *) { background-color: rgba(16,185,129, 0.24); }
+  html.crm-cockpit .text-emerald-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-emerald-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-emerald-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-emerald-900:not(.tema-papel, .tema-papel *) { color: #34d399; }
+  html.crm-cockpit .border-emerald-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-emerald-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-emerald-300:not(.tema-papel, .tema-papel *) { border-color: rgba(16,185,129, 0.32); }
+  html.crm-cockpit .bg-teal-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-teal-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(20,184,166, 0.10); }
+  html.crm-cockpit .bg-teal-100:not(.tema-papel, .tema-papel *) { background-color: rgba(20,184,166, 0.16); }
+  html.crm-cockpit .bg-teal-200:not(.tema-papel, .tema-papel *) { background-color: rgba(20,184,166, 0.24); }
+  html.crm-cockpit .text-teal-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-teal-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-teal-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-teal-900:not(.tema-papel, .tema-papel *) { color: #2dd4bf; }
+  html.crm-cockpit .border-teal-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-teal-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-teal-300:not(.tema-papel, .tema-papel *) { border-color: rgba(20,184,166, 0.32); }
+  html.crm-cockpit .bg-cyan-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-cyan-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(6,182,212, 0.10); }
+  html.crm-cockpit .bg-cyan-100:not(.tema-papel, .tema-papel *) { background-color: rgba(6,182,212, 0.16); }
+  html.crm-cockpit .bg-cyan-200:not(.tema-papel, .tema-papel *) { background-color: rgba(6,182,212, 0.24); }
+  html.crm-cockpit .text-cyan-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-cyan-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-cyan-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-cyan-900:not(.tema-papel, .tema-papel *) { color: #22d3ee; }
+  html.crm-cockpit .border-cyan-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-cyan-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-cyan-300:not(.tema-papel, .tema-papel *) { border-color: rgba(6,182,212, 0.32); }
+  html.crm-cockpit .bg-sky-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-sky-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(14,165,233, 0.10); }
+  html.crm-cockpit .bg-sky-100:not(.tema-papel, .tema-papel *) { background-color: rgba(14,165,233, 0.16); }
+  html.crm-cockpit .bg-sky-200:not(.tema-papel, .tema-papel *) { background-color: rgba(14,165,233, 0.24); }
+  html.crm-cockpit .text-sky-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-sky-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-sky-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-sky-900:not(.tema-papel, .tema-papel *) { color: #38bdf8; }
+  html.crm-cockpit .border-sky-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-sky-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-sky-300:not(.tema-papel, .tema-papel *) { border-color: rgba(14,165,233, 0.32); }
+  html.crm-cockpit .bg-blue-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-blue-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(59,130,246, 0.10); }
+  html.crm-cockpit .bg-blue-100:not(.tema-papel, .tema-papel *) { background-color: rgba(59,130,246, 0.16); }
+  html.crm-cockpit .bg-blue-200:not(.tema-papel, .tema-papel *) { background-color: rgba(59,130,246, 0.24); }
+  html.crm-cockpit .text-blue-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-blue-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-blue-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-blue-900:not(.tema-papel, .tema-papel *) { color: #60a5fa; }
+  html.crm-cockpit .border-blue-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-blue-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-blue-300:not(.tema-papel, .tema-papel *) { border-color: rgba(59,130,246, 0.32); }
+  html.crm-cockpit .bg-indigo-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-indigo-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(99,102,241, 0.10); }
+  html.crm-cockpit .bg-indigo-100:not(.tema-papel, .tema-papel *) { background-color: rgba(99,102,241, 0.16); }
+  html.crm-cockpit .bg-indigo-200:not(.tema-papel, .tema-papel *) { background-color: rgba(99,102,241, 0.24); }
+  html.crm-cockpit .text-indigo-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-indigo-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-indigo-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-indigo-900:not(.tema-papel, .tema-papel *) { color: #818cf8; }
+  html.crm-cockpit .border-indigo-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-indigo-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-indigo-300:not(.tema-papel, .tema-papel *) { border-color: rgba(99,102,241, 0.32); }
+  html.crm-cockpit .bg-violet-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-violet-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(139,92,246, 0.10); }
+  html.crm-cockpit .bg-violet-100:not(.tema-papel, .tema-papel *) { background-color: rgba(139,92,246, 0.16); }
+  html.crm-cockpit .bg-violet-200:not(.tema-papel, .tema-papel *) { background-color: rgba(139,92,246, 0.24); }
+  html.crm-cockpit .text-violet-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-violet-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-violet-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-violet-900:not(.tema-papel, .tema-papel *) { color: #a78bfa; }
+  html.crm-cockpit .border-violet-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-violet-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-violet-300:not(.tema-papel, .tema-papel *) { border-color: rgba(139,92,246, 0.32); }
+  html.crm-cockpit .bg-purple-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-purple-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(168,85,247, 0.10); }
+  html.crm-cockpit .bg-purple-100:not(.tema-papel, .tema-papel *) { background-color: rgba(168,85,247, 0.16); }
+  html.crm-cockpit .bg-purple-200:not(.tema-papel, .tema-papel *) { background-color: rgba(168,85,247, 0.24); }
+  html.crm-cockpit .text-purple-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-purple-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-purple-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-purple-900:not(.tema-papel, .tema-papel *) { color: #c084fc; }
+  html.crm-cockpit .border-purple-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-purple-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-purple-300:not(.tema-papel, .tema-papel *) { border-color: rgba(168,85,247, 0.32); }
+  html.crm-cockpit .bg-fuchsia-50:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .bg-fuchsia-50\/50:not(.tema-papel, .tema-papel *) { background-color: rgba(217,70,239, 0.10); }
+  html.crm-cockpit .bg-fuchsia-100:not(.tema-papel, .tema-papel *) { background-color: rgba(217,70,239, 0.16); }
+  html.crm-cockpit .bg-fuchsia-200:not(.tema-papel, .tema-papel *) { background-color: rgba(217,70,239, 0.24); }
+  html.crm-cockpit .text-fuchsia-600:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-fuchsia-700:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-fuchsia-800:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .text-fuchsia-900:not(.tema-papel, .tema-papel *) { color: #e879f9; }
+  html.crm-cockpit .border-fuchsia-100:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-fuchsia-200:not(.tema-papel, .tema-papel *),
+  html.crm-cockpit .border-fuchsia-300:not(.tema-papel, .tema-papel *) { border-color: rgba(217,70,239, 0.32); }
 }
 
 @layer base {
