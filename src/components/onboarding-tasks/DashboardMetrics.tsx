@@ -61,6 +61,7 @@ import { ehRecorrente } from "@/lib/contrato";
 import { FestaoIndicadores } from "@/components/natal/FestaoIndicadores";
 import { MultiServicoCard } from "./MultiServicoCard";
 import { ehNatalTela } from "@/components/natal/natal";
+import { CK, COCKPIT_CSS, DetalheProvider, Linhas, Nota, Tiles, useDetalhe, type LinhaPainel } from "@/components/crm/indicators/cockpit";
 
 // Meta de churn mensal usada como referência visual no dashboard
 const CHURN_TARGET_PERCENT = 5;
@@ -158,7 +159,7 @@ interface DashboardMetricsProps {
   consultants?: { id: string; name: string; role: string; user_id?: string }[];
 }
 
-const DashboardMetrics = ({ 
+const DashboardMetricsInterno = ({ 
   companies, 
   projects,
   allProjects: externalAllProjects,
@@ -1090,8 +1091,165 @@ const DashboardMetrics = ({
     const totalWithEntries = companiesWithEntries.length;
     const goalRate = totalWithEntries > 0 ? Math.round((meetingGoal / totalWithEntries) * 100) : 0;
 
-    return { totalWithGoals, totalWithEntries, meetingGoal, above70, between50And70, below50, noGoalCount, noEntriesCount, goalRate };
+    const porEmpresa = companiesWithEntries.map(([id, m]) => ({ id, ...m }));
+    const semLancamento = companiesWithGoalsNoEntries.map(([id, m]) => ({ id, ...m }));
+    return { totalWithGoals, totalWithEntries, meetingGoal, above70, between50And70, below50, noGoalCount, noEntriesCount, goalRate, porEmpresa, semLancamento };
   }, [projects, companyKpis, kpiEntries, dateRange, filteredCompanies, monthlyTargets]);
+
+  // ---------------------------------------------------------------- painéis dos cartões do topo
+  const { abrir, fecharTudo } = useDetalhe();
+  const nomeEmpresa = useMemo(() => new Map(companies.map((c) => [c.id, c.name])), [companies]);
+  const nomeStaff = useMemo(() => new Map((consultants || []).map((c) => [c.id, c.name])), [consultants]);
+  const dataCurta = (d?: string | null) => (d ? format(parseISO(String(d).slice(0, 10)), "dd/MM/yyyy") : null);
+  const irProjeto = (projectId?: string | null) => { if (!projectId) return; fecharTudo(); navigate(`/onboarding-tasks/${projectId}`); };
+  const projetoDaEmpresa = (companyId: string) =>
+    nonSimulatorProjects.find((p) => getProjectCompanyId(p) === companyId && p.status === "active") ||
+    nonSimulatorProjects.find((p) => getProjectCompanyId(p) === companyId);
+  const linhaProjeto = (p: Project, extra?: string | null): LinhaPainel => {
+    const empresa = nomeEmpresa.get(getProjectCompanyId(p) || "") || "Sem empresa";
+    const consultor = p.consultant_id ? nomeStaff.get(p.consultant_id) : null;
+    return {
+      chave: p.id,
+      titulo: empresa,
+      sub: [p.product_name, consultor ? `consultor ${consultor}` : "sem consultor", extra].filter(Boolean).join(" · "),
+      onClick: () => irProjeto(p.id),
+    };
+  };
+
+  const abrirAtivas = () => {
+    const lista = filteredCompanies.filter((c) => c.status === "active").sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    abrir({
+      titulo: "Empresas ativas",
+      sub: `${lista.length} na carteira`,
+      conteudo: (
+        <Linhas
+          vazio="Nenhuma empresa ativa."
+          itens={lista.map((c) => {
+            const proj = projetoDaEmpresa(c.id);
+            const consultor = c.consultant_id ? nomeStaff.get(c.consultant_id) : null;
+            const fim = dataCurta(c.contract_end_date);
+            return {
+              chave: c.id,
+              titulo: c.name,
+              sub: [consultor ? `consultor ${consultor}` : "sem consultor", ehRecorrente(c) ? "recorrente" : null, fim ? `contrato até ${fim}` : null].filter(Boolean).join(" · "),
+              onClick: proj ? () => irProjeto(proj.id) : undefined,
+            };
+          })}
+        />
+      ),
+    });
+  };
+
+  const abrirProjetos = () => {
+    const lista = nonSimulatorProjects.filter((p) => p.status === "active")
+      .sort((a, b) => (nomeEmpresa.get(getProjectCompanyId(a) || "") || "").localeCompare(nomeEmpresa.get(getProjectCompanyId(b) || "") || "", "pt-BR"));
+    abrir({
+      titulo: "Projetos ativos",
+      sub: `${lista.length} em andamento`,
+      conteudo: <Linhas vazio="Nenhum projeto ativo." itens={lista.map((p) => linhaProjeto(p))} />,
+    });
+  };
+
+  const abrirPedidosCancelamento = () => {
+    const lista = nonSimulatorProjects.filter((p) => p.status === "cancellation_signaled" || p.status === "notice_period");
+    abrir({
+      titulo: "Solicitaram cancelamento",
+      sub: lista.length ? `${lista.length} para agir e reverter` : "nenhum pedido em aberto",
+      conteudo: (
+        <Linhas
+          vazio="Nenhum pedido de cancelamento em aberto."
+          itens={lista.map((p) => ({
+            ...linhaProjeto(p, p.churn_reason ? `motivo: ${p.churn_reason}` : null),
+            valor: <span style={{ color: CK.ambar }}>{p.status === "notice_period" ? "em aviso" : "sinalizou"}</span>,
+          }))}
+        />
+      ),
+    });
+  };
+
+  const abrirNps = () => {
+    const idsProjetos = new Set(nonSimulatorProjects.map((p) => p.id));
+    const projetoPorId = new Map(nonSimulatorProjects.map((p) => [p.id, p]));
+    const corte = new Date();
+    corte.setMonth(corte.getMonth() - 2);
+    const recentes = npsResponses
+      .filter((r) => idsProjetos.has(r.project_id) && new Date(r.created_at) >= corte)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const corNota = (n: number) => (n >= 9 ? CK.verde : n >= 7 ? CK.ambar : CK.rosa);
+    abrir({
+      titulo: "NPS dos últimos 2 meses",
+      sub: "as respostas que formam a média do cartão",
+      conteudo: (
+        <>
+          <Tiles
+            itens={[
+              { rotulo: "Média", valor: npsMetrics.averageNps ?? "—" },
+              { rotulo: "Promotores (9 e 10)", valor: recentes.filter((r) => r.score >= 9).length, cor: CK.verde },
+              { rotulo: "Neutros (7 e 8)", valor: recentes.filter((r) => r.score >= 7 && r.score <= 8).length, cor: CK.ambar },
+              { rotulo: "Detratores (0 a 6)", valor: recentes.filter((r) => r.score <= 6).length, cor: CK.rosa },
+            ]}
+          />
+          <Linhas
+            vazio="Nenhuma resposta de NPS nos últimos 2 meses."
+            itens={recentes.map((r) => {
+              const p = projetoPorId.get(r.project_id);
+              const empresa = p ? nomeEmpresa.get(getProjectCompanyId(p) || "") : null;
+              return {
+                chave: r.id,
+                titulo: empresa || r.respondent_name || "Sem empresa",
+                sub: [dataCurta(r.created_at), r.respondent_name, r.feedback || r.what_can_improve].filter(Boolean).join(" · "),
+                valor: <span style={{ color: corNota(r.score) }}>{r.score}</span>,
+                onClick: () => irProjeto(r.project_id),
+              };
+            })}
+          />
+        </>
+      ),
+    });
+  };
+
+  const abrirMeta = () => {
+    const numero = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+    const corProj = (p: number) => (p >= 100 ? CK.verde : p >= 70 ? CK.azul : p >= 50 ? CK.ambar : CK.rosa);
+    const linha = (m: { id: string; target: number; realized: number; projectionPercent: number }, comProjecao: boolean): LinhaPainel => {
+      const proj = projetoDaEmpresa(m.id);
+      return {
+        chave: m.id,
+        titulo: nomeEmpresa.get(m.id) || "Sem nome",
+        sub: `realizado ${numero(m.realized)} de ${numero(m.target)}`,
+        valor: comProjecao ? <span style={{ color: corProj(m.projectionPercent) }}>{m.projectionPercent}%</span> : undefined,
+        onClick: proj ? () => irProjeto(proj.id) : undefined,
+      };
+    };
+    const comLancamento = [...goalsMetrics.porEmpresa].sort((a, b) => b.projectionPercent - a.projectionPercent);
+    abrir({
+      titulo: "Empresas na meta",
+      sub: `${goalsMetrics.meetingGoal} de ${goalsMetrics.totalWithEntries} com lançamento no mês projetam bater a meta`,
+      conteudo: (
+        <>
+          <Tiles
+            itens={[
+              { rotulo: "Na meta (100% ou mais)", valor: goalsMetrics.meetingGoal, cor: CK.verde },
+              { rotulo: "De 70% a 99%", valor: goalsMetrics.above70, cor: CK.azul },
+              { rotulo: "De 50% a 69%", valor: goalsMetrics.between50And70, cor: CK.ambar },
+              { rotulo: "Abaixo de 50%", valor: goalsMetrics.below50, cor: CK.rosa },
+            ]}
+          />
+          <Linhas vazio="Nenhuma empresa com lançamento no mês." itens={comLancamento.map((m) => linha(m, true))} />
+          {goalsMetrics.semLancamento.length > 0 && (
+            <>
+              <p className="vg-rotulo pt-2">Com meta, sem lançamento no mês ({goalsMetrics.semLancamento.length})</p>
+              <Linhas itens={goalsMetrics.semLancamento.map((m) => linha(m, false))} />
+            </>
+          )}
+          <Nota>
+            A porcentagem é a projeção do mês: o realizado sobre a meta, ajustado pelos dias úteis que já passaram. Só entram na conta as empresas com meta e com lançamento no mês.
+            {goalsMetrics.noGoalCount > 0 ? ` ${goalsMetrics.noGoalCount} empresa(s) ainda sem meta cadastrada.` : ""}
+          </Nota>
+        </>
+      ),
+    });
+  };
 
   const trocarAba = (value: string) => {
     setAbaAtiva(value);
@@ -1203,7 +1361,7 @@ const DashboardMetrics = ({
       <div className="relative grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
         {/* Natal 2026: festão nos indicadores até 25/12 */}
         {ehNatalTela() && <FestaoIndicadores />}
-        <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", isCardActive("status", "active") && "ring-2 ring-primary")} onClick={() => handleCardClick("status", "active")}>
+        <Card className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirAtivas}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Ativas</p>
@@ -1224,11 +1382,8 @@ const DashboardMetrics = ({
         </Card>
 
         <Card
-          className={cn(
-            "cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5",
-            isCardActive("projects_active", "active") && "ring-2 ring-indigo-500"
-          )}
-          onClick={() => handleCardClick("projects_active", "active")}
+          className="cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5"
+          onClick={abrirProjetos}
         >
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
@@ -1242,7 +1397,7 @@ const DashboardMetrics = ({
           </CardContent>
         </Card>
 
-        <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", projectMetrics.churnSignaled > 0 && "border-amber-500/40", isCardActive("status", "churn_signaled") && "ring-2 ring-amber-500")} onClick={() => handleCardClick("status", "churn_signaled")}>
+        <Card className={cn("cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", projectMetrics.churnSignaled > 0 && "border-amber-500/40")} onClick={abrirPedidosCancelamento}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Solicitou Canc.</p>
@@ -1281,7 +1436,7 @@ const DashboardMetrics = ({
           </CardContent>
         </Card>
 
-        <Card className="hidden lg:block">
+        <Card className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirNps}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">NPS</p>
@@ -1345,7 +1500,7 @@ const DashboardMetrics = ({
           </CardContent>
         </Card>
 
-        <Card className={cn("hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5", isCardActive("goals", "meeting") && "ring-2 ring-teal-500")} onClick={() => handleCardClick("goals", "meeting")}>
+        <Card className="hidden lg:block cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5" onClick={abrirMeta}>
           <CardContent className="p-2.5 sm:p-3.5 lg:px-3 lg:py-2">
             <div className="flex items-start justify-between gap-1">
               <p className="text-[10px] sm:text-[11px] font-medium text-muted-foreground truncate">Meta</p>
@@ -2140,5 +2295,14 @@ const DashboardMetrics = ({
     </div>
   );
 };
+
+// Os cartões do topo abrem a lista no painel flutuante do padrão do CRM (Fabrício, 31/12/2026:
+// "quero que os cartões abram o painel flutuante com a lista"). Esc volta um nível.
+const DashboardMetrics = (props: DashboardMetricsProps) => (
+  <DetalheProvider raiz="Painel">
+    <style>{COCKPIT_CSS}</style>
+    <DashboardMetricsInterno {...props} />
+  </DetalheProvider>
+);
 
 export default DashboardMetrics;
