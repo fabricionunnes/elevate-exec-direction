@@ -2,12 +2,10 @@ name: YasFood · banco + deploy (Cloudflare)
 
 # Mesmo esquema dos outros sistemas: GitHub Actions → Cloudflare Workers.
 # O banco vai no projeto Supabase Pro (xrncvhzxjmddqluxoosu), isolado no schema "yasfood".
+# DESATIVADO (31/12/2026): o YasFood mudou para o repositório próprio fabricionunnes/yasfood,
+# que agora faz o deploy do banco e do site. Este workflow ficou só manual, de reserva, e não roda
+# sozinho para nunca disputar o banco com o deploy do repositório novo.
 on:
-  push:
-    branches: [main, claude/hopeful-meitner-3uxt2e]
-    paths:
-      - 'yasfood/**'
-      - '.github/workflows/deploy-yasfood.yml'
   workflow_dispatch:
     inputs:
       admin_password:
