@@ -55,7 +55,7 @@ function Tile({ label, valor, sub, destaque }: { label: string; valor: string; s
   );
 }
 
-export function PercursoTab() {
+export function PercursoTab({ embutido }: { embutido?: boolean } = {}) {
   const navigate = useNavigate();
   const [periodo, setPeriodo] = useState("180d");
   const [pipeline, setPipeline] = useState("none");
@@ -113,7 +113,7 @@ export function PercursoTab() {
   );
 
   return (
-    <div className="space-y-4 p-4">
+    <div className={embutido ? "space-y-4" : "space-y-4 p-4"}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="w-44">
           <div className="mb-1 text-xs text-muted-foreground">Período (fechamento)</div>
