@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { carregarMalha, centroUF, corCalor, fundoEscuro, paleta, projetar, type MalhaUF, type PontoUF } from "./mapaCalor";
 import { ClientesUfDialog, type FiltrosUf, type TipoListaUf } from "./ClientesUfDialog";
 import { CRMCommissionCard } from "@/components/crm/CRMCommissionCard";
+import { LeadsDaVisao, type BaseVisao } from "@/components/crm/indicators/leadsLista";
 import { MenuLateral, SecaoAtendimento, SecoesSubmenus, gruposDoMenu } from "@/components/crm/indicators/visaoGeralSecoes";
 import { n, pct, DOW, moeda, ExportarDialog, PeriodoFiltro, intervalo, intervaloCheio, SecaoVG, useStaffOptions, RodapeEscopo, expedienteTexto, DICA_TEMPO_UTIL, type BlocoDashboard, type Periodo, type PeriodoKey , SecoesVisiveisContext } from "./dashboardShared";
 import { CK, COCKPIT_CSS, DetalheProvider, Nota, PagamentosLista, PainelIndicador, VendasLista, funilDeEvento, useDetalhe, useFatiaGrafico, useLinhaGenerica, usePontoGrafico, useVendasFinanceiro } from "./cockpit";
@@ -442,6 +443,46 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
     const vendas = finVG.vendas.filter(passa), pagamentos = finVG.pagamentos.filter(passa);
     return { vendas, pagamentos, recebido: pagamentos.reduce((t, p) => t + p.valor, 0), carregando: finVG.carregando };
   }, [finVG, funilSel, origem, campanha, produto, equipe]);
+  // mesmos filtros da carga principal, para a lista por trás de cada gráfico
+  const baseLista: BaseVisao = useMemo(() => {
+    const { from, to } = intervalo(periodo.key === "custom" && (!periodo.from || !periodo.to) ? { key: "30" } : periodo);
+    return { from: from.toISOString(), to: to.toISOString(), p_pipeline: funilSel === "all" ? null : funilSel, p_origin: origem === "all" ? null : origem,
+      p_campaign: campanha === "all" ? null : campanha, p_product: produto === "all" ? null : produto, p_staff: equipe !== "all" ? equipe : null };
+  }, [periodo, funilSel, origem, campanha, produto, equipe]);
+  // clique num gráfico abre a lista que forma aquele ponto; sem dado para listar, cai no resumo do ponto
+  const linhaDoGrafico = (st: any) => st?.activePayload?.[0]?.payload;
+  const abrirEtapa = (st: any, ev?: any) => {
+    const p = linhaDoGrafico(st); if (!p?.etapa) return pontoGrafico(st, ev);
+    detalhe.abrir({ titulo: `${p.etapa} (${p.funil})`, sub: `Pipeline em aberto · ${inteiro(p.qtd)} oportunidades, ${moeda(p.valor)}`, conteudo: <LeadsDaVisao tipo="pipeline_etapa" a={p.etapa} b={p.funil} base={baseLista} /> });
+  };
+  const abrirSemana = (st: any, ev?: any) => {
+    const p = linhaDoGrafico(st); if (!p?.semanaIso) return pontoGrafico(st, ev);
+    detalhe.abrir({ titulo: `Leads da semana de ${p.semana}`, sub: `${inteiro(n(p.pagos) + n(p.organicos))} leads: ${inteiro(p.pagos)} pagos e ${inteiro(p.organicos)} orgânicos`, conteudo: <LeadsDaVisao tipo="semana" a={p.semanaIso} base={baseLista} /> });
+  };
+  const abrirOrigem = (dado: any, i?: number, ev?: any) => {
+    const nome = dado?.payload?.nome ?? dado?.name; if (!nome) return fatiaGrafico(dado, i, ev);
+    detalhe.abrir({ titulo: String(nome), sub: `Origem dos leads · ${inteiro(dado?.value ?? dado?.payload?.leads)} leads no período`, conteudo: <LeadsDaVisao tipo="origem" a={String(nome)} base={baseLista} /> });
+  };
+  const abrirCloser = (st: any, ev?: any) => {
+    const p = linhaDoGrafico(st); if (!p?.id) return pontoGrafico(st, ev);
+    detalhe.abrir({ titulo: p.nome, sub: `${inteiro(p.vendas)} vendas, ${moeda(p.receita)} de faturamento`, conteudo: <VendasLista vendas={fin.vendas.filter((v) => v.closer_staff_id === p.id)} vazio="Nenhuma venda deste consultor no período." /> });
+  };
+  const abrirCanal = (st: any, ev?: any) => {
+    const p = linhaDoGrafico(st); if (!p) return pontoGrafico(st, ev);
+    detalhe.abrir({ titulo: p.nome, sub: `${inteiro(p.vendas)} vendas, ${moeda(p.receita)} de faturamento`, conteudo: <VendasLista vendas={fin.vendas.filter((v) => (v.origin_id ?? null) === (p.id ?? null))} vazio="Nenhuma venda deste canal no período." /> });
+  };
+  const abrirDia = (st: any, ev?: any) => {
+    const p = linhaDoGrafico(st); if (!p?.diaIso) return pontoGrafico(st, ev);
+    const vendasDia = fin.vendas.filter((v) => v.sale_date === p.diaIso), pagosDia = fin.pagamentos.filter((x) => x.pago_em === p.diaIso);
+    detalhe.abrir({ titulo: `Dia ${p.dia}`, sub: `Acumulado até o dia: faturamento ${moeda(n(p.receita))}, recebido ${moeda(n(p.recebido))}`, conteudo: (
+      <>
+        <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: CK.suave }}>Vendas fechadas no dia</p>
+        <VendasLista vendas={vendasDia} vazio="Nenhuma venda fechada neste dia." />
+        <p className="text-xs font-semibold uppercase tracking-wide pt-2" style={{ color: CK.suave }}>Pagamentos recebidos no dia</p>
+        {pagosDia.length ? <PagamentosLista pagamentos={pagosDia} vendas={fin.vendas} /> : <Nota>Nenhum pagamento recebido neste dia.</Nota>}
+      </>
+    ) });
+  };
   const A = dados?.atual || {}, B = dados?.anterior || {};
   const invA = useMemo(() => calcInvest(invest, dialer.atual, staffFiltrado), [invest, dialer.atual, staffFiltrado]);
   const invB = useMemo(() => calcInvest(investPrev, dialer.anterior, staffFiltrado), [investPrev, dialer.anterior, staffFiltrado]);
@@ -514,7 +555,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
       const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       acc += porDia.get(k) || 0;
       accPago += pagoDia.get(k) || 0;
-      return { dia: diaCurto(k), receita: k <= hoje ? acc : null, recebido: k <= hoje ? accPago : null, meta: metaProrata > 0 ? (metaProrata / dias) * (i + 1) : null };
+      return { dia: diaCurto(k), diaIso: k, receita: k <= hoje ? acc : null, recebido: k <= hoje ? accPago : null, meta: metaProrata > 0 ? (metaProrata / dias) * (i + 1) : null };
     });
   }, [dados, periodo, metaProrata, fin.pagamentos]);
 
@@ -554,7 +595,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
     return rows.sort((a, b) => b.gasto - a.gasto || b.leads - a.leads);
   }, [invest, dados]);
   const cplMedio = useMemo(() => { const c = campanhas.filter((c) => c.cpl != null); return c.length ? c.reduce((s, x) => s + (x.cpl as number), 0) / c.length : 0; }, [campanhas]);
-  const leadsSemana = (dados?.leads_semana || []).map((s: any) => ({ semana: diaCurto(s.semana), pagos: n(s.pagos), organicos: n(s.organicos) }));
+  const leadsSemana = (dados?.leads_semana || []).map((s: any) => ({ semana: diaCurto(s.semana), semanaIso: s.semana, pagos: n(s.pagos), organicos: n(s.organicos) }));
   const sdrs: any[] = dados?.sdrs || [];
   const closers: any[] = dados?.closers || [];
   const comparecimento = n(A.realizados) + n(A.no_show) > 0 ? n(A.realizados) / (n(A.realizados) + n(A.no_show)) : null;
@@ -783,7 +824,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
                 {receitaSerie.length === 0 ? <SemDados motivo="Sem vendas no período" /> : (
                   <div style={{ height: 240 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={receitaSerie} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+                      <LineChart onClick={abrirDia} style={{ cursor: "pointer" }} data={receitaSerie} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
                         <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                         <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => moeda(v)} />
@@ -834,7 +875,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
                   <div className="col-span-2" style={{ height: 200 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie onClick={fatiaGrafico} style={{ cursor: "pointer" }} data={origensLista.slice(0, 8)} dataKey="leads" nameKey="nome" innerRadius={48} outerRadius={80} paddingAngle={2} stroke="hsl(var(--background))" strokeWidth={2}>
+                        <Pie onClick={abrirOrigem} style={{ cursor: "pointer" }} data={origensLista.slice(0, 8)} dataKey="leads" nameKey="nome" innerRadius={48} outerRadius={80} paddingAngle={2} stroke="hsl(var(--background))" strokeWidth={2}>
                           {origensLista.slice(0, 8).map((_: any, i: number) => <Cell key={i} fill={i < 4 ? AZ[i] : CINZA} fillOpacity={i < 4 ? 1 : 1 - (i - 4) * 0.18} />)}
                         </Pie>
                         <RTooltip contentStyle={tip} />
@@ -923,7 +964,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
                 {leadsSemana.length === 0 ? <SemDados motivo="Nenhum lead no período" /> : (
                   <div style={{ height: 220 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={leadsSemana} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                      <BarChart onClick={abrirSemana} style={{ cursor: "pointer" }} data={leadsSemana} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.25} />
                         <XAxis dataKey="semana" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
                         <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
@@ -968,7 +1009,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
               {closers.length === 0 ? <SemDados motivo="Nenhuma venda ou reunião realizada no período" /> : (
                 <div style={{ height: Math.max(160, 30 + closers.length * 36) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={closers.map((c) => ({ ...c, receita: n(c.receita), vendas: n(c.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={abrirCloser} style={{ cursor: "pointer" }} data={closers.map((c) => ({ ...c, receita: n(c.receita), vendas: n(c.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={110} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
@@ -988,7 +1029,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
               {pipelineEtapas.length === 0 ? <SemDados motivo="Nenhuma oportunidade em aberto com esses filtros" /> : (
                 <div style={{ height: Math.max(180, 20 + pipelineEtapas.length * 26) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={pipelineEtapas.map((e) => ({ ...e, valor: n(e.valor), qtd: n(e.qtd), nome: `${e.etapa} (${e.funil})` }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={abrirEtapa} style={{ cursor: "pointer" }} data={pipelineEtapas.map((e) => ({ ...e, valor: n(e.valor), qtd: n(e.qtd), nome: `${e.etapa} (${e.funil})` }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={150} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
@@ -1007,7 +1048,7 @@ function VisaoGeralConteudo({ staffId, lockedStaffId, onNavigate, staffRole, mos
               {receitaCanal.length === 0 ? <SemDados motivo="Nenhuma venda no período" /> : (
                 <div style={{ height: Math.max(160, 20 + receitaCanal.length * 32) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart onClick={pontoGrafico} style={{ cursor: "pointer" }} data={receitaCanal.map((o) => ({ nome: o.nome, receita: n(o.receita), vendas: n(o.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
+                    <BarChart onClick={abrirCanal} style={{ cursor: "pointer" }} data={receitaCanal.map((o) => ({ id: o.id, nome: o.nome, receita: n(o.receita), vendas: n(o.vendas) }))} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} opacity={0.25} />
                       <XAxis type="number" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v) => moeda(v)} />
                       <YAxis type="category" dataKey="nome" width={130} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} />
