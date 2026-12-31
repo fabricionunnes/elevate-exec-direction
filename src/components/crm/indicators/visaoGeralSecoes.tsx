@@ -4,7 +4,7 @@
 // carregando oito consultas de uma vez.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Banknote, Briefcase, ClipboardList, Filter, LayoutDashboard, ListChecks, Loader2, Megaphone, MessageSquare, PhoneCall, Radio, Route, Target, Trophy, type LucideIcon } from "lucide-react";
+import { Banknote, Briefcase, ClipboardList, Filter, LayoutDashboard, ListChecks, Loader2, Megaphone, MessageSquare, PhoneCall, Radio, Route, Target, Trophy, Wallet, type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { duracao } from "@/lib/exportXlsx";
 import { KpiVG, BlocoVG, SecaoVG, n, type Periodo } from "@/components/crm/indicators/dashboardShared";
@@ -198,7 +198,7 @@ export interface AreaMenu { chave: string; rotulo: string; icone: LucideIcon; se
 export interface GrupoMenu { titulo: string; areas: AreaMenu[] }
 
 /** Áreas do dashboard, agrupadas. Uma área por vez na tela; o papel de quem vê decide quais existem. */
-export function gruposDoMenu({ gestao, comercial, preVendas }: { gestao: boolean; comercial: boolean; preVendas: boolean }): GrupoMenu[] {
+export function gruposDoMenu({ gestao, comercial, preVendas, remuneracao }: { gestao: boolean; comercial: boolean; preVendas: boolean; remuneracao?: string | null }): GrupoMenu[] {
   const g: GrupoMenu[] = [
     { titulo: "Resultado", areas: [
       { chave: "visao", rotulo: "Visão geral", icone: LayoutDashboard, secoes: ["meta", "receita"] },
@@ -222,6 +222,9 @@ export function gruposDoMenu({ gestao, comercial, preVendas }: { gestao: boolean
     ...(gestao ? [{ titulo: "Carteira", areas: [
       { chave: "percurso", rotulo: "Percurso do contrato", icone: Route, secoes: ["percurso"] },
       { chave: "carteira", rotulo: "Faturamento dos leads", icone: Banknote, secoes: ["carteira"] },
+    ] }] : []),
+    ...(remuneracao ? [{ titulo: "Equipe", areas: [
+      { chave: "remuneracao", rotulo: remuneracao, icone: Wallet, secoes: ["remuneracao"] },
     ] }] : []),
   ];
   return g;

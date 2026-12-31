@@ -2,6 +2,7 @@
 // está atrasado e quem está segurando. Também os blocos "Leads sem atividade" e "Leads
 // atrasados" que viviam no dashboard antigo (CRMDashboardPage, apagado).
 // Dados: crm_atividades_dashboard(p_from, p_to, p_dono). Portado do UNV Sales.
+import { Paginacao, usePaginacao } from "./paginacao";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -72,15 +73,19 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
     { chave: "leads_atr", rotulo: "Leads atrasados", linhas: leadsAtr.map((l: any) => ({ Lead: l.nome, Empresa: l.empresa || "", Funil: l.funil, Etapa: l.etapa, Dono: l.dono || "", Valor: n(l.valor), "Ultima atividade": l.last_activity_at ? new Date(l.last_activity_at).toLocaleString("pt-BR") : "", "Proxima atividade": l.next_activity_at ? new Date(l.next_activity_at).toLocaleString("pt-BR") : "", "Dias parado": n(l.dias) })) },
   ], [dados, k, texto, porTipo, porDono, atrasadas, leadsSem, leadsAtr]);
 
-  const TabelaLeads = ({ itens, colunaTempo }: { itens: any[]; colunaTempo: string }) => (
-    <div className="overflow-x-auto max-h-[380px]">
+  const pagAtrasadas = usePaginacao(atrasadas);
+  const pagSem = usePaginacao(leadsSem);
+  const pagAtr = usePaginacao(leadsAtr);
+  const TabelaLeads = ({ pag, colunaTempo }: { pag: ReturnType<typeof usePaginacao<any>>; colunaTempo: string }) => (
+    <>
+    <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-xs text-muted-foreground sticky top-0 bg-card"><tr className="border-b">
           <th className="text-left font-medium py-1.5">Lead</th><th className="text-left font-medium">Funil / etapa</th><th className="text-left font-medium">Dono</th>
           <th className="text-right font-medium">Valor</th><th className="text-right font-medium">{colunaTempo}</th><th></th>
         </tr></thead>
         <tbody>
-          {itens.map((l: any) => (
+          {pag.visiveis.map((l: any) => (
             <tr key={l.id} className="border-b last:border-0">
               <td className="py-1.5">
                 <Link to={`/crm/leads/${l.id}`} className="hover:underline font-medium">{l.nome || "Lead"}</Link>
@@ -98,6 +103,8 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
         </tbody>
       </table>
     </div>
+    <Paginacao p={pag} />
+    </>
   );
 
   return (
@@ -213,14 +220,14 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
                 <Card>
                   <CardContent className="p-4">
                     <p className="text-sm font-medium flex items-center gap-1.5 mb-3"><AlertTriangle className="h-4 w-4 text-destructive" /> Atividades atrasadas ({atrasadas.length}{atrasadas.length === 100 ? "+" : ""})</p>
-                    <div className="overflow-x-auto max-h-[420px]">
+                    <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="text-xs text-muted-foreground sticky top-0 bg-card"><tr className="border-b">
                           <th className="text-left font-medium py-1.5">Atividade</th><th className="text-left font-medium">Tipo</th><th className="text-left font-medium">Lead</th>
                           <th className="text-left font-medium">Responsável</th><th className="text-left font-medium">Vencia em</th><th className="text-right font-medium">Atraso</th>
                         </tr></thead>
                         <tbody>
-                          {atrasadas.map((a: any) => (
+                          {pagAtrasadas.visiveis.map((a: any) => (
                             <tr key={a.id} className="border-b last:border-0">
                               <td className="py-1.5 max-w-[360px] truncate">{a.titulo}</td>
                               <td><Badge variant="outline" className="text-[10px]">{TIPO[a.tipo] || a.tipo}</Badge></td>
@@ -233,6 +240,7 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
                         </tbody>
                       </table>
                     </div>
+                    <Paginacao p={pagAtrasadas} />
                   </CardContent>
                 </Card>
               )}
@@ -247,7 +255,7 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
                   <Badge className="ml-auto bg-amber-500 hover:bg-amber-500 text-[10px]">{n(dados?.leads_sem_atividade_total).toLocaleString("pt-BR")}</Badge>
                 </p>
                 <p className="text-xs text-muted-foreground mb-3">Abertos, com dono, criados nos últimos 120 dias e nunca tocados. Os 50 de maior valor.</p>
-                {leadsSem.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">Todos os leads vivos têm atividade.</p> : <TabelaLeads itens={leadsSem} colunaTempo="Criado há" />}
+                {leadsSem.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">Todos os leads vivos têm atividade.</p> : <TabelaLeads pag={pagSem} colunaTempo="Criado há" />}
               </CardContent>
             </Card>
             <Card className="border-rose-500/20">
@@ -256,7 +264,7 @@ export function AtividadesDashboardTab({ lockedStaffId, embutido, periodoExterno
                   <Badge className="ml-auto bg-rose-500 hover:bg-rose-500 text-[10px]">{n(dados?.leads_atrasados_total).toLocaleString("pt-BR")}</Badge>
                 </p>
                 <p className="text-xs text-muted-foreground mb-3">Próxima atividade vencida, ou mais de 7 dias sem contato. Os 50 de maior valor.</p>
-                {leadsAtr.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">Nenhum lead atrasado.</p> : <TabelaLeads itens={leadsAtr} colunaTempo="Parado há" />}
+                {leadsAtr.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">Nenhum lead atrasado.</p> : <TabelaLeads pag={pagAtr} colunaTempo="Parado há" />}
               </CardContent>
             </Card>
           </div>

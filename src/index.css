@@ -132,6 +132,58 @@
     --crm-column-header: 217 34% 11.5%;
     --crm-positive: 152 56% 52%;
   }
+
+  /* ============================================================
+   * CRM inteiro no esquema de cores do dashboard (Fabrício, 31/12/2026):
+   * fundo quase preto, camadas em grafite e laranja como cor de ação.
+   * O CRMLayout põe "crm-cockpit" e "dark" no <html> enquanto o CRM está
+   * montado, então vale também para janelas, menus e avisos que abrem em
+   * portal fora de .crm-app. Fora do CRM nada muda.
+   * ============================================================ */
+  html.crm-cockpit body,
+  html.crm-cockpit .crm-app {
+    --background: 230 22% 4%;
+    --foreground: 222 36% 95%;
+    --card: 230 14% 9%;
+    --card-foreground: 222 36% 95%;
+    --popover: 232 12% 12%;
+    --popover-foreground: 222 36% 95%;
+    --muted: 230 10% 15%;
+    --muted-foreground: 226 12% 62%;
+    --border: 230 10% 19%;
+    --input: 230 10% 24%;
+    --secondary: 230 10% 14%;
+    --secondary-foreground: 222 36% 95%;
+    --accent: 230 10% 17%;
+    --accent-foreground: 222 36% 95%;
+    --primary: 24 100% 56%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 24 100% 56%;
+    --crm-column: 230 16% 6.5%;
+    --crm-column-header: 230 16% 6.5%;
+    --crm-positive: 158 64% 52%;
+    color-scheme: dark;
+  }
+  /* luz laranja e vermelha no canto do palco, parada (não rola com a página) */
+  html.crm-cockpit .crm-app {
+    background-image:
+      radial-gradient(900px 520px at 6% -8%, rgba(255, 106, 26, 0.13), transparent 70%),
+      radial-gradient(900px 560px at 100% -4%, rgba(233, 29, 45, 0.08), transparent 70%);
+    background-attachment: fixed;
+  }
+  /* faixa de destaque do gráfico ao passar o mouse: era cinza claro (#ccc) */
+  html.crm-cockpit .recharts-rectangle.recharts-tooltip-cursor {
+    fill: rgba(255, 255, 255, 0.06);
+  }
+  /* janelas e avisos em portal seguem a fonte do CRM */
+  html.crm-cockpit [role="dialog"],
+  html.crm-cockpit [role="alertdialog"],
+  html.crm-cockpit [role="dialog"] :where(h1, h2, h3, h4, h5, h6),
+  html.crm-cockpit [role="alertdialog"] :where(h1, h2, h3, h4, h5, h6),
+  html.crm-cockpit [data-sonner-toaster] {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    letter-spacing: -0.01em;
+  }
 }
 
 @layer base {

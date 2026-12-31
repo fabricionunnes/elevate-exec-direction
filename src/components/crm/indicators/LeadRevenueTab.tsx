@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MultiSearchableSelect } from "@/components/ui/multi-searchable-select";
 import { toast } from "sonner";
+import { Paginacao, usePaginacao } from "./paginacao";
 import { CalendarDays, ExternalLink, RefreshCw, Target, TrendingUp } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -130,6 +131,15 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
     const lista = funis_sel.length ? etapas.filter((e) => funis_sel.includes(e.pipeline_id || "")) : etapas;
     return lista.map((e) => ({ value: e.value, label: `${e.label} · ${nomeFunil.get(e.pipeline_id || "") || "sem funil"}` }));
   }, [etapas, funis_sel, funis]);
+  // Listas grandes: de 10 em 10, com opção de 50 ou 100 por página (Fabrício, 31/12/2026)
+  const topLista = useMemo(() => dados?.top || [], [dados]);
+  const funilLista = useMemo(() => (dados?.por_funil || []).map((f, i) => ({ ...f, i })), [dados]);
+  const pagTop = usePaginacao(topLista);
+  const pagFunil = usePaginacao(funilLista);
+  const etapaLista = useMemo(() => dados?.por_etapa || [], [dados]);
+  const origemLista = useMemo(() => dados?.por_origem || [], [dados]);
+  const pagEtapa = usePaginacao(etapaLista);
+  const pagOrigem = usePaginacao(origemLista);
   const periodoLivre = !!(de || ate);
 
   return (
@@ -314,7 +324,7 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
           <CardHeader className="pb-2"><CardTitle className="text-base">Por funil</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {!dados?.por_funil?.length && <p className="text-sm text-muted-foreground">Sem dados.</p>}
-            {(dados?.por_funil || []).map((f, i) => (
+            {pagFunil.visiveis.map(({ i, ...f }) => (
               <div key={f.nome + i} className="flex items-center justify-between gap-3 border-b border-border/40 last:border-0 py-1.5">
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="h-2 w-2 rounded-full shrink-0" style={{ background: CORES[i % CORES.length] }} />
@@ -327,6 +337,7 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
                 </span>
               </div>
             ))}
+            <Paginacao p={pagFunil} />
             <p className="text-[11px] text-muted-foreground pt-1">O valor em destaque é a mediana do funil.</p>
           </CardContent>
         </Card>
@@ -337,12 +348,13 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
           <CardHeader className="pb-2"><CardTitle className="text-base">Por etapa</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {!dados?.por_etapa?.length && <p className="text-sm text-muted-foreground">Sem dados.</p>}
-            {(dados?.por_etapa || []).map((e, i) => (
+            {pagEtapa.visiveis.map((e, i) => (
               <div key={e.nome + i} className="flex items-center justify-between gap-3 text-sm border-b border-border/40 last:border-0 py-1.5">
                 <span className="truncate">{e.nome} <span className="text-[11px] text-muted-foreground">({e.informaram} de {e.leads})</span></span>
                 <span className="font-semibold shrink-0">{curto(e.mediana)}</span>
               </div>
             ))}
+            <Paginacao p={pagEtapa} />
           </CardContent>
         </Card>
 
@@ -350,12 +362,13 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
           <CardHeader className="pb-2"><CardTitle className="text-base">Por origem</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {!dados?.por_origem?.length && <p className="text-sm text-muted-foreground">Sem dados.</p>}
-            {(dados?.por_origem || []).slice(0, 12).map((o, i) => (
+            {pagOrigem.visiveis.map((o, i) => (
               <div key={o.nome + i} className="flex items-center justify-between gap-3 text-sm border-b border-border/40 last:border-0 py-1.5">
                 <span className="truncate">{o.nome} <span className="text-[11px] text-muted-foreground">({o.informaram} de {o.leads})</span></span>
                 <span className="font-semibold shrink-0">{curto(o.media)}</span>
               </div>
             ))}
+            <Paginacao p={pagOrigem} />
           </CardContent>
         </Card>
 
@@ -391,7 +404,7 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
         </CardHeader>
         <CardContent className="space-y-2">
           {!dados?.top?.length && <p className="text-sm text-muted-foreground">Nenhum lead com faturamento informado.</p>}
-          {(dados?.top || []).map((l) => (
+          {pagTop.visiveis.map((l) => (
             <a
               key={l.id}
               href={`${window.location.origin}/#/crm/leads/${l.id}`}
@@ -415,6 +428,7 @@ export function LeadRevenueTab({ embutido }: { embutido?: boolean } = {}) {
               </span>
             </a>
           ))}
+          <Paginacao p={pagTop} />
           {!!dados?.top?.length && (
             <p className="text-[11px] text-muted-foreground pt-1">Clique em um lead para abrir o card dele em outra aba.</p>
           )}
