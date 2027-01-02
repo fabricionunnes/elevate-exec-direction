@@ -175,6 +175,13 @@ export function ConvertLeadToCompanyDialog({
         companyId = newCompany.id;
       }
 
+      // Representante legal do lead vira sócio da empresa (nome + data de nascimento)
+      try {
+        await (supabase as any).rpc("socio_do_lead_para_empresa", { p_lead: lead.id, p_company: companyId });
+      } catch (e) {
+        console.error("Erro ao copiar sócio do lead:", e);
+      }
+
       // Pix Automático pago ainda como lead: a recorrência e as parcelas passam pro financeiro da empresa
       try {
         await (supabase as any).rpc("pix_automatico_lead_para_empresa", { p_lead: lead.id, p_company: companyId });

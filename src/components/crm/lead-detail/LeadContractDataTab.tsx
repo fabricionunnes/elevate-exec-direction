@@ -28,6 +28,7 @@ interface ContractData {
   email: string;
   phone: string;
   legal_representative_name: string;
+  legal_representative_birth_date: string;
   cpf: string;
   rg: string;
   marital_status: string;
@@ -80,6 +81,7 @@ export const LeadContractDataTab = ({ leadId, onUpdate }: LeadContractDataTabPro
     email: "",
     phone: "",
     legal_representative_name: "",
+    legal_representative_birth_date: "",
     cpf: "",
     rg: "",
     marital_status: "",
@@ -113,9 +115,9 @@ export const LeadContractDataTab = ({ leadId, onUpdate }: LeadContractDataTabPro
   const loadData = async () => {
     setLoading(true);
     try {
-      const { data: lead, error } = await supabase
+      const { data: lead, error } = await (supabase as any)
         .from("crm_leads")
-        .select("company, trade_name, document, email, phone, legal_representative_name, cpf, rg, marital_status, address, address_number, address_complement, address_neighborhood, city, state, zipcode, contract_form_token")
+        .select("company, trade_name, document, email, phone, legal_representative_name, legal_representative_birth_date, cpf, rg, marital_status, address, address_number, address_complement, address_neighborhood, city, state, zipcode, contract_form_token")
         .eq("id", leadId)
         .single();
 
@@ -132,6 +134,7 @@ export const LeadContractDataTab = ({ leadId, onUpdate }: LeadContractDataTabPro
           email: lead.email || "",
           phone: lead.phone || "",
           legal_representative_name: lead.legal_representative_name || "",
+          legal_representative_birth_date: (lead as any).legal_representative_birth_date || "",
           cpf: lead.cpf || "",
           rg: lead.rg || "",
           marital_status: lead.marital_status || "",
@@ -380,7 +383,16 @@ export const LeadContractDataTab = ({ leadId, onUpdate }: LeadContractDataTabPro
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-2">
+            <Label>Data de Nascimento</Label>
+            <Input
+              type="date"
+              value={data.legal_representative_birth_date}
+              onChange={(e) => handleChange("legal_representative_birth_date", e.target.value)}
+              max={new Date().toISOString().slice(0, 10)}
+            />
+          </div>
           <div className="space-y-2">
             <Label>RG</Label>
             <Input
