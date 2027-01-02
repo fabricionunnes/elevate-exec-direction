@@ -55,7 +55,8 @@ import { AddressFields } from "@/components/ui/address-fields";
 import { useFinancialPermissions } from "@/hooks/useFinancialPermissions";
 import { FINANCIAL_PERMISSION_KEYS } from "@/types/staffPermissions";
 import { CompanyDataView } from "@/components/company/CompanyDataView";
-import { Database, BarChart3, Zap } from "lucide-react";
+import { Database, BarChart3, Zap, Cake } from "lucide-react";
+import { CompanySociosPanel } from "@/components/company/CompanySociosPanel";
 import { CompanyAutomationsPanel } from "@/components/onboarding-tasks/CompanyAutomationsPanel";
 import { FacunicampsIndicadoresPanel } from "@/components/facunicamps/FacunicampsIndicadoresPanel";
 
@@ -690,6 +691,12 @@ const OnboardingCompanyDetailPage = () => {
                   <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   Equipe
                 </TabsTrigger>
+                {!isNew && (
+                  <TabsTrigger value="socios" className="gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5">
+                    <Cake className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    Sócios
+                  </TabsTrigger>
+                )}
                 <TabsTrigger value="contacts" className="gap-1.5 text-xs sm:text-sm px-2.5 sm:px-3 py-1.5">
                   <UserCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   <span className="hidden sm:inline">Contatos</span>
@@ -1243,6 +1250,9 @@ const OnboardingCompanyDetailPage = () => {
               <>
                 <TabsContent value="mastermind">
                   <MastermindPanel companyId={companyId} canEdit={canEditCompany} />
+                </TabsContent>
+                <TabsContent value="socios">
+                  <CompanySociosPanel companyId={companyId} canEdit={canEditCompany} />
                 </TabsContent>
                 <TabsContent value="contacts">
                   <ContactsContractsPanel

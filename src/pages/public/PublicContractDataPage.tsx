@@ -25,6 +25,7 @@ interface ContractData {
   email: string;
   phone: string;
   legal_representative_name: string;
+  legal_representative_birth_date: string;
   cpf: string;
   rg: string;
   marital_status: string;
@@ -74,6 +75,7 @@ const PublicContractDataPage = () => {
     email: "",
     phone: "",
     legal_representative_name: "",
+    legal_representative_birth_date: "",
     cpf: "",
     rg: "",
     marital_status: "",
@@ -118,6 +120,7 @@ const PublicContractDataPage = () => {
         email: lead.email || "",
         phone: lead.phone || "",
         legal_representative_name: (lead as any).legal_representative_name || "",
+        legal_representative_birth_date: (lead as any).legal_representative_birth_date || "",
         cpf: (lead as any).cpf || "",
         rg: (lead as any).rg || "",
         marital_status: (lead as any).marital_status || "",
@@ -365,7 +368,16 @@ const PublicContractDataPage = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label>Data de Nascimento</Label>
+                  <Input
+                    type="date"
+                    value={data.legal_representative_birth_date}
+                    onChange={(e) => handleChange("legal_representative_birth_date", e.target.value)}
+                    max={new Date().toISOString().slice(0, 10)}
+                  />
+                </div>
                 <div className="space-y-2">
                   <Label>RG <span className="text-destructive">*</span></Label>
                   <Input
